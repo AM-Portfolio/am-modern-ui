@@ -395,6 +395,12 @@ class MarketProvider with ChangeNotifier {
 
   /// Close-price series for pinned index sparklines (from [ensureIndexSparklines]).
   Map<String, List<double>> _indexSparklines = {};
+
+  /// Shared raw timestamped history used by both the comparison chart and
+  /// index-card sparklines. Keys are normalized symbol + requested range.
+  final Map<String, List<Map<String, dynamic>>> _historicalHistoryCache = {};
+  final Map<String, Future<Map<String, List<Map<String, dynamic>>>>>
+      _historicalSymbolInFlight = {};
   bool _isLoadingSparklines = false;
   String? _sparklineRange;
   List<String>? _pendingSparklineSymbols;
@@ -408,6 +414,92 @@ class MarketProvider with ChangeNotifier {
   bool get isLoadingBasePrices => _isLoadingBasePrices;
   Map<String, List<double>> get indexSparklines => _indexSparklines;
   bool get isLoadingSparklines => _isLoadingSparklines;
+
+  String _historyKey(String symbol, String range) =>
+      '${symbol.trim().toUpperCase()}|${range.trim().toUpperCase()}';
+
+  /// Loads raw historical points on demand and shares them across dashboard
+  /// consumers. A request only fetches symbols that are not already cached;
+  /// identical concurrent batches share one future.
+  Future<Map<String, List<Map<String, dynamic>>>> loadSharedHistoricalData(
+    Iterable<String> symbols,
+    String range,
+  ) async {
+    final unique = symbols
+        .map((symbol) => symbol.trim())
+        .where((symbol) => symbol.isNotEmpty)
+        .toSet()
+        .toList();
+    if (unique.isEmpty) return {};
+
+    final result = <String, List<Map<String, dynamic>>>{};
+    final toFetch = <String>[];
+    final waits = <Future<Map<String, List<Map<String, dynamic>>>>>[];
+    for (final symbol in unique) {
+      final cached = _historicalHistoryCache[_historyKey(symbol, range)];
+      if (cached != null && cached.isNotEmpty) {
+        result[symbol] = cached;
+      } else {
+        final inFlight = _historicalSymbolInFlight[_historyKey(symbol, range)];
+        if (inFlight != null) {
+          waits.add(inFlight);
+        } else {
+          toFetch.add(symbol);
+        }
+      }
+    }
+
+    if (toFetch.isNotEmpty) {
+      final fetcher = debugHistoryBatchFetcher ?? _apiService.fetchHistoryBatch;
+      late final Future<Map<String, List<Map<String, dynamic>>>> request;
+      request = fetcher(toFetch, range).then((fetched) {
+        for (final entry in fetched.entries) {
+          final points = List<Map<String, dynamic>>.from(entry.value);
+          if (points.isNotEmpty) {
+            _historicalHistoryCache[_historyKey(entry.key, range)] = points;
+          }
+        }
+        return fetched;
+      });
+      for (final symbol in toFetch) {
+        _historicalSymbolInFlight[_historyKey(symbol, range)] = request;
+      }
+      void clearInFlight() {
+        for (final symbol in toFetch) {
+          final key = _historyKey(symbol, range);
+          if (identical(_historicalSymbolInFlight[key], request)) {
+            _historicalSymbolInFlight.remove(key);
+          }
+        }
+      }
+
+      request.then<void>(
+        (_) => clearInFlight(),
+        onError: (Object _, StackTrace __) => clearInFlight(),
+      );
+      waits.add(request);
+    }
+
+    if (waits.isNotEmpty) {
+      try {
+        await Future.wait(waits);
+      } catch (e) {
+        CommonLogger.warning(
+          'Shared historical request failed: $e',
+          tag: 'MarketProvider.loadSharedHistoricalData',
+        );
+        return result;
+      }
+      for (final symbol in unique) {
+        final cached = _historicalHistoryCache[_historyKey(symbol, range)];
+        if (cached != null && cached.isNotEmpty) {
+          result[symbol] = cached;
+        }
+      }
+    }
+
+    return result;
+  }
 
   Future<void> setIndicesTimeframe(String timeframe) async {
     if (_selectedIndicesTimeframe == timeframe) return;
@@ -493,6 +585,7 @@ class MarketProvider with ChangeNotifier {
       _sparklineRange = range;
     }
 
+    _populateSparklinesFromHistory(unique, range);
     final missing = unique.where((s) {
       final direct = _indexSparklines[s];
       final upper = _indexSparklines[s.toUpperCase()];
@@ -505,8 +598,7 @@ class MarketProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      final fetcher = debugHistoryBatchFetcher ?? _apiService.fetchHistoryBatch;
-      final history = await fetcher(missing, range);
+      final history = await loadSharedHistoricalData(missing, range);
       // TF may have changed while we awaited — never write a stale series.
       if (fetchGeneration != _sparklineGeneration || _sparklineRange != range) {
         return;
@@ -522,11 +614,7 @@ class MarketProvider with ChangeNotifier {
           }
         }
         if (points == null) continue;
-        final closes = extractSparklineCloses(points);
-        if (closes.length >= 2) {
-          _indexSparklines[requested] = closes;
-          _indexSparklines[requested.toUpperCase()] = closes;
-        }
+        _storeSparkline(requested, points);
       }
     } catch (e) {
       CommonLogger.error(
@@ -544,6 +632,21 @@ class MarketProvider with ChangeNotifier {
       if (pending != null && pending.isNotEmpty) {
         await ensureIndexSparklines(pending, range: pendingRange);
       }
+    }
+  }
+
+  void _populateSparklinesFromHistory(List<String> symbols, String range) {
+    for (final symbol in symbols) {
+      final points = _historicalHistoryCache[_historyKey(symbol, range)];
+      if (points != null) _storeSparkline(symbol, points);
+    }
+  }
+
+  void _storeSparkline(String symbol, List<Map<String, dynamic>> points) {
+    final closes = extractSparklineCloses(points);
+    if (closes.length >= 2) {
+      _indexSparklines[symbol] = closes;
+      _indexSparklines[symbol.toUpperCase()] = closes;
     }
   }
 
