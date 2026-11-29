@@ -560,6 +560,18 @@ class _PortfolioOverviewWidgetState
             padding: peerPadding,
           )
         : null;
+    final holdingsAsync =
+        ref.watch(portfolioHoldingsProvider(intelPortfolioId));
+    final xrayHoldings = holdingsAsync.maybeWhen(
+      data: (ph) => ph.holdings,
+      orElse: () {
+        try {
+          final s = context.read<PortfolioCubit>().state;
+          if (s is PortfolioLoaded) return s.holdings;
+        } catch (_) {}
+        return null;
+      },
+    );
     final xray = showXray
         ? PortfolioXrayPanel(
             key: ValueKey('xray_$intelPortfolioId'),
@@ -568,6 +580,7 @@ class _PortfolioOverviewWidgetState
             padding: peerPadding,
             readOnly: isAggregate,
             bookTotalValueInr: isAggregate ? null : bookTotalValueInr,
+            holdings: xrayHoldings,
           )
         : null;
     final stress = showStress

@@ -79,12 +79,24 @@ List<XrayWeight> _portfolioWeightsFromHub(
 }
 
 /// Blank, dash, and Unknown are the same X-Ray bucket.
+/// Mutual Fund aliases share one bucket with intelligence Sector "Mutual Funds".
 @visibleForTesting
 bool xrayGroupMatches(String? holdingValue, String weightName) {
   String key(String? raw) {
-    final t = (raw ?? '').trim().toLowerCase();
+    var t = (raw ?? '').trim().toLowerCase();
     if (t.isEmpty || t == '-' || t == 'unknown' || t == 'unknown sector') {
       return 'unknown';
+    }
+    if (t == 'mutual funds' ||
+        t == 'mutual fund' ||
+        t == 'mutual_fund' ||
+        t == 'mutual_fund_demat' ||
+        t == 'mutualfund' ||
+        t == 'mf') {
+      return 'mutual funds';
+    }
+    if (t == 'other' || t == 'others') {
+      return 'other';
     }
     return t;
   }
@@ -207,7 +219,8 @@ class PortfolioXrayPanel extends ConsumerStatefulWidget {
     this.readOnly = false,
     this.accentColor,
     this.bookTotalValueInr,
-    @visibleForTesting this.holdingsOverride,
+    this.holdings,
+    @Deprecated('Use holdings') @visibleForTesting this.holdingsOverride,
     super.key,
   });
 
@@ -223,7 +236,11 @@ class PortfolioXrayPanel extends ConsumerStatefulWidget {
   /// Overview Total Balance for this book — Total Exposure must match this NAV.
   final double? bookTotalValueInr;
 
-  /// Test-only holdings injection when PortfolioCubit is unavailable.
+  /// Explicit holdings for sector expand (Dashboard + Overview). Falls back to PortfolioCubit.
+  final List<PortfolioHolding>? holdings;
+
+  /// Test-only alias — prefer [holdings].
+  @Deprecated('Use holdings')
   @visibleForTesting
   final List<PortfolioHolding>? holdingsOverride;
 
@@ -566,7 +583,8 @@ class _PortfolioXrayPanelState extends ConsumerState<PortfolioXrayPanel>
     final donutCap =
         widget.fillHeight ? _donutSizeFill : _donutSizePhone;
 
-    List<PortfolioHolding>? holdings = widget.holdingsOverride;
+    List<PortfolioHolding>? holdings =
+        widget.holdings ?? widget.holdingsOverride;
     MarketCapAllocation? mcap;
     if (holdings == null) {
       try {
@@ -1025,7 +1043,14 @@ class _XrayBody extends StatelessWidget {
             ),
           ),
         Text(
-          '100%',
+          () {
+            final sum = weights.fold<double>(0, (a, w) => a + w.weightPct);
+            final rounded = (sum * 10).round() / 10;
+            final label = rounded == rounded.roundToDouble()
+                ? '${rounded.round()}%'
+                : '${rounded.toStringAsFixed(1)}%';
+            return label;
+          }(),
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: Theme.of(context).hintColor,
                 fontWeight: FontWeight.w700,

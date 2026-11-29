@@ -5,6 +5,8 @@ import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../internal/domain/entities/portfolio_holding.dart';
+import '../../../providers/portfolio_providers.dart';
 import 'portfolio_health_card.dart';
 import 'portfolio_risk_radar_card.dart';
 import 'portfolio_xray_panel.dart';
@@ -28,6 +30,11 @@ void registerDashboardIntelWidgets() {
     final portfolioId = _resolvePortfolioId(context, ref);
     final aggregate =
         portfolioId == 'all' || portfolioId.startsWith('all|');
+    final holdingsAsync = ref.watch(portfolioHoldingsProvider(portfolioId));
+    final List<PortfolioHolding>? holdings = holdingsAsync.maybeWhen(
+      data: (ph) => ph.holdings,
+      orElse: () => null,
+    );
     return PortfolioXrayPanel(
       key: ValueKey('dash_xray_$portfolioId'),
       portfolioId: portfolioId,
@@ -35,6 +42,7 @@ void registerDashboardIntelWidgets() {
       padding: const EdgeInsets.all(14),
       readOnly: aggregate,
       accentColor: ModuleColors.dashboard,
+      holdings: holdings,
     );
   };
 
