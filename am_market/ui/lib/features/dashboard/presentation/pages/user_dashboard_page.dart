@@ -243,36 +243,28 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
           return ListenableBuilder(
             listenable: provider,
             builder: (context, _) {
-              return Consumer(
-                builder: (context, ref, _) {
-                  final tf = ref.watch(appTimeFrameProvider).code;
-                  return DraggableScrollableSheet(
-                    initialChildSize: 0.75,
-                    minChildSize: 0.4,
-                    maxChildSize: 0.92,
-                    expand: false,
-                    builder: (context, scrollController) =>
-                        AllIndicesBottomSheet(
-                      scrollController: scrollController,
-                      initialTimeframe: tf,
-                      indices: provider.allIndicesData,
-                      globalIndices: provider.globalIndicesData,
-                      availableIndices: provider.availableIndices,
-                      selectedIndexSymbol: selectedIndexForMovers,
-                      onNeedGlobal: () {
-                        if (provider.globalIndicesData.isEmpty) {
-                          provider.loadGlobalIndicesData();
-                        }
-                      },
-                      onIndexSelected: (data) {
-                        if (!provider.isGlobalSymbol(data.indexSymbol)) {
-                          _onDashboardIndexSelected(data);
-                        }
-                        Navigator.pop(context);
-                      },
-                    ),
-                  );
-                },
+              return DraggableScrollableSheet(
+                initialChildSize: 0.92,
+                minChildSize: 0.6,
+                maxChildSize: 0.96,
+                expand: false,
+                builder: (context, scrollController) => AllIndicesBottomSheet(
+                  scrollController: scrollController,
+                  indices: provider.allIndicesData,
+                  globalIndices: provider.globalIndicesData,
+                  selectedIndexSymbol: selectedIndexForMovers,
+                  onNeedGlobal: () {
+                    if (provider.globalIndicesData.isEmpty) {
+                      provider.loadGlobalIndicesData();
+                    }
+                  },
+                  onIndexSelected: (data) {
+                    if (!provider.isGlobalSymbol(data.indexSymbol)) {
+                      _onDashboardIndexSelected(data);
+                    }
+                    Navigator.pop(context);
+                  },
+                ),
               );
             },
           );
@@ -1044,7 +1036,6 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
                     marketProvider.loadGlobalIndicesData();
                   }
                 },
-                initialTimeframe: selectedTimeframe,
                 selectedIndexSymbol: selectedIndexForMovers,
                 onIndexSelected: (data) {
                   if (!marketProvider.isGlobalSymbol(data.indexSymbol)) {

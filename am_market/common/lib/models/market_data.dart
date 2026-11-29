@@ -7,6 +7,7 @@ class StockIndicesMarketData {
   final List<StockData> stocks;
   final bool suspended;
   final String? segment;
+  final bool hasChangeData;
 
   StockIndicesMarketData({
     required this.indexSymbol,
@@ -17,6 +18,7 @@ class StockIndicesMarketData {
     required this.stocks,
     this.suspended = false,
     this.segment,
+    this.hasChangeData = true,
   });
 
   bool get isGlobal =>
@@ -95,6 +97,7 @@ class StockIndicesMarketData {
       stocks: stocksList,
       suspended: json['suspended'] == true || metadata['suspended'] == true,
       segment: json['segment'] as String? ?? metadata['segment'] as String?,
+      hasChangeData: prevClose > 0 || change != 0 || pChange != 0,
     );
   }
 
@@ -107,6 +110,7 @@ class StockIndicesMarketData {
     List<StockData>? stocks,
     bool? suspended,
     String? segment,
+    bool? hasChangeData,
   }) {
     return StockIndicesMarketData(
       indexSymbol: indexSymbol ?? this.indexSymbol,
@@ -117,6 +121,7 @@ class StockIndicesMarketData {
       stocks: stocks ?? this.stocks,
       suspended: suspended ?? this.suspended,
       segment: segment ?? this.segment,
+      hasChangeData: hasChangeData ?? this.hasChangeData,
     );
   }
 }

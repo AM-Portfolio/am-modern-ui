@@ -762,12 +762,16 @@ class MarketProvider with ChangeNotifier {
     final newLtp = _toDouble(data['lastPrice']);
     final newPChange = _toDouble(data['changePercent'] ?? data['pChange']);
     final newChange = _toDouble(data['change'] ?? data['netChange']);
+    final previousClose = _toDouble(data['previousClose']);
+    final hasValidChangeData = (previousClose != null && previousClose > 0) ||
+        (newPChange != null && newPChange != 0) ||
+        (newChange != null && newChange != 0);
     var changed = false;
 
-    changed |= _updateIndexList(
-        _allIndicesData, updateSymbolBase, newLtp, newPChange, newChange);
-    changed |= _updateIndexList(
-        _globalIndicesData, updateSymbolBase, newLtp, newPChange, newChange);
+    changed |= _updateIndexList(_allIndicesData, updateSymbolBase, newLtp,
+        newPChange, newChange, hasValidChangeData);
+    changed |= _updateIndexList(_globalIndicesData, updateSymbolBase, newLtp,
+        newPChange, newChange, hasValidChangeData);
 
     if (_currentIndexData != null &&
         _currentIndexData!.indexSymbol.toUpperCase() ==
@@ -776,6 +780,8 @@ class MarketProvider with ChangeNotifier {
         lastPrice: newLtp ?? _currentIndexData!.lastPrice,
         pChange: newPChange ?? _currentIndexData!.pChange,
         change: newChange ?? _currentIndexData!.change,
+        hasChangeData:
+            hasValidChangeData ? true : _currentIndexData!.hasChangeData,
       );
       changed = true;
     }
@@ -808,6 +814,7 @@ class MarketProvider with ChangeNotifier {
     double? ltp,
     double? pChange,
     double? change,
+    bool hasValidChangeData,
   ) {
     var changed = false;
     for (var i = 0; i < items.length; i++) {
@@ -817,6 +824,7 @@ class MarketProvider with ChangeNotifier {
         lastPrice: ltp ?? current.lastPrice,
         pChange: pChange ?? current.pChange,
         change: change ?? current.change,
+        hasChangeData: hasValidChangeData ? true : current.hasChangeData,
       );
       changed = true;
     }
