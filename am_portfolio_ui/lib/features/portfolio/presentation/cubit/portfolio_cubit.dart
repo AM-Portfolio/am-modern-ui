@@ -1008,12 +1008,19 @@ class PortfolioCubit extends Cubit<PortfolioState> {
           }
         }
 
-        final day = _mergeDayPnl(
-          incomingToday: dto.todayGainLoss,
-          incomingPct: dto.todayGainLossPercentage,
-          priorToday: currentState.summary.todayChange,
-          priorPct: currentState.summary.todayChangePercentage,
-        );
+        // After cash close, keep API freeze day% — do not let STOMP overwrite session P&L.
+        final freezeDayPct = !_isNseCashSessionOpenIst();
+        final day = freezeDayPct
+            ? (
+                today: currentState.summary.todayChange,
+                pct: currentState.summary.todayChangePercentage,
+              )
+            : _mergeDayPnl(
+                incomingToday: dto.todayGainLoss,
+                incomingPct: dto.todayGainLossPercentage,
+                priorToday: currentState.summary.todayChange,
+                priorPct: currentState.summary.todayChangePercentage,
+              );
         final updatedSummary = currentState.summary.copyWith(
           totalValue: dto.currentValue,
           investmentValue: dto.investmentValue,
@@ -1028,11 +1035,6 @@ class PortfolioCubit extends Cubit<PortfolioState> {
         List<PortfolioHolding> updatedHoldings = currentState.holdings;
 
         if (dto.equities.isNotEmpty) {
-          // Create a map of current holdings for easy lookup to preserve static fields (like name/sector if not in socket dto)
-          // But actually, socket DTO has limited fields. We need to merge.
-          // Ideally, we should fetch full data or have full data in socket.
-          // For now, we update strictly the pricing/value fields of matching holdings.
-
           updatedHoldings = currentState.holdings
               .map((existing) {
                 final update = dto.equities.firstWhere(
@@ -1060,9 +1062,12 @@ class PortfolioCubit extends Cubit<PortfolioState> {
                     investedAmount: update.investmentValue,
                     totalGainLoss: update.profitLoss,
                     totalGainLossPercentage: update.profitLossPercentage,
-                    todayChange: update.todayProfitLoss,
-                    todayChangePercentage: update.todayProfitLossPercentage,
-                    // potentially update quantity if changed
+                    todayChange: freezeDayPct
+                        ? existing.todayChange
+                        : update.todayProfitLoss,
+                    todayChangePercentage: freezeDayPct
+                        ? existing.todayChangePercentage
+                        : update.todayProfitLossPercentage,
                     quantity: update.quantity > 0
                         ? update.quantity
                         : existing.quantity,
@@ -1200,5 +1205,15 @@ class PortfolioCubit extends Cubit<PortfolioState> {
       return (today: priorToday, pct: priorPct);
     }
     return (today: incomingToday, pct: incomingPct);
+  }
+
+  /// NSE cash session Mon–Fri 09:15–15:30 Asia/Kolkata (aligns with backend CashSessionClock heuristic).
+  static bool _isNseCashSessionOpenIst() {
+    final now = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    if (now.weekday == DateTime.saturday || now.weekday == DateTime.sunday) {
+      return false;
+    }
+    final mins = now.hour * 60 + now.minute;
+    return mins >= (9 * 60 + 15) && mins < (15 * 60 + 30);
   }
 }
