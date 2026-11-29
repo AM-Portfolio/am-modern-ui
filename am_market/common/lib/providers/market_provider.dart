@@ -1055,12 +1055,14 @@ class MarketProvider with ChangeNotifier {
       CommonLogger.info("Loading ${indianSymbols.length} Indian indices",
           tag: "MarketProvider.loadAllIndicesData");
 
-      // STEP 3: Call batch endpoint with Indian symbols and the selected timeframe
-      final loadedIndices = await _apiService.fetchIndicesBatch(indianSymbols,
-          forceRefresh: _forceRefresh,
-          timeframe: _selectedIndicesTimeframe == '1D'
-              ? null
-              : _selectedIndicesTimeframe);
+      // Summary cards only need current values and day change. Neither the
+      // dashboard nor the All Indices overview needs constituents at startup;
+      // those are fetched by refreshIndexData/fetchIndexConstituents when the
+      // user opens a specific index detail view.
+      final loadedIndices = await _apiService.fetchLiveLtpIndices(
+        indianSymbols,
+        forceRefresh: _forceRefresh,
+      );
       if (currentGeneration != _indicesRequestGeneration) return;
       _allIndicesData = loadedIndices;
 
@@ -1219,8 +1221,8 @@ class MarketProvider with ChangeNotifier {
   String _heatmapRequestKey(String symbol, String timeframe) =>
       '${symbol.trim().toUpperCase()}|${timeframe.trim().toUpperCase()}';
 
-  /// Dashboard heatmap: prefer full index constituents (NIFTY 500 ≈ 500 tiles),
-  /// enrich % from analysis heatmap when present, else stock batch pChange.
+  /// Dashboard heatmap: use the dedicated analysis endpoint. Constituents are
+  /// loaded separately only when the user opens an index detail view.
   Future<List<MapEntry<String, double>>> loadDashboardIndexHeatmap(
     String symbol,
     String timeframe,
@@ -1244,43 +1246,11 @@ class MarketProvider with ChangeNotifier {
     String timeframe,
   ) async {
     final trimmed = symbol.trim();
-    final heatmapFuture = loadHeatmap(trimmed, timeframe);
-    final indexFuture = () async {
-      try {
-        return await _apiService.fetchIndexData(trimmed);
-      } catch (e) {
-        CommonLogger.warning(
-          'Index constituents unavailable for $trimmed: $e',
-          tag: 'MarketProvider.loadDashboardIndexHeatmap',
-        );
-        return null;
-      }
-    }();
-
-    final heatmap = await heatmapFuture;
-    final indexData = await indexFuture;
-    var heatmapMap = heatmap;
-    // If analysis heatmap is mostly zeros but we have constituents, force-refresh once.
-    if (indexData != null &&
-        indexData.stocks.length >= 20 &&
-        heatmapMap.isNotEmpty &&
-        _isMostlyZeroHeatmap(heatmapMap)) {
-      heatmapMap = await _apiService.fetchHeatmap(
-        trimmed,
-        timeframe: timeframe,
-        forceRefresh: true,
-      );
-    }
+    final heatmapMap = await loadHeatmap(trimmed, timeframe);
     return mergeDashboardHeatmapEntries(
       heatmap: heatmapMap,
-      stocks: indexData?.stocks ?? const [],
+      stocks: const [],
     );
-  }
-
-  bool _isMostlyZeroHeatmap(Map<String, double> values) {
-    if (values.isEmpty) return true;
-    final zeros = values.values.where((v) => v.abs() < 1e-9).length;
-    return zeros * 10 >= values.length * 7;
   }
 
   /// Loads heatmap for [symbol]. Always returns the fetched map for the caller
