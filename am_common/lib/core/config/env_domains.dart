@@ -68,6 +68,10 @@ class EnvDomains {
       ConfigService.override('logging') ?? '$apiBase/logging';
   static String get ai => ConfigService.override('ai') ?? '$apiBase/ai';
   static String get news => ConfigService.override('news') ?? '$apiBase/news';
+  /// Root host for `/v1/user-platform/*` ingress (not `/user-platform`).
+  static String get userPlatform =>
+      ConfigService.override('userPlatform') ?? apiBase;
+
 
   // WebSocket — all real-time UI uses am-gateway STOMP
   static String get wsStream =>

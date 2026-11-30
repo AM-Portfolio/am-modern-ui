@@ -662,6 +662,7 @@ GoRouter createAppRouter({
                   ? () => context.go(AppRoutes.subscription)
                   : null;
               void openReferral() => context.go(AppRoutes.referral);
+              void openSupport() => context.go(AppRoutes.support);
               final authState = context.read<AuthCubit>().state;
               if (authState is Authenticated) {
                 return buildProfileRoute(
@@ -676,6 +677,7 @@ GoRouter createAppRouter({
                       context.go(AppRoutes.termsOfService),
                   onOpenSubscription: openSubscription,
                   onOpenReferral: openReferral,
+                  onOpenSupport: openSupport,
                   onOpenActiveSessions: () =>
                       context.go(AppRoutes.activeSessions),
                   onOpenScanWebLogin:
@@ -690,10 +692,42 @@ GoRouter createAppRouter({
                     context.go(AppRoutes.termsOfService),
                 onOpenSubscription: openSubscription,
                 onOpenReferral: openReferral,
+                onOpenSupport: openSupport,
                 onOpenActiveSessions: () =>
                     context.go(AppRoutes.activeSessions),
                 onOpenScanWebLogin:
                     kIsWeb ? null : () => context.go(AppRoutes.scanWebLogin),
+              );
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.support,
+            builder: (context, state) => buildSupportHubRoute(
+              onClose: () => context.go(AppRoutes.profile),
+              onOpenIssue: (id) => context.go(AppRoutes.supportIssue(id)),
+              onCreateIssue: () => context.go(AppRoutes.supportNew),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.supportNew,
+            builder: (context, state) => buildSupportIssueRoute(
+              issueId: null,
+              onClose: () => context.go(AppRoutes.support),
+            ),
+          ),
+          GoRoute(
+            path: '${AppRoutes.support}/:issueId',
+            builder: (context, state) {
+              final id = state.pathParameters['issueId'];
+              if (id == null || id.isEmpty || id == 'new') {
+                return buildSupportIssueRoute(
+                  issueId: null,
+                  onClose: () => context.go(AppRoutes.support),
+                );
+              }
+              return buildSupportIssueRoute(
+                issueId: id,
+                onClose: () => context.go(AppRoutes.support),
               );
             },
           ),

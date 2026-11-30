@@ -29,6 +29,9 @@ class ProfileSettingsPage extends StatefulWidget {
   /// Opens the Referral screen via GoRouter when set.
   final VoidCallback? onOpenReferral;
 
+  /// Opens Help & Support hub via GoRouter when set.
+  final VoidCallback? onOpenSupport;
+
   final VoidCallback? onOpenActiveSessions;
 
   final VoidCallback? onOpenScanWebLogin;
@@ -60,6 +63,7 @@ class ProfileSettingsPage extends StatefulWidget {
     this.onOpenTermsOfService,
     this.onOpenSubscription,
     this.onOpenReferral,
+    this.onOpenSupport,
     this.onOpenActiveSessions,
     this.onOpenScanWebLogin,
     this.photoUrl,
@@ -89,6 +93,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
   VoidCallback? get onOpenTermsOfService => widget.onOpenTermsOfService;
   VoidCallback? get onOpenSubscription => widget.onOpenSubscription;
   VoidCallback? get onOpenReferral => widget.onOpenReferral;
+  VoidCallback? get onOpenSupport => widget.onOpenSupport;
   VoidCallback? get onOpenActiveSessions => widget.onOpenActiveSessions;
   VoidCallback? get onOpenScanWebLogin => widget.onOpenScanWebLogin;
   String? get subscriptionStatusLabel => widget.subscriptionStatusLabel;
@@ -699,6 +704,17 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
                       'Up to 6 months Pro · invite friends',
                   isDark: isDark,
                   onTap: onOpenReferral!,
+                ),
+              ],
+              if (onOpenSupport != null) ...[
+                _buildDivider(isDark),
+                _buildSettingTile(
+                  context,
+                  icon: Icons.support_agent_outlined,
+                  title: 'Help & Support',
+                  subtitle: 'Raise and track tickets',
+                  isDark: isDark,
+                  onTap: onOpenSupport!,
                 ),
               ],
               if (widget.accountSectionExtra != null) ...[

@@ -413,6 +413,7 @@ Widget buildProfileRoute({
   VoidCallback? onOpenTermsOfService,
   VoidCallback? onOpenSubscription,
   VoidCallback? onOpenReferral,
+  VoidCallback? onOpenSupport,
   VoidCallback? onOpenActiveSessions,
   VoidCallback? onOpenScanWebLogin,
   bool highlightSubscription = false,
@@ -432,6 +433,7 @@ Widget buildProfileRoute({
         onOpenTermsOfService: onOpenTermsOfService,
         onOpenSubscription: onOpenSubscription,
         onOpenReferral: onOpenReferral,
+        onOpenSupport: onOpenSupport,
         onOpenActiveSessions: onOpenActiveSessions,
         onOpenScanWebLogin: onOpenScanWebLogin,
         highlightSubscription: highlightSubscription,
@@ -439,6 +441,38 @@ Widget buildProfileRoute({
         isPaidSubscription: isPaid,
         referralStatusLabel: referralLabel,
       ),
+    ),
+  );
+}
+
+Widget buildSupportHubRoute({
+  VoidCallback? onClose,
+  void Function(String issueId)? onOpenIssue,
+  VoidCallback? onCreateIssue,
+}) {
+  return DeferredModuleLoader(
+    load: _loadUser,
+    skeleton: const GenericModuleSkeleton(),
+    loadingMessage: 'Loading Support…',
+    builder: () => user_ui.SupportHubPage(
+      onClose: onClose,
+      onOpenIssue: onOpenIssue,
+      onCreateIssue: onCreateIssue,
+    ),
+  );
+}
+
+Widget buildSupportIssueRoute({
+  required String? issueId,
+  VoidCallback? onClose,
+}) {
+  return DeferredModuleLoader(
+    load: _loadUser,
+    skeleton: const GenericModuleSkeleton(),
+    loadingMessage: 'Loading ticket…',
+    builder: () => user_ui.SupportIssueRoutePage(
+      issueId: issueId,
+      onClose: onClose,
     ),
   );
 }
