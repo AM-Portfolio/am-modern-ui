@@ -20,6 +20,13 @@ List<PortfolioItem> familyFilteredPortfolioItems({
   final enriched = <PortfolioItem>[];
   for (final p in portfolios) {
     final famId = p.familyMemberId?.trim();
+    // Drop books stamped to a soft-family id that no longer exists on the hub.
+    if (famId != null &&
+        famId.isNotEmpty &&
+        hub != null &&
+        !memberNameById.containsKey(famId)) {
+      continue;
+    }
     final needsName = famId != null &&
         famId.isNotEmpty &&
         (p.familyMemberName == null || p.familyMemberName!.trim().isEmpty);

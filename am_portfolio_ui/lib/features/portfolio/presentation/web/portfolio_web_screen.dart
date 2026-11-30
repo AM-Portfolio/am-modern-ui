@@ -247,9 +247,18 @@ class _PortfolioWebScreenState extends ConsumerState<PortfolioWebScreen> {
     try {
       context.selectPortfolio(portfolioId, portfolioName);
     } catch (_) {
-      if (widget.initialTab != 'baskets') {
-        context.read<PortfolioCubit>().loadPortfolioById(portfolioId);
-      }
+      // Shell selection optional when scope missing.
+    }
+    // Always reload Cubit so Heatmap TOTAL/TODAY and Overview follow the dropdown.
+    if (widget.initialTab != 'baskets') {
+      try {
+        final cubit = context.read<PortfolioCubit>();
+        if (portfolioId == 'all') {
+          cubit.loadAllPortfolios();
+        } else {
+          cubit.loadPortfolioById(portfolioId);
+        }
+      } catch (_) {}
     }
     widget.onPortfolioChanged?.call(portfolioId, portfolioName);
   }

@@ -7,7 +7,6 @@ import '../../internal/domain/entities/portfolio_holding.dart';
 import '../../internal/domain/entities/portfolio_summary.dart';
 import '../../internal/services/portfolio_service.dart';
 import 'portfolio_state.dart';
-import '../../internal/data/dtos/portfolio_summary_dto.dart';
 import '../../internal/data/dtos/portfolio_socket_update_dto.dart';
 import '../../internal/data/dtos/portfolio_create_request_dto.dart';
 import '../../internal/data/dtos/portfolio_update_request_dto.dart';
@@ -410,40 +409,46 @@ class PortfolioCubit extends Cubit<PortfolioState> {
     final scope = persona ?? _allPersona;
     _allPersona = scope;
     final scopeId = 'all|$scope';
-    if (_loadedPortfolioId == scopeId &&
-        state is PortfolioLoaded &&
-        (state as PortfolioLoaded).portfolioId == 'all' &&
-        !(state as PortfolioLoaded).isStale &&
-        !(state as PortfolioLoaded).isRefreshing) {
-      return;
-    }
+    // Always refetch — cached scope snapshot reused prior-session day%/NAV.
     final gen = ++_requestGen;
     bool current() => gen == _requestGen && !isClosed;
     CommonLogger.methodEntry('loadAllPortfolios', tag: 'PortfolioCubit');
-    final cached = _scopeSnapshots[scopeId];
-    if (cached != null) {
-      emit(cached.copyWith(isStale: true, isRefreshing: true));
+    final cachedHoldings = _scopeSnapshots[scopeId]?.holdings;
+    if (cachedHoldings != null && cachedHoldings.isNotEmpty && current()) {
+      emit(
+        PortfolioLoaded(
+          portfolioId: 'all',
+          summary: PortfolioSummary.empty(),
+          holdings: cachedHoldings,
+          portfolioList: state.portfolioList,
+          isStale: true,
+          isHoldingsLoading: true,
+          isRefreshing: true,
+        ),
+      );
     } else {
       emit(PortfolioLoading(portfolioList: state.portfolioList));
     }
 
     try {
-      final summary = await _portfolioService.getPortfolioSummaryById(
+      final summaryFuture = _portfolioService.getPortfolioSummaryById(
         scopeId,
         _currentTimeFrame,
       );
+      final holdingsFuture = _portfolioService.getPortfolioHoldingsById(scopeId);
+      final summary = await summaryFuture;
       if (!current()) return;
       emit(
         PortfolioLoaded(
           portfolioId: 'all',
           summary: summary,
-          holdings: cached?.holdings ?? const [],
+          holdings: cachedHoldings ?? const [],
           portfolioList: state.portfolioList,
           isHoldingsLoading: true,
           isRefreshing: true,
         ),
       );
-      final holdings = await _portfolioService.getPortfolioHoldingsById(scopeId);
+      final holdings = await holdingsFuture;
       if (!current()) return;
       final loaded = PortfolioLoaded(
         portfolioId: 'all',
@@ -457,11 +462,7 @@ class PortfolioCubit extends Cubit<PortfolioState> {
     } catch (e) {
       CommonLogger.error('loadAllPortfolios Error', error: e, tag: 'PortfolioCubit');
       if (current()) {
-        if (cached != null) {
-          emit(cached.copyWith(isStale: false, isRefreshing: false));
-        } else {
-          emit(PortfolioError(e.toString(), portfolioList: state.portfolioList));
-        }
+        emit(PortfolioError(e.toString(), portfolioList: state.portfolioList));
       }
     }
   }
@@ -470,14 +471,8 @@ class PortfolioCubit extends Cubit<PortfolioState> {
   Future<void> loadPortfolioById(String portfolioId) async {
     if (_loadingPortfolioId == portfolioId) return;
 
-    final currentState = state;
-    if (_loadedPortfolioId == portfolioId &&
-        currentState is PortfolioLoaded &&
-        currentState.portfolioId == portfolioId &&
-        !currentState.isStale) {
-      return;
-    }
-
+    // Always refetch on explicit select/refresh — early-return on !isStale left
+    // Hive/STOMP day P&L from a prior session painted as "current".
     final gen = ++_requestGen;
     bool current() => gen == _requestGen && !isClosed;
     _loadingPortfolioId = portfolioId;
@@ -493,43 +488,31 @@ class PortfolioCubit extends Cubit<PortfolioState> {
       tag: 'PortfolioCubit',
     );
 
-    final remembered = _scopeSnapshots[portfolioId];
-    if (remembered != null && current()) {
-      emit(remembered.copyWith(isStale: true, isRefreshing: true));
-    }
-
+    // Holdings skeleton only — never paint cached summary day%/asOf (prior session).
     try {
-      final cachedHoldings = await _portfolioService.getCachedPortfolioHoldingsById(portfolioId);
-      final cachedSummary = await _portfolioService.getCachedPortfolioSummaryById(portfolioId);
-
-      if (cachedHoldings != null && cachedSummary != null) {
-        if (current()) {
+      final cachedHoldings =
+          await _portfolioService.getCachedPortfolioHoldingsById(portfolioId);
+      if (current()) {
+        if (cachedHoldings != null) {
           emit(
             PortfolioLoaded(
               portfolioId: portfolioId,
-              summary: cachedSummary,
+              summary: PortfolioSummary.empty(),
               holdings: cachedHoldings.holdings,
               portfolioList: state.portfolioList,
               isStale: true,
+              isHoldingsLoading: true,
+              isRefreshing: true,
             ),
           );
-        }
-      } else {
-        if (!isClosed) {
-          if (state is PortfolioLoaded) {
-            emit((state as PortfolioLoaded).copyWith(isStale: true, isHoldingsLoading: true));
-          } else {
-            emit(PortfolioLoading(portfolioList: state.portfolioList));
-          }
+        } else {
+          // Never keep a previous book's summary while loading another id.
+          emit(PortfolioLoading(portfolioList: state.portfolioList));
         }
       }
     } catch (e) {
-      if (!isClosed) {
-        if (state is PortfolioLoaded) {
-          emit((state as PortfolioLoaded).copyWith(isStale: true, isHoldingsLoading: true));
-        } else {
-          emit(PortfolioLoading(portfolioList: state.portfolioList));
-        }
+      if (current()) {
+        emit(PortfolioLoading(portfolioList: state.portfolioList));
       }
     }
 
@@ -540,11 +523,14 @@ class PortfolioCubit extends Cubit<PortfolioState> {
         tag: 'PortfolioCubit',
       );
 
-      // Progressive Loading: Fetch Summary first (Fast)
-      final summary = await _portfolioService.getPortfolioSummaryById(
+      final summaryFuture = _portfolioService.getPortfolioSummaryById(
         portfolioId,
         _currentTimeFrame,
       );
+      final holdingsFuture =
+          _portfolioService.getPortfolioHoldingsById(portfolioId);
+
+      final summary = await summaryFuture;
 
       if (current()) {
         emit(
@@ -558,8 +544,7 @@ class PortfolioCubit extends Cubit<PortfolioState> {
         );
       }
 
-      // Then fetch Holdings (Slow)
-      final holdings = await _portfolioService.getPortfolioHoldingsById(portfolioId);
+      final holdings = await holdingsFuture;
       sw.stop();
       ProductTelemetry.instance.widgetTiming(
         widget: 'portfolio_holdings',
@@ -993,6 +978,14 @@ class PortfolioCubit extends Cubit<PortfolioState> {
           tag: 'PortfolioCubit',
         );
 
+        if (dto.currentValue <= 0 && currentState.summary.totalValue > 0) {
+          CommonLogger.warning(
+            '⏭️ Skipping socket update with zero currentValue while non-zero summary exists',
+            tag: 'PortfolioCubit',
+          );
+          return;
+        }
+
         // 2. Update Summary
         double newTotalGainLoss = dto.totalGainLoss;
         double newTotalGainLossPercentage = dto.totalGainLossPercentage;
@@ -1008,19 +1001,13 @@ class PortfolioCubit extends Cubit<PortfolioState> {
           }
         }
 
-        // After cash close, keep API freeze day% — do not let STOMP overwrite session P&L.
-        final freezeDayPct = !_isNseCashSessionOpenIst();
-        final day = freezeDayPct
-            ? (
-                today: currentState.summary.todayChange,
-                pct: currentState.summary.todayChangePercentage,
-              )
-            : _mergeDayPnl(
-                incomingToday: dto.todayGainLoss,
-                incomingPct: dto.todayGainLossPercentage,
-                priorToday: currentState.summary.todayChange,
-                priorPct: currentState.summary.todayChangePercentage,
-              );
+        // Live tick wins — never keep prior-session day P&L / asOf after STOMP.
+        final day = _mergeDayPnl(
+          incomingToday: dto.todayGainLoss,
+          incomingPct: dto.todayGainLossPercentage,
+          priorToday: null,
+          priorPct: null,
+        );
         final updatedSummary = currentState.summary.copyWith(
           totalValue: dto.currentValue,
           investmentValue: dto.investmentValue,
@@ -1029,6 +1016,8 @@ class PortfolioCubit extends Cubit<PortfolioState> {
           todayChange: day.today,
           todayChangePercentage: day.pct,
           lastUpdated: DateTime.now(),
+          asOf: null,
+          priceFreshness: 'LIVE',
         );
 
         // 3. Update Holdings if present in the update
@@ -1062,12 +1051,8 @@ class PortfolioCubit extends Cubit<PortfolioState> {
                     investedAmount: update.investmentValue,
                     totalGainLoss: update.profitLoss,
                     totalGainLossPercentage: update.profitLossPercentage,
-                    todayChange: freezeDayPct
-                        ? existing.todayChange
-                        : update.todayProfitLoss,
-                    todayChangePercentage: freezeDayPct
-                        ? existing.todayChangePercentage
-                        : update.todayProfitLossPercentage,
+                    todayChange: update.todayProfitLoss,
+                    todayChangePercentage: update.todayProfitLossPercentage,
                     quantity: update.quantity > 0
                         ? update.quantity
                         : existing.quantity,
@@ -1194,7 +1179,8 @@ class PortfolioCubit extends Cubit<PortfolioState> {
     }
   }
 
-  /// Keep prior day ₹/% only when the payload omits both. Never mix fresh ₹ with stale %.
+  /// Prefer incoming day pair. Keep prior only when both incoming fields are omitted
+  /// (timeframe interval APIs). Never invent a prior-session day from Hive alone.
   static ({double? today, double? pct}) _mergeDayPnl({
     required double? incomingToday,
     required double? incomingPct,
@@ -1205,15 +1191,5 @@ class PortfolioCubit extends Cubit<PortfolioState> {
       return (today: priorToday, pct: priorPct);
     }
     return (today: incomingToday, pct: incomingPct);
-  }
-
-  /// NSE cash session Mon–Fri 09:15–15:30 Asia/Kolkata (aligns with backend CashSessionClock heuristic).
-  static bool _isNseCashSessionOpenIst() {
-    final now = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
-    if (now.weekday == DateTime.saturday || now.weekday == DateTime.sunday) {
-      return false;
-    }
-    final mins = now.hour * 60 + now.minute;
-    return mins >= (9 * 60 + 15) && mins < (15 * 60 + 30);
   }
 }

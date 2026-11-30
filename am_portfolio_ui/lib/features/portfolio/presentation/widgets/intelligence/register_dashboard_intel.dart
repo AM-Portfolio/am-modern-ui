@@ -1,6 +1,7 @@
 import 'package:am_common/am_common.dart';
 import 'package:am_dashboard_ui/presentation/layout/dashboard_widget_catalog.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_scope.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +36,11 @@ void registerDashboardIntelWidgets() {
       data: (ph) => ph.holdings,
       orElse: () => null,
     );
+    final summaryAsync = ref.watch(dashboardStreamProvider(ctx.userId));
+    final bookNav = summaryAsync.maybeWhen(
+      data: (s) => s.totalValue > 0 ? s.totalValue : null,
+      orElse: () => null,
+    );
     return PortfolioXrayPanel(
       key: ValueKey('dash_xray_$portfolioId'),
       portfolioId: portfolioId,
@@ -43,6 +49,7 @@ void registerDashboardIntelWidgets() {
       readOnly: aggregate,
       accentColor: ModuleColors.dashboard,
       holdings: holdings,
+      bookTotalValueInr: bookNav,
     );
   };
 

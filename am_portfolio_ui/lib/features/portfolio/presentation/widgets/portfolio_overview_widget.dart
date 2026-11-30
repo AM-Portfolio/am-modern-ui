@@ -579,7 +579,7 @@ class _PortfolioOverviewWidgetState
             fillHeight: fillPeers,
             padding: peerPadding,
             readOnly: isAggregate,
-            bookTotalValueInr: isAggregate ? null : bookTotalValueInr,
+            bookTotalValueInr: bookTotalValueInr,
             holdings: xrayHoldings,
           )
         : null;
