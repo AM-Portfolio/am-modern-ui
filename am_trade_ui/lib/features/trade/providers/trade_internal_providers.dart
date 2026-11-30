@@ -200,23 +200,40 @@ final tradeHoldingsStreamProvider =
           .timeout(const Duration(seconds: 4), onTimeout: () => const {});
       if (overlays.isEmpty) continue;
 
-      final needsOverlay = base.holdings.any((h) => h.todayProfitLoss == null);
+      // Flat 0.0 from collapsed quotes is not a real day signal — still overlay.
+      final needsOverlay = base.holdings.any(
+        (h) =>
+            h.todayProfitLoss == null ||
+            h.todayProfitLossPercentage == null ||
+            (h.todayProfitLoss == 0 && h.todayProfitLossPercentage == 0),
+      );
       if (!needsOverlay) continue;
 
       yield TradeHoldingsViewModel(
         portfolioId: base.portfolioId,
         holdings: [
           for (final h in base.holdings)
-            h.copyWith(
-              todayProfitLoss: h.todayProfitLoss ??
-                  overlays[h.symbol.toUpperCase()]?.todayChange,
-              todayProfitLossPercentage: h.todayProfitLossPercentage ??
-                  overlays[h.symbol.toUpperCase()]?.todayChangePercentage,
-              currentPrice: h.currentPrice ??
-                  overlays[h.symbol.toUpperCase()]?.currentPrice,
-              currentValue: h.currentValue ??
-                  overlays[h.symbol.toUpperCase()]?.currentValue,
-            ),
+            () {
+              final overlay = overlays[h.symbol.toUpperCase()];
+              final dayFlat = h.todayProfitLoss == null ||
+                  (h.todayProfitLoss == 0 &&
+                      (h.todayProfitLossPercentage == null ||
+                          h.todayProfitLossPercentage == 0));
+              final pctFlat = h.todayProfitLossPercentage == null ||
+                  (h.todayProfitLossPercentage == 0 &&
+                      (h.todayProfitLoss == null || h.todayProfitLoss == 0));
+              return h.copyWith(
+                todayProfitLoss: dayFlat
+                    ? (overlay?.todayChange ?? h.todayProfitLoss)
+                    : h.todayProfitLoss,
+                todayProfitLossPercentage: pctFlat
+                    ? (overlay?.todayChangePercentage ??
+                        h.todayProfitLossPercentage)
+                    : h.todayProfitLossPercentage,
+                currentPrice: h.currentPrice ?? overlay?.currentPrice,
+                currentValue: h.currentValue ?? overlay?.currentValue,
+              );
+            }(),
         ],
         totalElements: base.totalElements,
         totalPages: base.totalPages,

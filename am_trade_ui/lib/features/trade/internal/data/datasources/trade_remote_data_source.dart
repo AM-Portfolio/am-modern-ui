@@ -348,20 +348,23 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
           final json = Map<String, dynamic>.from(raw);
           final symbol = (json['symbol'] as String?)?.trim() ?? '';
           if (symbol.isEmpty) continue;
-          final qty = _asDouble(json['quantity']);
-          final investment = _asDouble(json['investmentCost']);
-          final currentValue = _asDouble(json['currentValue']);
-          final currentPrice = _asDouble(json['currentPrice']);
-          final gainLoss = _asDouble(json['gainLoss']);
-          final gainLossPct = _asDouble(json['gainLossPercentage']);
-          final todayGain = _asDouble(json['todayGainLoss']);
-          final todayGainPct = _asDouble(json['todayGainLossPercentage']);
+          final qty = _asDoubleOrNull(json['quantity']) ?? 0;
+          final investment = _asDoubleOrNull(json['investmentCost']) ?? 0;
+          final currentValue = _asDoubleOrNull(json['currentValue']) ?? 0;
+          final currentPrice = _asDoubleOrNull(json['currentPrice']) ?? 0;
+          final gainLoss = _asDoubleOrNull(json['gainLoss']);
+          final gainLossPct = _asDoubleOrNull(json['gainLossPercentage']);
+          final todayGain = _asDoubleOrNull(json['todayGainLoss']);
+          final todayGainPct = _asDoubleOrNull(json['todayGainLossPercentage']) ??
+              _asDoubleOrNull(json['percentageChange']);
           // Unknown cost must stay null — never invent avgPrice=0 from investmentCost=0.
           final avgPrice = (investment > 0 && qty > 0) ? investment / qty : null;
           final name = (json['name'] as String?)?.trim();
           final isin = (json['isin'] as String?)?.trim();
           final hasOverall = json['gainLoss'] != null;
-          final hasToday = json['todayGainLoss'] != null;
+          final hasToday = json['todayGainLoss'] != null ||
+              json['todayGainLossPercentage'] != null ||
+              json['percentageChange'] != null;
 
           list.add(TradeDetailsDto(
             tradeId: 'demo-holding-$portfolioId-$symbol-$i',
@@ -381,10 +384,12 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
             ),
             currentPrice: currentPrice > 0 ? currentPrice : null,
             metrics: TradeMetricsDto(
-              profitLoss: hasOverall ? gainLoss : (hasToday ? todayGain : null),
-              profitLossPercentage: hasOverall
-                  ? gainLossPct
-                  : (hasToday ? todayGainPct : null),
+              // Keep overall and 1D distinct — discovery heal sums todayProfitLoss
+              // for Live P&L/1D and profitLoss for overall when cost is known.
+              profitLoss: hasOverall ? gainLoss : null,
+              profitLossPercentage: hasOverall ? gainLossPct : null,
+              todayProfitLoss: hasToday ? todayGain : null,
+              todayProfitLossPercentage: hasToday ? todayGainPct : null,
             ),
             notes: currentValue > 0 ? 'currentValue=$currentValue' : null,
           ));
@@ -410,6 +415,13 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
     if (value is num) return value.toDouble();
     if (value is String) return double.tryParse(value) ?? 0;
     return 0;
+  }
+
+  static double? _asDoubleOrNull(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
   }
 
   @override

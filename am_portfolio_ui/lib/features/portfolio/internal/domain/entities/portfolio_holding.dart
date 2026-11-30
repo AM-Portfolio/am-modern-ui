@@ -21,6 +21,7 @@ abstract class PortfolioHolding with _$PortfolioHolding implements Holding {
     required double currentValue,
     required double todayChange,
     required double todayChangePercentage,
+    @Default(false) bool hasTodayChange,
     required double totalGainLoss,
     required double totalGainLossPercentage,
     required double portfolioWeight,

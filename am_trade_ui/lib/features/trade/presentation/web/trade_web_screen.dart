@@ -844,216 +844,205 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
           ref.watch(tradePortfoliosStreamProvider).asData?.value ?? const [],
         );
 
-        return portfoliosAsyncValue.when(
-          data: (portfolios) {
-            final omsCubit = ref.watch(omsCubitProvider).asData?.value;
-            Widget template(List<TradePortfolioViewModel> list, OmsWallet? paper) {
-              return TradePortfolioDiscoveryTemplate(
-            portfolios: mergePaperWallet(list, paper),
-            isLoading: false,
+        void refreshPortfolios() {
+          ref.invalidate(tradePortfoliosStreamProvider);
+          ref.invalidate(enrichedTradePortfoliosProvider);
+        }
+
+        void onEditPortfolio(TradePortfolioViewModel portfolio) {
+          if (portfolio.isPaper) return;
+          final portfolioItem = PortfolioItem(
+            portfolioId: portfolio.id,
+            portfolioName: portfolio.name,
+          );
+          PortfolioFormModal.show(
+            context: context,
+            portfolio: portfolioItem,
+            onSubmit: (name, desc) async {
+              final service = ref.read(portfolioServiceProvider).value;
+              if (service == null) {
+                throw Exception('Portfolio service not ready');
+              }
+              final request = PortfolioUpdateRequestDto(
+                name: name,
+                description: desc,
+                currency: 'USD',
+              );
+              await service.updatePortfolio(portfolio.id, request);
+              // Optimistically update local cache to bypass backend cache
+              final repository = ref.read(tradeRepositoryProvider).value;
+              repository?.updateCachedPortfolio(
+                  portfolio.id, request.name, request.description);
+              // We explicitly DO NOT call ref.invalidate here
+            },
+          );
+        }
+
+        Future<void> onDeletePortfolio(TradePortfolioViewModel portfolio) async {
+          if (portfolio.isPaper) return;
+          // Use a StatefulBuilder so the checkbox inside the dialog can
+          // rebuild without closing it — standard Flutter pattern.
+          bool deleteTrades = false;
+          final confirm = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) {
+              final colors = dialogContext.colors;
+              final textTheme = Theme.of(dialogContext).textTheme;
+              return StatefulBuilder(
+                builder: (ctx, setDialogState) => AlertDialog(
+                  title: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: colors.statusError.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.delete_outline_rounded,
+                            color: colors.statusError, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text('Delete Portfolio'),
+                    ],
+                  ),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Are you sure you want to delete "${portfolio.name}"?',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'This action cannot be undone.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      CheckboxListTile(
+                        value: deleteTrades,
+                        onChanged: (v) =>
+                            setDialogState(() => deleteTrades = v ?? false),
+                        title: Text(
+                          'Also delete all associated trades',
+                          style: textTheme.bodyMedium,
+                        ),
+                        subtitle: Text(
+                          'If unchecked, trades remain in the database but will be unassigned.',
+                          style: textTheme.bodySmall,
+                        ),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        activeColor: colors.statusError,
+                        contentPadding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      icon: const Icon(Icons.delete_rounded, size: 18),
+                      label: const Text('Delete'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.statusError,
+                        foregroundColor: colors.actionPrimaryFg,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+          if (confirm == true && mounted) {
+            final service = ref.read(portfolioServiceProvider).value;
+            if (service == null) return;
+            try {
+              await service.deletePortfolio(
+                portfolio.id,
+                deleteTrades: deleteTrades,
+              );
+              if (!mounted) return;
+              // Optimistically remove from local cache, then refresh streams
+              // so a failed/partial backend delete cannot leave a ghost card.
+              final repository = ref.read(tradeRepositoryProvider).value;
+              repository?.removeCachedPortfolio(portfolio.id);
+              refreshPortfolios();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Portfolio deleted successfully'),
+                ),
+              );
+            } catch (e) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Failed to delete portfolio: $e'),
+                  backgroundColor: context.colors.statusError,
+                ),
+              );
+            }
+          }
+        }
+
+        // Discovery: wait for enriched cards (or keep prior data on reload).
+        // Painting realized trade list while enriching flashed Zerodha at ₹0.
+        Widget discoveryTemplate({
+          required List<TradePortfolioViewModel> list,
+          OmsWallet? paper,
+          bool isLoading = false,
+          String? errorMessage,
+        }) {
+          return TradePortfolioDiscoveryTemplate(
+            portfolios: isLoading
+                ? const []
+                : mergePaperWallet(list, paper),
+            isLoading: isLoading,
             hasPaperWallet: paper != null,
+            errorMessage: errorMessage,
             onPortfolioSelected: (portfolio) {
               _onPortfolioSelected(portfolio.id, portfolio.name);
             },
             onCreatePaperWallet: null,
             onCreatePortfolio: null,
-            // ─── EDIT PORTFOLIO ──────────────────────────────────────────
-            onEditPortfolio: (portfolio) {
-              if (portfolio.isPaper) return;
-              final portfolioItem = PortfolioItem(
-                portfolioId: portfolio.id,
-                portfolioName: portfolio.name,
-              );
-              PortfolioFormModal.show(
-                context: context,
-                portfolio: portfolioItem,
-                onSubmit: (name, desc) async {
-                  final service = ref.read(portfolioServiceProvider).value;
-                  if (service == null) {
-                    throw Exception('Portfolio service not ready');
-                  }
-                  final request = PortfolioUpdateRequestDto(
-                    name: name,
-                    description: desc,
-                    currency: 'USD',
-                  );
-                  await service.updatePortfolio(portfolio.id, request);
-                  // Optimistically update local cache to bypass backend cache
-                  final repository = ref.read(tradeRepositoryProvider).value;
-                  repository?.updateCachedPortfolio(
-                      portfolio.id, request.name, request.description);
-                  // We explicitly DO NOT call ref.invalidate here
-                },
-              );
-            },
-            // ─── DELETE PORTFOLIO ────────────────────────────────────────
-            onDeletePortfolio: (portfolio) async {
-              if (portfolio.isPaper) return;
-              // Use a StatefulBuilder so the checkbox inside the dialog can
-              // rebuild without closing it — standard Flutter pattern.
-              bool deleteTrades = false;
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (dialogContext) {
-                  final colors = dialogContext.colors;
-                  final textTheme = Theme.of(dialogContext).textTheme;
-                  return StatefulBuilder(
-                    builder: (ctx, setDialogState) => AlertDialog(
-                      title: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color:
-                                  colors.statusError.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(Icons.delete_outline_rounded,
-                                color: colors.statusError, size: 20),
-                          ),
-                          const SizedBox(width: 12),
-                          const Text('Delete Portfolio'),
-                        ],
-                      ),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Are you sure you want to delete "${portfolio.name}"?',
-                            style: textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'This action cannot be undone.',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          CheckboxListTile(
-                            value: deleteTrades,
-                            onChanged: (v) => setDialogState(
-                                () => deleteTrades = v ?? false),
-                            title: Text(
-                              'Also delete all associated trades',
-                              style: textTheme.bodyMedium,
-                            ),
-                            subtitle: Text(
-                              'If unchecked, trades remain in the database but will be unassigned.',
-                              style: textTheme.bodySmall,
-                            ),
-                            controlAffinity: ListTileControlAffinity.leading,
-                            activeColor: colors.statusError,
-                            contentPadding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton.icon(
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                          icon: const Icon(Icons.delete_rounded, size: 18),
-                          label: const Text('Delete'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colors.statusError,
-                            foregroundColor: colors.actionPrimaryFg,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-              if (confirm == true && mounted) {
-                final service = ref.read(portfolioServiceProvider).value;
-                if (service == null) return;
-                try {
-                  await service.deletePortfolio(
-                    portfolio.id,
-                    deleteTrades: deleteTrades,
-                  );
-                  if (!mounted) return;
-                  // Optimistically remove from local cache, then refresh streams
-                  // so a failed/partial backend delete cannot leave a ghost card.
-                  final repository = ref.read(tradeRepositoryProvider).value;
-                  repository?.removeCachedPortfolio(portfolio.id);
-                  ref.invalidate(tradePortfoliosStreamProvider);
-                  ref.invalidate(enrichedTradePortfoliosProvider);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Portfolio deleted successfully'),
-                    ),
-                  );
-                } catch (e) {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Failed to delete portfolio: $e'),
-                      backgroundColor: context.colors.statusError,
-                    ),
-                  );
-                }
-              }
-            },
-            onRefresh: () {
-              ref.invalidate(tradePortfoliosStreamProvider);
-              ref.invalidate(enrichedTradePortfoliosProvider);
-            },
-              );
-            }
+            onEditPortfolio: onEditPortfolio,
+            onDeletePortfolio: onDeletePortfolio,
+            onRefresh: refreshPortfolios,
+          );
+        }
 
-            final visible = _visiblePortfolios(context, portfolios);
+        return portfoliosAsyncValue.when(
+          // Keep last good cards during soft refresh — avoid zeros → blink.
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: true,
+          data: (portfolios) {
+            final omsCubit = ref.watch(omsCubitProvider).asData?.value;
             if (omsCubit == null) {
-              return template(visible, null);
+              return discoveryTemplate(list: portfolios);
             }
             return BlocProvider<OmsCubit>.value(
               value: omsCubit,
               child: BlocBuilder<OmsCubit, OmsState>(
-                builder: (context, oms) =>
-                    template(visible, oms.paperWallet),
+                builder: (context, oms) => discoveryTemplate(
+                  list: portfolios,
+                  paper: oms.paperWallet,
+                ),
               ),
             );
           },
-          loading: () {
-            if (streamPortfolios.isNotEmpty) {
-              return TradePortfolioDiscoveryTemplate(
-                portfolios: streamPortfolios,
-                isLoading: false,
-                onPortfolioSelected: (portfolio) {
-                  _onPortfolioSelected(portfolio.id, portfolio.name);
-                },
-                onRefresh: () {
-                  ref.invalidate(tradePortfoliosStreamProvider);
-                  ref.invalidate(enrichedTradePortfoliosProvider);
-                },
-              );
-            }
-            return TradePortfolioDiscoveryTemplate(
-              portfolios: const [],
-              isLoading: true,
-              onPortfolioSelected: (_) {},
-            );
-          },
-          error: (error, _) => TradePortfolioDiscoveryTemplate(
-            portfolios: streamPortfolios,
-            isLoading: false,
+          loading: () => discoveryTemplate(list: const [], isLoading: true),
+          error: (error, _) => discoveryTemplate(
+            list: streamPortfolios,
             errorMessage: streamPortfolios.isEmpty
                 ? 'Failed to load portfolios: $error'
                 : null,
-            onPortfolioSelected: (portfolio) {
-              _onPortfolioSelected(portfolio.id, portfolio.name);
-            },
-            onRefresh: () {
-              ref.invalidate(tradePortfoliosStreamProvider);
-              ref.invalidate(enrichedTradePortfoliosProvider);
-            },
           ),
         );
       },
