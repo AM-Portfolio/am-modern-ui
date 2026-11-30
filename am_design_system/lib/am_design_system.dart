@@ -156,6 +156,7 @@ export 'shared/widgets/calendar/universal_calendar/data_provider.dart';
 
 // Tables & Charts
 export 'shared/widgets/charts/am_sparkline_chart.dart';
+export 'shared/widgets/charts/am_ranked_market_overview.dart';
 export 'shared/widgets/charts/am_donut_sparkline.dart';
 export 'shared/widgets/charts/am_bar_sparkline.dart';
 export 'shared/widgets/tables/sortable_table.dart';
@@ -209,6 +210,7 @@ export 'shared/widgets/feedback/animated_login_elements.dart';
 export 'shared/models/user.dart';
 export 'shared/models/holding.dart';
 export 'shared/models/am_mover_item.dart'; // Generic mover tile data model
+export 'shared/models/am_ranked_market_item.dart';
 export 'shared/widgets/holdings/universal_holdings.dart';
 export 'shared/widgets/holdings/advanced/advanced_holding_row.dart';
 export 'shared/widgets/holdings/advanced/advanced_holdings_template.dart';

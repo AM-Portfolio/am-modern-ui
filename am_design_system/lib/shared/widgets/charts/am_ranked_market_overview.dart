@@ -1,0 +1,236 @@
+import 'dart:math' as math;
+
+import 'package:am_design_system/am_design_system.dart';
+import 'package:flutter/material.dart';
+
+/// A compact, reusable divergent-bar ranking for live market movements.
+class AmRankedMarketOverview extends StatelessWidget {
+  const AmRankedMarketOverview({
+    required this.items,
+    required this.onItemSelected,
+    this.selectedId,
+    this.revealGeneration = 0,
+    this.scrollController,
+    super.key,
+  });
+
+  final List<AmRankedMarketItem> items;
+  final ValueChanged<AmRankedMarketItem> onItemSelected;
+  final String? selectedId;
+  final int revealGeneration;
+  final ScrollController? scrollController;
+
+  @override
+  Widget build(BuildContext context) {
+    final ranked = List<AmRankedMarketItem>.from(items)
+      ..sort((a, b) {
+        if (a.hasMovement != b.hasMovement) return a.hasMovement ? -1 : 1;
+        return b.percentageChange.compareTo(a.percentageChange);
+      });
+    final maxMagnitude = ranked.fold<double>(
+      0,
+      (current, item) => item.hasMovement
+          ? math.max(current, item.percentageChange.abs())
+          : current,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (ranked.isEmpty) return const SizedBox.shrink();
+        final textScale = MediaQuery.textScalerOf(context).scale(1);
+        final minimumRowHeight = textScale > 1.25
+            ? 44.0
+            : constraints.maxWidth >= 500
+                ? 22.0
+                : 44.0;
+        final fittedHeight = constraints.maxHeight / ranked.length;
+        final needsScroll = fittedHeight < minimumRowHeight;
+        final rowHeight = needsScroll ? minimumRowHeight : fittedHeight;
+
+        Widget rowAt(int index) {
+          final item = ranked[index];
+          final normalized = !item.hasMovement || maxMagnitude == 0
+              ? 0.0
+              : (item.percentageChange.abs() / maxMagnitude).clamp(0.0, 1.0);
+          return SizedBox(
+            height: rowHeight,
+            child: _RankedMarketRow(
+              key: ValueKey('${item.id}:$revealGeneration'),
+              item: item,
+              normalizedMagnitude: normalized,
+              selected: item.id == selectedId,
+              onTap: () => onItemSelected(item),
+            ),
+          );
+        }
+
+        if (needsScroll) {
+          return ListView.builder(
+            controller: scrollController,
+            padding: EdgeInsets.zero,
+            itemExtent: rowHeight,
+            itemCount: ranked.length,
+            itemBuilder: (context, index) => rowAt(index),
+          );
+        }
+        return Column(
+          children: [for (var i = 0; i < ranked.length; i++) rowAt(i)],
+        );
+      },
+    );
+  }
+}
+
+class _RankedMarketRow extends StatelessWidget {
+  const _RankedMarketRow({
+    required this.item,
+    required this.normalizedMagnitude,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final AmRankedMarketItem item;
+  final double normalizedMagnitude;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final positive = item.percentageChange >= 0;
+    final movementColor = positive
+        ? context.colors.marketPositiveIndicator
+        : context.colors.marketNegativeIndicator;
+    final percentageLabel = item.hasMovement
+        ? '${positive ? '+' : ''}${item.percentageChange.toStringAsFixed(2)}%'
+        : '—';
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.hasMovement
+          ? '${item.label}, $percentageLabel, value change ${item.valueChange.toStringAsFixed(2)}'
+          : '${item.label}, movement unavailable',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: context.colors.marketBorderMuted.withValues(alpha: 0.35),
+          focusColor: context.colors.marketBorderMuted.withValues(alpha: 0.45),
+          splashColor: movementColor.withValues(alpha: 0.12),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            color: selected
+                ? movementColor.withValues(alpha: 0.08)
+                : context.colors.surface.withValues(alpha: 0),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 42,
+                  child: Text(
+                    item.label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: context.colors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: double.infinity,
+                  margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  color: context.colors.marketBorderMuted,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  flex: 58,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: normalizedMagnitude),
+                    duration: const Duration(milliseconds: 420),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, magnitude, _) => _DivergingBar(
+                      positive: positive,
+                      magnitude: magnitude,
+                      color: movementColor,
+                      label: percentageLabel,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DivergingBar extends StatelessWidget {
+  const _DivergingBar({
+    required this.positive,
+    required this.magnitude,
+    required this.color,
+    required this.label,
+  });
+
+  final bool positive;
+  final double magnitude;
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final labelWidget = SizedBox(
+      width: 58,
+      child: Text(
+        label,
+        maxLines: 1,
+        textAlign: positive ? TextAlign.left : TextAlign.right,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+    final bar = Expanded(
+      child: Align(
+        alignment: positive ? Alignment.centerLeft : Alignment.centerRight,
+        child: FractionallySizedBox(
+          widthFactor: magnitude,
+          child: Container(
+            height: 14,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.9),
+              borderRadius: BorderRadius.circular(AppSpacing.xs),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Row(
+      children: [
+        Expanded(
+          child: positive
+              ? const SizedBox.shrink()
+              : Row(children: [labelWidget, const SizedBox(width: 4), bar]),
+        ),
+        Container(
+          width: 1,
+          height: 20,
+          color: context.colors.marketBorderDefault,
+        ),
+        Expanded(
+          child: positive
+              ? Row(children: [bar, const SizedBox(width: 4), labelWidget])
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
