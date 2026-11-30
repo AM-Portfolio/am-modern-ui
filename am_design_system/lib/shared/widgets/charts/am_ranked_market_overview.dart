@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 /// A compact, reusable divergent-bar ranking for live market movements.
 class AmRankedMarketOverview extends StatelessWidget {
@@ -49,9 +51,12 @@ class AmRankedMarketOverview extends StatelessWidget {
 
         Widget rowAt(int index) {
           final item = ranked[index];
-          final normalized = !item.hasMovement || maxMagnitude == 0
+          final rawMagnitude = !item.hasMovement || maxMagnitude == 0
               ? 0.0
               : (item.percentageChange.abs() / maxMagnitude).clamp(0.0, 1.0);
+          final normalized = rawMagnitude == 0
+              ? 0.0
+              : (rawMagnitude * 0.86).clamp(0.04, 0.86);
           return SizedBox(
             height: rowHeight,
             child: _RankedMarketRow(
@@ -104,13 +109,21 @@ class _RankedMarketRow extends StatelessWidget {
     final percentageLabel = item.hasMovement
         ? '${positive ? '+' : ''}${item.percentageChange.toStringAsFixed(2)}%'
         : '—';
+    final hasPrice = item.lastPrice.isFinite && item.lastPrice > 0;
+    final numberFormat = NumberFormat('#,##,##0.00', 'en_IN');
+    final priceLabel = hasPrice ? numberFormat.format(item.lastPrice) : '—';
+    final changeLabel = item.hasMovement
+        ? '${item.valueChange >= 0 ? '+' : ''}${numberFormat.format(item.valueChange)}'
+        : '—';
+    final valueWidth = MediaQuery.sizeOf(context).width >= 768 ? 148.0 : 126.0;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Semantics(
       button: true,
       selected: selected,
       label: item.hasMovement
-          ? '${item.label}, $percentageLabel, value change ${item.valueChange.toStringAsFixed(2)}'
-          : '${item.label}, movement unavailable',
+          ? '${item.label}, current value $priceLabel, $percentageLabel, value change $changeLabel'
+          : '${item.label}, current value $priceLabel, movement unavailable',
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -150,13 +163,57 @@ class _RankedMarketRow extends StatelessWidget {
                   flex: 58,
                   child: TweenAnimationBuilder<double>(
                     tween: Tween<double>(begin: 0, end: normalizedMagnitude),
-                    duration: const Duration(milliseconds: 420),
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 320),
                     curve: Curves.easeOutCubic,
                     builder: (context, magnitude, _) => _DivergingBar(
                       positive: positive,
                       magnitude: magnitude,
                       color: movementColor,
                       label: percentageLabel,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: valueWidth,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: AppSpacing.sm),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            priceLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              color: context.colors.textPrimary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          '($changeLabel)',
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: item.hasMovement
+                                ? movementColor
+                                : context.colors.textTertiary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

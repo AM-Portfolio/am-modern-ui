@@ -324,8 +324,10 @@ class MarketProvider with ChangeNotifier {
   StockIndicesMarketData? get currentIndexData => _currentIndexData;
 
   /// Indian indices only (backward-compatible name used across the dashboard).
-  List<StockIndicesMarketData> get allIndicesData => _allIndicesData;
-  List<StockIndicesMarketData> get globalIndicesData => _globalIndicesData;
+  List<StockIndicesMarketData> get allIndicesData =>
+      _withSelectedTimeframe(_allIndicesData);
+  List<StockIndicesMarketData> get globalIndicesData =>
+      _withSelectedTimeframe(_globalIndicesData);
   IndicesRegion get indicesRegion => _indicesRegion;
 
   /// Indices shown in All Indices panel for the active region toggle.
@@ -418,6 +420,43 @@ class MarketProvider with ChangeNotifier {
   String _historyKey(String symbol, String range) =>
       '${symbol.trim().toUpperCase()}|${range.trim().toUpperCase()}';
 
+  List<StockIndicesMarketData> _withSelectedTimeframe(
+    List<StockIndicesMarketData> source,
+  ) {
+    if (_selectedIndicesTimeframe == '1D') return source;
+    return source
+        .map(
+          (data) => applyTimeframeMovement(
+            data,
+            timeframe: _selectedIndicesTimeframe,
+            basePrices: _timeframeBasePrices,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  /// Keeps the raw streaming quote untouched and derives range movement from
+  /// one cached baseline. This prevents 1D WebSocket fields from being shown
+  /// as 1W/1M movement while still allowing every LTP tick to update the UI.
+  static StockIndicesMarketData applyTimeframeMovement(
+    StockIndicesMarketData data, {
+    required String timeframe,
+    required Map<String, double> basePrices,
+  }) {
+    if (timeframe == '1D') return data;
+    final baseline = basePrices[data.indexSymbol.trim().toUpperCase()];
+    if (baseline == null || !baseline.isFinite || baseline <= 0) {
+      return data.copyWith(change: 0, pChange: 0, hasChangeData: false);
+    }
+    final change = data.lastPrice - baseline;
+    final percentage = (change / baseline) * 100;
+    return data.copyWith(
+      change: change,
+      pChange: percentage,
+      hasChangeData: change.isFinite && percentage.isFinite,
+    );
+  }
+
   /// Loads raw historical points on demand and shares them across dashboard
   /// consumers. A request only fetches symbols that are not already cached;
   /// identical concurrent batches share one future.
@@ -505,6 +544,9 @@ class MarketProvider with ChangeNotifier {
     if (_selectedIndicesTimeframe == timeframe) return;
 
     _selectedIndicesTimeframe = timeframe;
+    // Baselines belong to exactly one active range. Clearing them before the
+    // range changes prevents a valid 1W close from being reused for 1M.
+    _timeframeBasePrices.clear();
     // Sparklines must match card TF — clear cache + pending so stale in-flight
     // writes cannot poison the next range.
     _indexSparklines.clear();
@@ -516,11 +558,8 @@ class MarketProvider with ChangeNotifier {
     notifyListeners();
 
     if (timeframe == '1D') {
-      _timeframeBasePrices.clear();
       _isLoadingBasePrices = false;
       notifyListeners();
-      // Reload without timeframe to get standard 1D data
-      await loadAllIndicesData(requestGeneration: requestGeneration);
       return;
     }
 
@@ -528,9 +567,32 @@ class MarketProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      // Data format handles the timeframe changes on the backend now.
-      // So we just need to re-fetch the indices batch.
-      await loadAllIndicesData(requestGeneration: requestGeneration);
+      if (_allIndicesData.isEmpty) {
+        await loadAllIndicesData(requestGeneration: requestGeneration);
+      }
+      if (requestGeneration != _indicesRequestGeneration ||
+          timeframe != _selectedIndicesTimeframe) {
+        return;
+      }
+
+      final symbols = <String>{
+        ..._allIndicesData.map((item) => item.indexSymbol),
+        ..._globalIndicesData.map((item) => item.indexSymbol),
+      };
+      final history = await loadSharedHistoricalData(symbols, timeframe);
+      if (requestGeneration != _indicesRequestGeneration ||
+          timeframe != _selectedIndicesTimeframe) {
+        return;
+      }
+
+      final baselines = <String, double>{};
+      for (final entry in history.entries) {
+        final closes = extractSparklineCloses(entry.value);
+        if (closes.isNotEmpty && closes.first.isFinite && closes.first > 0) {
+          baselines[entry.key.trim().toUpperCase()] = closes.first;
+        }
+      }
+      _timeframeBasePrices = baselines;
     } catch (e) {
       CommonLogger.error(
         "Error fetching timeframe data for $timeframe",
@@ -549,8 +611,11 @@ class MarketProvider with ChangeNotifier {
   /// historical reference prices directly into the provider cache, synchronizing states.
   void updateTimeframeBasePrices(
       String timeframe, Map<String, double> basePrices) {
-    if (timeframe == '1D') return;
-    _timeframeBasePrices.addAll(basePrices);
+    if (timeframe == '1D' || timeframe != _selectedIndicesTimeframe) return;
+    _timeframeBasePrices.addAll({
+      for (final entry in basePrices.entries)
+        entry.key.trim().toUpperCase(): entry.value,
+    });
     notifyListeners();
   }
 
