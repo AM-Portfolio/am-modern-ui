@@ -676,19 +676,20 @@ class _TradePortfolioDiscoveryTemplateState
             ),
             itemCount: paginatedPortfolios.length,
             itemBuilder: (context, index) {
+              final card = paginatedPortfolios[index];
               return _PortfolioHoverCard(
-                portfolio: paginatedPortfolios[index],
-                onTap: () =>
-                    widget.onPortfolioSelected(paginatedPortfolios[index]),
+                key: ValueKey('portfolio-card-${card.id}'),
+                portfolio: card,
+                onTap: () => widget.onPortfolioSelected(card),
                 onEdit: widget.onEditPortfolio != null
-                    ? () => widget.onEditPortfolio!(paginatedPortfolios[index])
+                    ? () => widget.onEditPortfolio!(card)
                     : null,
                 onDelete: widget.onDeletePortfolio != null
-                    ? () =>
-                        widget.onDeletePortfolio!(paginatedPortfolios[index])
+                    ? () => widget.onDeletePortfolio!(card)
                     : null,
               )
-                  .animate()
+                  // Stable key so enrich/stream rebuilds do not replay enter motion.
+                  .animate(key: ValueKey('portfolio-enter-${card.id}'))
                   .fadeIn(duration: 500.ms, delay: (80 * index).ms)
                   .slideY(
                       begin: 0.08,
@@ -732,6 +733,7 @@ class _TradePortfolioDiscoveryTemplateState
             return Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: _PortfolioHoverCard(
+                key: ValueKey('portfolio-list-${portfolio.id}'),
                 portfolio: portfolio,
                 onTap: () => widget.onPortfolioSelected(portfolio),
                 onEdit: widget.onEditPortfolio != null
@@ -741,7 +743,7 @@ class _TradePortfolioDiscoveryTemplateState
                     ? () => widget.onDeletePortfolio!(portfolio)
                     : null,
               )
-                  .animate()
+                  .animate(key: ValueKey('portfolio-list-enter-${portfolio.id}'))
                   .fadeIn(duration: 500.ms, delay: (80 * index).ms)
                   .slideX(
                       begin: 0.08,
@@ -894,11 +896,13 @@ class _PortfolioHoverCard extends StatefulWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
-  const _PortfolioHoverCard(
-      {required this.portfolio,
-      required this.onTap,
-      this.onEdit,
-      this.onDelete});
+  const _PortfolioHoverCard({
+    super.key,
+    required this.portfolio,
+    required this.onTap,
+    this.onEdit,
+    this.onDelete,
+  });
 
   @override
   State<_PortfolioHoverCard> createState() => _PortfolioHoverCardState();
@@ -1133,8 +1137,8 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                         child: _metric(
                           icon: Icons.swap_horiz_rounded,
                           iconColor: ModuleColors.trade,
-                          label: 'Trades',
-                          value: p.displayTotalTrades,
+                          label: p.activityMetricLabel,
+                          value: p.displayActivityMetric,
                         ),
                       ),
                       Container(

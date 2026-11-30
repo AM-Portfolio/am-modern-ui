@@ -7,35 +7,43 @@ import '../../../internal/domain/entities/portfolio_holding.dart';
 List<AdvancedHoldingRow> mapPortfolioHoldingsToAdvancedRows(
   Iterable<PortfolioHolding> holdings,
 ) {
-  return holdings
-      .map(
-        (h) {
-          final company =
-              h.companyName.isNotEmpty ? h.companyName : h.name;
-          return AdvancedHoldingRow(
-          id: h.id,
-          symbol: PortfolioHoldingsMapper.displayHoldingSymbol(
-            symbol: h.symbol,
-            name: company,
-            assetClass: h.assetClass,
-          ),
-          companyName: company,
-          sector: h.sector.isEmpty ? null : h.sector,
-          industry: h.industry.isEmpty ? null : h.industry,
-          brokerLabel: h.primaryBroker?.brokerName,
-          assetClass: h.assetClass.isEmpty ? null : h.assetClass,
-          quantity: h.quantity,
-          avgPrice: h.avgPrice,
-          currentPrice: h.currentPrice,
-          investedAmount: h.investedAmount,
-          currentValue: h.currentValue,
-          totalGainLoss: h.totalGainLoss,
-          totalGainLossPercentage: h.totalGainLossPercentage,
-          todayChange: h.todayChange,
-          todayChangePercentage: h.todayChangePercentage,
-          portfolioWeight: h.portfolioWeight,
-        );
-        },
-      )
-      .toList();
+  final items = holdings.toList();
+  final totalValue = items.fold<double>(
+    0,
+    (sum, h) => sum + (h.currentValue > 0 ? h.currentValue : 0),
+  );
+  final anyWeight = items.any((h) => h.portfolioWeight > 0);
+
+  return items.map((h) {
+    final company = h.companyName.isNotEmpty ? h.companyName : h.name;
+    final weight = anyWeight
+        ? h.portfolioWeight
+        : (totalValue > 0 && h.currentValue > 0
+            ? (h.currentValue / totalValue) * 100
+            : 0.0);
+    return AdvancedHoldingRow(
+      id: h.id,
+      symbol: PortfolioHoldingsMapper.displayHoldingSymbol(
+        symbol: h.symbol,
+        name: company,
+        assetClass: h.assetClass,
+      ),
+      companyName: company,
+      sector: h.sector.isEmpty ? null : h.sector,
+      industry: h.industry.isEmpty ? null : h.industry,
+      brokerLabel: h.primaryBroker?.brokerName,
+      assetClass: h.assetClass.isEmpty ? null : h.assetClass,
+      quantity: h.quantity,
+      avgPrice: h.avgPrice,
+      currentPrice: h.currentPrice,
+      investedAmount: h.investedAmount,
+      currentValue: h.currentValue,
+      totalGainLoss: h.totalGainLoss,
+      totalGainLossPercentage: h.totalGainLossPercentage,
+      todayChange: h.todayChange,
+      todayChangePercentage: h.todayChangePercentage,
+      hasTodayChange: h.hasTodayChange,
+      portfolioWeight: weight,
+    );
+  }).toList();
 }

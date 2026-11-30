@@ -395,6 +395,12 @@ class MarketProvider with ChangeNotifier {
 
   /// Close-price series for pinned index sparklines (from [ensureIndexSparklines]).
   Map<String, List<double>> _indexSparklines = {};
+
+  /// Shared raw timestamped history used by both the comparison chart and
+  /// index-card sparklines. Keys are normalized symbol + requested range.
+  final Map<String, List<Map<String, dynamic>>> _historicalHistoryCache = {};
+  final Map<String, Future<Map<String, List<Map<String, dynamic>>>>>
+      _historicalSymbolInFlight = {};
   bool _isLoadingSparklines = false;
   String? _sparklineRange;
   List<String>? _pendingSparklineSymbols;
@@ -408,6 +414,92 @@ class MarketProvider with ChangeNotifier {
   bool get isLoadingBasePrices => _isLoadingBasePrices;
   Map<String, List<double>> get indexSparklines => _indexSparklines;
   bool get isLoadingSparklines => _isLoadingSparklines;
+
+  String _historyKey(String symbol, String range) =>
+      '${symbol.trim().toUpperCase()}|${range.trim().toUpperCase()}';
+
+  /// Loads raw historical points on demand and shares them across dashboard
+  /// consumers. A request only fetches symbols that are not already cached;
+  /// identical concurrent batches share one future.
+  Future<Map<String, List<Map<String, dynamic>>>> loadSharedHistoricalData(
+    Iterable<String> symbols,
+    String range,
+  ) async {
+    final unique = symbols
+        .map((symbol) => symbol.trim())
+        .where((symbol) => symbol.isNotEmpty)
+        .toSet()
+        .toList();
+    if (unique.isEmpty) return {};
+
+    final result = <String, List<Map<String, dynamic>>>{};
+    final toFetch = <String>[];
+    final waits = <Future<Map<String, List<Map<String, dynamic>>>>>[];
+    for (final symbol in unique) {
+      final cached = _historicalHistoryCache[_historyKey(symbol, range)];
+      if (cached != null && cached.isNotEmpty) {
+        result[symbol] = cached;
+      } else {
+        final inFlight = _historicalSymbolInFlight[_historyKey(symbol, range)];
+        if (inFlight != null) {
+          waits.add(inFlight);
+        } else {
+          toFetch.add(symbol);
+        }
+      }
+    }
+
+    if (toFetch.isNotEmpty) {
+      final fetcher = debugHistoryBatchFetcher ?? _apiService.fetchHistoryBatch;
+      late final Future<Map<String, List<Map<String, dynamic>>>> request;
+      request = fetcher(toFetch, range).then((fetched) {
+        for (final entry in fetched.entries) {
+          final points = List<Map<String, dynamic>>.from(entry.value);
+          if (points.isNotEmpty) {
+            _historicalHistoryCache[_historyKey(entry.key, range)] = points;
+          }
+        }
+        return fetched;
+      });
+      for (final symbol in toFetch) {
+        _historicalSymbolInFlight[_historyKey(symbol, range)] = request;
+      }
+      void clearInFlight() {
+        for (final symbol in toFetch) {
+          final key = _historyKey(symbol, range);
+          if (identical(_historicalSymbolInFlight[key], request)) {
+            _historicalSymbolInFlight.remove(key);
+          }
+        }
+      }
+
+      request.then<void>(
+        (_) => clearInFlight(),
+        onError: (Object _, StackTrace __) => clearInFlight(),
+      );
+      waits.add(request);
+    }
+
+    if (waits.isNotEmpty) {
+      try {
+        await Future.wait(waits);
+      } catch (e) {
+        CommonLogger.warning(
+          'Shared historical request failed: $e',
+          tag: 'MarketProvider.loadSharedHistoricalData',
+        );
+        return result;
+      }
+      for (final symbol in unique) {
+        final cached = _historicalHistoryCache[_historyKey(symbol, range)];
+        if (cached != null && cached.isNotEmpty) {
+          result[symbol] = cached;
+        }
+      }
+    }
+
+    return result;
+  }
 
   Future<void> setIndicesTimeframe(String timeframe) async {
     if (_selectedIndicesTimeframe == timeframe) return;
@@ -493,6 +585,7 @@ class MarketProvider with ChangeNotifier {
       _sparklineRange = range;
     }
 
+    _populateSparklinesFromHistory(unique, range);
     final missing = unique.where((s) {
       final direct = _indexSparklines[s];
       final upper = _indexSparklines[s.toUpperCase()];
@@ -505,8 +598,7 @@ class MarketProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      final fetcher = debugHistoryBatchFetcher ?? _apiService.fetchHistoryBatch;
-      final history = await fetcher(missing, range);
+      final history = await loadSharedHistoricalData(missing, range);
       // TF may have changed while we awaited — never write a stale series.
       if (fetchGeneration != _sparklineGeneration || _sparklineRange != range) {
         return;
@@ -522,11 +614,7 @@ class MarketProvider with ChangeNotifier {
           }
         }
         if (points == null) continue;
-        final closes = extractSparklineCloses(points);
-        if (closes.length >= 2) {
-          _indexSparklines[requested] = closes;
-          _indexSparklines[requested.toUpperCase()] = closes;
-        }
+        _storeSparkline(requested, points);
       }
     } catch (e) {
       CommonLogger.error(
@@ -544,6 +632,21 @@ class MarketProvider with ChangeNotifier {
       if (pending != null && pending.isNotEmpty) {
         await ensureIndexSparklines(pending, range: pendingRange);
       }
+    }
+  }
+
+  void _populateSparklinesFromHistory(List<String> symbols, String range) {
+    for (final symbol in symbols) {
+      final points = _historicalHistoryCache[_historyKey(symbol, range)];
+      if (points != null) _storeSparkline(symbol, points);
+    }
+  }
+
+  void _storeSparkline(String symbol, List<Map<String, dynamic>> points) {
+    final closes = extractSparklineCloses(points);
+    if (closes.length >= 2) {
+      _indexSparklines[symbol] = closes;
+      _indexSparklines[symbol.toUpperCase()] = closes;
     }
   }
 
@@ -659,12 +762,16 @@ class MarketProvider with ChangeNotifier {
     final newLtp = _toDouble(data['lastPrice']);
     final newPChange = _toDouble(data['changePercent'] ?? data['pChange']);
     final newChange = _toDouble(data['change'] ?? data['netChange']);
+    final previousClose = _toDouble(data['previousClose']);
+    final hasValidChangeData = (previousClose != null && previousClose > 0) ||
+        (newPChange != null && newPChange != 0) ||
+        (newChange != null && newChange != 0);
     var changed = false;
 
-    changed |= _updateIndexList(
-        _allIndicesData, updateSymbolBase, newLtp, newPChange, newChange);
-    changed |= _updateIndexList(
-        _globalIndicesData, updateSymbolBase, newLtp, newPChange, newChange);
+    changed |= _updateIndexList(_allIndicesData, updateSymbolBase, newLtp,
+        newPChange, newChange, hasValidChangeData);
+    changed |= _updateIndexList(_globalIndicesData, updateSymbolBase, newLtp,
+        newPChange, newChange, hasValidChangeData);
 
     if (_currentIndexData != null &&
         _currentIndexData!.indexSymbol.toUpperCase() ==
@@ -673,6 +780,8 @@ class MarketProvider with ChangeNotifier {
         lastPrice: newLtp ?? _currentIndexData!.lastPrice,
         pChange: newPChange ?? _currentIndexData!.pChange,
         change: newChange ?? _currentIndexData!.change,
+        hasChangeData:
+            hasValidChangeData ? true : _currentIndexData!.hasChangeData,
       );
       changed = true;
     }
@@ -705,6 +814,7 @@ class MarketProvider with ChangeNotifier {
     double? ltp,
     double? pChange,
     double? change,
+    bool hasValidChangeData,
   ) {
     var changed = false;
     for (var i = 0; i < items.length; i++) {
@@ -714,6 +824,7 @@ class MarketProvider with ChangeNotifier {
         lastPrice: ltp ?? current.lastPrice,
         pChange: pChange ?? current.pChange,
         change: change ?? current.change,
+        hasChangeData: hasValidChangeData ? true : current.hasChangeData,
       );
       changed = true;
     }
@@ -952,12 +1063,14 @@ class MarketProvider with ChangeNotifier {
       CommonLogger.info("Loading ${indianSymbols.length} Indian indices",
           tag: "MarketProvider.loadAllIndicesData");
 
-      // STEP 3: Call batch endpoint with Indian symbols and the selected timeframe
-      final loadedIndices = await _apiService.fetchIndicesBatch(indianSymbols,
-          forceRefresh: _forceRefresh,
-          timeframe: _selectedIndicesTimeframe == '1D'
-              ? null
-              : _selectedIndicesTimeframe);
+      // Summary cards only need current values and day change. Neither the
+      // dashboard nor the All Indices overview needs constituents at startup;
+      // those are fetched by refreshIndexData/fetchIndexConstituents when the
+      // user opens a specific index detail view.
+      final loadedIndices = await _apiService.fetchLiveLtpIndices(
+        indianSymbols,
+        forceRefresh: _forceRefresh,
+      );
       if (currentGeneration != _indicesRequestGeneration) return;
       _allIndicesData = loadedIndices;
 
@@ -1116,8 +1229,8 @@ class MarketProvider with ChangeNotifier {
   String _heatmapRequestKey(String symbol, String timeframe) =>
       '${symbol.trim().toUpperCase()}|${timeframe.trim().toUpperCase()}';
 
-  /// Dashboard heatmap: prefer full index constituents (NIFTY 500 ≈ 500 tiles),
-  /// enrich % from analysis heatmap when present, else stock batch pChange.
+  /// Dashboard heatmap: use the dedicated analysis endpoint. Constituents are
+  /// loaded separately only when the user opens an index detail view.
   Future<List<MapEntry<String, double>>> loadDashboardIndexHeatmap(
     String symbol,
     String timeframe,
@@ -1141,43 +1254,11 @@ class MarketProvider with ChangeNotifier {
     String timeframe,
   ) async {
     final trimmed = symbol.trim();
-    final heatmapFuture = loadHeatmap(trimmed, timeframe);
-    final indexFuture = () async {
-      try {
-        return await _apiService.fetchIndexData(trimmed);
-      } catch (e) {
-        CommonLogger.warning(
-          'Index constituents unavailable for $trimmed: $e',
-          tag: 'MarketProvider.loadDashboardIndexHeatmap',
-        );
-        return null;
-      }
-    }();
-
-    final heatmap = await heatmapFuture;
-    final indexData = await indexFuture;
-    var heatmapMap = heatmap;
-    // If analysis heatmap is mostly zeros but we have constituents, force-refresh once.
-    if (indexData != null &&
-        indexData.stocks.length >= 20 &&
-        heatmapMap.isNotEmpty &&
-        _isMostlyZeroHeatmap(heatmapMap)) {
-      heatmapMap = await _apiService.fetchHeatmap(
-        trimmed,
-        timeframe: timeframe,
-        forceRefresh: true,
-      );
-    }
+    final heatmapMap = await loadHeatmap(trimmed, timeframe);
     return mergeDashboardHeatmapEntries(
       heatmap: heatmapMap,
-      stocks: indexData?.stocks ?? const [],
+      stocks: const [],
     );
-  }
-
-  bool _isMostlyZeroHeatmap(Map<String, double> values) {
-    if (values.isEmpty) return true;
-    final zeros = values.values.where((v) => v.abs() < 1e-9).length;
-    return zeros * 10 >= values.length * 7;
   }
 
   /// Loads heatmap for [symbol]. Always returns the fetched map for the caller

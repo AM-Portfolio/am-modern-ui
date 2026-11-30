@@ -73,6 +73,53 @@ void main() {
       expect(merged.portfolios.last.portfolioId, 'broker-1');
       expect(merged.totalCount, 2);
     });
+
+    test('shared demo trade id collapses onto personal DEMO shell id', () {
+      const trade = TradePortfolioListDto(
+        portfolios: [
+          TradePortfolioDto(
+            portfolioId: 'shared-template-id',
+            name: 'Demo Portfolio',
+            totalTrades: 89,
+            netProfitLoss: 66589.54,
+          ),
+        ],
+      );
+      final merged = mergePortfolioBooks(trade, [
+        const TradePortfolioDto(
+          portfolioId: 'personal-demo-id',
+          name: 'Demo Portfolio',
+          holdingsCount: 89,
+        ),
+      ]);
+
+      expect(merged.portfolios, hasLength(1));
+      expect(merged.portfolios.single.portfolioId, 'personal-demo-id');
+      expect(merged.portfolios.single.totalTrades, 89);
+      expect(merged.portfolios.single.name, 'Demo Portfolio');
+    });
+
+    test('same personal demo id on trade and shell stays one card', () {
+      const trade = TradePortfolioListDto(
+        portfolios: [
+          TradePortfolioDto(
+            portfolioId: 'personal-demo-id',
+            name: 'Demo Portfolio',
+            totalTrades: 89,
+          ),
+        ],
+      );
+      final merged = mergePortfolioBooks(trade, [
+        const TradePortfolioDto(
+          portfolioId: 'personal-demo-id',
+          name: 'Demo Portfolio',
+          holdingsCount: 89,
+        ),
+      ]);
+
+      expect(merged.portfolios, hasLength(1));
+      expect(merged.portfolios.single.totalTrades, 89);
+    });
   });
 
   group('visible trade portfolios', () {

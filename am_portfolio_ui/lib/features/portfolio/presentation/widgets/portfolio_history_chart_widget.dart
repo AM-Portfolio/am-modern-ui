@@ -221,13 +221,9 @@ class _PortfolioHistoryChartWidgetState
               copyWithName: (p, name) => p.copyWith(portfolioName: name),
             );
 
-            // Deduplicate portfolios by name to prevent multiple tabs with same label
-            final Map<String, PortfolioItem> uniqueItems = {};
-            for (final p in labeled) {
-              uniqueItems.putIfAbsent(p.portfolioName, () => p);
-            }
-
-            final items = <PortfolioItem>[allItem, ...uniqueItems.values];
+            // Keep logical books distinct even when display names coincide
+            // (e.g. family books or separate CAS_DEMAT BOIDs with the same label).
+            final items = <PortfolioItem>[allItem, ...labeled];
 
             final currentId =
                 _localSelectedId ??

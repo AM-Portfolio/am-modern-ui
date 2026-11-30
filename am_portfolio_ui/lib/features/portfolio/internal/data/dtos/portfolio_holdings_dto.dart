@@ -90,7 +90,9 @@ class EquityHoldingDto {
         percentageChange: _parseDoubleOrNull(json['percentageChange']) ?? 0.0,
         hasInvestmentCost: json['investmentCost'] != null,
         hasGainLoss: json['gainLoss'] != null,
-        hasTodayGainLoss: json['todayGainLoss'] != null,
+        hasTodayGainLoss: json['todayGainLoss'] != null ||
+            json['todayGainLossPercentage'] != null ||
+            json['percentageChange'] != null,
         brokerPortfolios: json['brokerPortfolios'] is List
             ? (json['brokerPortfolios'] as List)
                   .map(

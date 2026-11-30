@@ -17,6 +17,54 @@ class PortfolioHoldingDayOverlay {
   final double? currentPrice;
 }
 
+/// Normalize am-portfolio V1 summary JSON → Trade DTO field names.
+///
+/// Cost-incomplete demat books often send `totalGainLoss: 0` / omit overall while
+/// `todayGainLoss` is real. Plain `??=` leaves the zero and Live P&L stays ₹0.
+Map<String, dynamic> normalizePortfolioSummaryJson(Map<String, dynamic> raw) {
+  final json = Map<String, dynamic>.from(raw);
+
+  final value = _jsonNum(json['totalValue']) ?? _jsonNum(json['currentValue']);
+  if (value != null) json['totalValue'] = value;
+
+  final day = _jsonNum(json['todayGainLoss']) ?? _jsonNum(json['todayChange']);
+  final dayPct = _jsonNum(json['todayGainLossPercentage']) ??
+      _jsonNum(json['todayChangePercentage']);
+  final overall =
+      _jsonNum(json['totalGainLoss']) ?? _jsonNum(json['gainLoss']);
+  final overallPct = _jsonNum(json['totalGainLossPercentage']) ??
+      _jsonNum(json['gainLossPercentage']);
+
+  if (day != null) json['todayChange'] = day;
+  if (dayPct != null) json['todayChangePercentage'] = dayPct;
+
+  // Card Live P&L: non-zero overall wins; else promote non-zero 1D.
+  if (overall != null && overall != 0) {
+    json['totalGainLoss'] = overall;
+    if (overallPct != null) json['totalGainLossPercentage'] = overallPct;
+  } else if (day != null && day != 0) {
+    json['totalGainLoss'] = day;
+    if (dayPct != null) json['totalGainLossPercentage'] = dayPct;
+  } else {
+    if (overall != null) {
+      json['totalGainLoss'] = overall;
+    } else if (day != null) {
+      json['totalGainLoss'] = day;
+    }
+    final pct = overallPct ?? dayPct;
+    if (pct != null) json['totalGainLossPercentage'] = pct;
+  }
+
+  json['investedValue'] ??= json['investmentValue'];
+  return json;
+}
+
+double? _jsonNum(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString());
+}
+
 /// Abstract contract for fetching live portfolio summary data from am-portfolio.
 abstract class PortfolioOverviewDataSource {
   /// Live summary for a single portfolio UUID. Null on miss/error.
@@ -63,15 +111,14 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
 
       var response = await _apiClient.get<PortfolioSummaryResponseDto?>(
         fullUri,
-        timeout: const Duration(seconds: 5),
+        // Summary + nested work can exceed 5s on dig; short timeout left P&L null.
+        timeout: const Duration(seconds: 15),
         parser: (data) {
           if (data == null) return null;
-          final json = Map<String, dynamic>.from(data as Map);
-          // Normalize am-portfolio V1 field names → Trade DTO aliases.
-          json['totalValue'] ??= json['currentValue'];
-          json['todayChange'] ??= json['todayGainLoss'];
-          json['todayChangePercentage'] ??= json['todayGainLossPercentage'];
-          json['investedValue'] ??= json['investmentValue'];
+          if (data is! Map) return null;
+          final json = normalizePortfolioSummaryJson(
+            Map<String, dynamic>.from(data),
+          );
           return PortfolioSummaryResponseDto.fromJson(json);
         },
       );
@@ -110,6 +157,16 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
             gainersCount: response?.gainersCount ?? healed.gainersCount,
           );
         }
+      }
+
+      // Promote 1D → Live P&L when overall unrealized is still flat.
+      if (response != null &&
+          !_hasNonZero(response.totalGainLoss) &&
+          _hasNonZero(response.todayChange)) {
+        response = response.copyWith(
+          totalGainLoss: response.todayChange,
+          totalGainLossPercentage: response.todayChangePercentage,
+        );
       }
 
       AppLogger.info(
@@ -151,7 +208,9 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
         out[key] = PortfolioHoldingDayOverlay(
           todayChange: _asDouble(row['todayGainLoss'] ?? row['todayChange']),
           todayChangePercentage: _asDouble(
-            row['todayGainLossPercentage'] ?? row['todayChangePercentage'],
+            row['todayGainLossPercentage'] ??
+                row['todayChangePercentage'] ??
+                row['percentageChange'],
           ),
           currentValue: _asDouble(row['currentValue']),
           currentPrice: _asDouble(row['currentPrice']),
@@ -184,7 +243,18 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
       final value = _asDouble(row['currentValue']) ?? 0;
       totalValue += value;
 
-      final day = _asDouble(row['todayGainLoss'] ?? row['todayChange']);
+      var day = _asDouble(row['todayGainLoss'] ?? row['todayChange']);
+      // Some rows only send 1D % — derive absolute when value is known.
+      if (day == null && value > 0) {
+        final pct = _asDouble(
+          row['todayGainLossPercentage'] ??
+              row['todayChangePercentage'] ??
+              row['percentageChange'],
+        );
+        if (pct != null) {
+          day = value * pct / 100.0;
+        }
+      }
       if (day != null) {
         hasToday = true;
         todayChange += day;
@@ -201,8 +271,13 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
     }
     if (totalValue <= 0) return null;
 
-    // Card "Live P&L": overall when known, else today's move (mail books).
-    final livePnl = hasOverall ? overallPnl : (hasToday ? todayChange : null);
+    // Card "Live P&L": non-zero overall wins; else 1D (flat overall must not
+    // mask a real session move on cost-incomplete demat books).
+    final livePnl = (hasOverall && overallPnl != 0)
+        ? overallPnl
+        : (hasToday
+            ? todayChange
+            : (hasOverall ? overallPnl : null));
     final livePct = livePnl != null && totalValue > 0
         ? (livePnl / totalValue) * 100
         : null;
@@ -232,7 +307,7 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
         '${_buildUri(_portfolioConfig.baseUrl, holdingsResource)}?portfolioId=$portfolioId';
     final parsed = await _apiClient.get<List<Map<String, dynamic>>>(
       fullUri,
-      timeout: const Duration(seconds: 4),
+      timeout: const Duration(seconds: 12),
       parser: (data) {
         if (data == null) return <Map<String, dynamic>>[];
         final json = data as Map<String, dynamic>;
