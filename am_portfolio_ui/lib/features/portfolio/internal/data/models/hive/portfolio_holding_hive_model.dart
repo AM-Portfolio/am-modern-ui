@@ -205,6 +205,7 @@ class PortfolioHoldingHiveModel extends HiveObject {
       currentValue: currentValue,
       todayChange: todayChange,
       todayChangePercentage: todayChangePercentage,
+      hasTodayChange: todayChange != 0 || todayChangePercentage != 0,
       totalGainLoss: totalGainLoss,
       totalGainLossPercentage: totalGainLossPercentage,
       portfolioWeight: portfolioWeight,

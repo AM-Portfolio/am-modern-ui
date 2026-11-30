@@ -31,6 +31,7 @@ AdvancedHoldingRow _row({
     totalGainLossPercentage: gl / 10,
     todayChange: isGain ? 1.0 : -1.0,
     todayChangePercentage: isGain ? 0.9 : -1.0,
+    hasTodayChange: true,
     portfolioWeight: 5,
   );
 }

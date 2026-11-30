@@ -268,15 +268,35 @@ void showImportSnackBar(
 String shortImportError(Object e) {
   if (e is ExtractUploadException) {
     final code = (e.code ?? '').trim();
-    final msg = e.message.trim();
+    if (code == 'KAFKA_PUBLISH_FAILED') {
+      return 'Parsed OK, but portfolio publish failed (Kafka). Retry in a minute.';
+    }
+    final msg = _stripGatewayHtml(e.message.trim());
     if (code.isNotEmpty) {
       return msg.isEmpty ? code : '$msg ($code)';
     }
     return msg;
   }
   final s = e.toString();
-  return s
-      .replaceFirst(RegExp(r'^Exception:\s*'), '')
-      .replaceFirst(RegExp(r'^ApiException:\s*'), '')
-      .trim();
+  return _stripGatewayHtml(
+    s
+        .replaceFirst(RegExp(r'^Exception:\s*'), '')
+        .replaceFirst(RegExp(r'^ApiException:\s*'), '')
+        .trim(),
+  );
+}
+
+/// Cloudflare/Traefik error pages often arrive as raw HTML in exception text.
+String _stripGatewayHtml(String raw) {
+  final lower = raw.toLowerCase();
+  if (lower.contains('<html') || lower.contains('bad gateway') || lower.contains('cloudflare')) {
+    if (lower.contains('502') || lower.contains('bad gateway')) {
+      return 'Bad gateway (502). Dig publish path is unavailable — retry shortly.';
+    }
+    return 'Upstream returned an HTML error page instead of JSON.';
+  }
+  if (raw.length > 240) {
+    return '${raw.substring(0, 237)}...';
+  }
+  return raw;
 }

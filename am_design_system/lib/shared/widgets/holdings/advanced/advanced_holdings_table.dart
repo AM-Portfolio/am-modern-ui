@@ -212,11 +212,23 @@ class AdvancedHoldingsTable extends StatelessWidget {
             Expanded(
               child: Align(
                 alignment: Alignment.centerRight,
-                child: _pnlPctCell(
-                  context,
-                  holding.displayTodayChangePercentage,
-                  holding.isTodayUp,
-                ),
+                child: holding.hasTodayChange
+                    ? _pnlPctCell(
+                        context,
+                        holding.displayTodayChangePercentage,
+                        holding.isTodayUp,
+                      )
+                    : Text(
+                        holding.displayTodayChangePercentage,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.45),
+                        ),
+                      ),
               ),
             ),
             Expanded(
