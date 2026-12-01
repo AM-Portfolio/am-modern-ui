@@ -46,6 +46,8 @@ class SupportApiService {
     required String title,
     required String description,
     required String category,
+    String module = 'other',
+    String? titlePresetId,
     List<String> attachmentUrls = const [],
     String? pageUrl,
     String? appVersion,
@@ -56,6 +58,8 @@ class SupportApiService {
         'title': title,
         'description': description,
         'category': category,
+        'module': module,
+        'title_preset_id': ?titlePresetId,
         'platform': currentPlatform(),
         'attachment_urls': attachmentUrls,
         'page_url': ?pageUrl,
@@ -71,6 +75,7 @@ class SupportApiService {
     String? title,
     String? description,
     String? category,
+    String? module,
     List<String>? attachmentUrls,
   }) async {
     final response = await _dio.patch(
@@ -79,6 +84,7 @@ class SupportApiService {
         'title': ?title,
         'description': ?description,
         'category': ?category,
+        'module': ?module,
         'attachment_urls': ?attachmentUrls,
       },
     );
@@ -90,6 +96,40 @@ class SupportApiService {
     final response = await _dio.delete('v1/user-platform/support/issues/$id');
     _ensureOk(response);
     return SupportIssue.fromJson(_unwrapData(response.data));
+  }
+
+  Future<List<SupportComment>> listComments(String issueId) async {
+    final response =
+        await _dio.get('v1/user-platform/support/issues/$issueId/comments');
+    _ensureOk(response);
+    final data = response.data;
+    List<dynamic> raw;
+    if (data is Map && data['data'] is List) {
+      raw = data['data'] as List<dynamic>;
+    } else if (data is List) {
+      raw = data;
+    } else {
+      raw = const [];
+    }
+    return raw
+        .whereType<Object>()
+        .map(
+          (e) => SupportComment.fromJson(
+            e is Map<String, dynamic>
+                ? e
+                : Map<String, dynamic>.from(e as Map),
+          ),
+        )
+        .toList();
+  }
+
+  Future<SupportComment> addComment(String issueId, String body) async {
+    final response = await _dio.post(
+      'v1/user-platform/support/issues/$issueId/comments',
+      data: {'body': body},
+    );
+    _ensureOk(response);
+    return SupportComment.fromJson(_unwrapData(response.data));
   }
 
   void _ensureOk(Response<dynamic> response) {

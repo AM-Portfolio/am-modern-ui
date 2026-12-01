@@ -710,10 +710,16 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.supportNew,
-            builder: (context, state) => buildSupportIssueRoute(
-              issueId: null,
-              onClose: () => context.go(AppRoutes.support),
-            ),
+            builder: (context, state) {
+              final q = state.uri.queryParameters;
+              return buildSupportIssueRoute(
+                issueId: null,
+                onClose: () => context.go(AppRoutes.support),
+                initialModule: q['module'],
+                initialTitle: q['title'],
+                initialPresetId: q['presetId'],
+              );
+            },
           ),
           GoRoute(
             path: '${AppRoutes.support}/:issueId',

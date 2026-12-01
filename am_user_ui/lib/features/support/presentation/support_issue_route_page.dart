@@ -11,14 +11,24 @@ class SupportIssueRoutePage extends StatelessWidget {
   const SupportIssueRoutePage({
     this.issueId,
     this.onClose,
+    this.initialModule,
+    this.initialTitle,
+    this.initialPresetId,
     super.key,
   });
 
   final String? issueId;
   final VoidCallback? onClose;
+  final String? initialModule;
+  final String? initialTitle;
+  final String? initialPresetId;
 
   @override
   Widget build(BuildContext context) {
+    final uri = Uri.base;
+    final module = initialModule ?? uri.queryParameters['module'];
+    final title = initialTitle ?? uri.queryParameters['title'];
+    final presetId = initialPresetId ?? uri.queryParameters['presetId'];
     final dio = Dio(
       BaseOptions(
         baseUrl: SupportApiService.baseUrl,
@@ -36,6 +46,9 @@ class SupportIssueRoutePage extends StatelessWidget {
       api: SupportApiService(dio),
       issueId: issueId,
       onClose: onClose,
+      initialModule: module,
+      initialTitle: title,
+      initialPresetId: presetId,
     );
   }
 }

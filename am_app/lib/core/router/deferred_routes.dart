@@ -465,6 +465,9 @@ Widget buildSupportHubRoute({
 Widget buildSupportIssueRoute({
   required String? issueId,
   VoidCallback? onClose,
+  String? initialModule,
+  String? initialTitle,
+  String? initialPresetId,
 }) {
   return DeferredModuleLoader(
     load: _loadUser,
@@ -473,6 +476,9 @@ Widget buildSupportIssueRoute({
     builder: () => user_ui.SupportIssueRoutePage(
       issueId: issueId,
       onClose: onClose,
+      initialModule: initialModule,
+      initialTitle: initialTitle,
+      initialPresetId: initialPresetId,
     ),
   );
 }
