@@ -1,5 +1,21 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:am_market_common/models/available_indices.dart';
 import 'package:am_market_common/models/market_data.dart';
+
+AmRankedMarketItem toRankedMarketItem(StockIndicesMarketData data) {
+  final name = data.indexName?.trim();
+  return AmRankedMarketItem(
+    id: data.indexSymbol,
+    label: name == null || name.isEmpty ? data.indexSymbol : name,
+    lastPrice: data.lastPrice,
+    valueChange: data.change,
+    percentageChange: data.pChange,
+    hasMovement: data.hasValidPrice &&
+        data.hasChangeData &&
+        data.change.isFinite &&
+        data.pChange.isFinite,
+  );
+}
 
 /// Page-local region filter (does not alter [IndicesRegion] provider state).
 enum IndicesListFilter { indian, global, all }
