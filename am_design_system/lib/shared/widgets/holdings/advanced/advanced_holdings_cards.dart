@@ -83,11 +83,12 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPositive = holding.isProfit;
-    final pnlColor =
-        isPositive ? context.marketPositive : context.marketNegative;
     final theme = context.colors;
     final titleColor = context.textPrimary;
     final muted = context.textSecondary;
+    final pnlColor = holding.canDisplayOverallPnL
+        ? (isPositive ? context.marketPositive : context.marketNegative)
+        : muted;
     final avatarLetter = holding.displaySymbol.isNotEmpty
         ? holding.displaySymbol.substring(0, 1).toUpperCase()
         : '?';

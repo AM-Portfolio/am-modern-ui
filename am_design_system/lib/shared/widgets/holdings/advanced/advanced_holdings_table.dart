@@ -194,18 +194,45 @@ class AdvancedHoldingsTable extends StatelessWidget {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child:
-                      _pnlCell(context, holding.displayProfitLoss, isPositive),
+                  child: holding.canDisplayOverallPnL
+                      ? _pnlCell(
+                          context,
+                          holding.displayProfitLoss,
+                          isPositive,
+                        )
+                      : Text(
+                          holding.displayProfitLoss,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withValues(alpha: 0.45),
+                          ),
+                        ),
                 ),
               ),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: _pnlPctCell(
-                    context,
-                    holding.displayProfitLossPercentage,
-                    isPositive,
-                  ),
+                  child: holding.canDisplayOverallPnL
+                      ? _pnlPctCell(
+                          context,
+                          holding.displayProfitLossPercentage,
+                          isPositive,
+                        )
+                      : Text(
+                          holding.displayProfitLossPercentage,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withValues(alpha: 0.45),
+                          ),
+                        ),
                 ),
               ),
             ],

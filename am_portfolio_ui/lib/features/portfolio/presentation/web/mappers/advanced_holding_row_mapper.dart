@@ -43,6 +43,8 @@ List<AdvancedHoldingRow> mapPortfolioHoldingsToAdvancedRows(
       todayChange: h.todayChange,
       todayChangePercentage: h.todayChangePercentage,
       hasTodayChange: h.hasTodayChange,
+      // Portfolio API nulls gainLoss when cost unknown — P&L tracks cost basis.
+      hasOverallPnL: h.hasCostBasis,
       portfolioWeight: weight,
     );
   }).toList();

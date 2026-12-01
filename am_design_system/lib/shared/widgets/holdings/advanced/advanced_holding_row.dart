@@ -24,6 +24,7 @@ class AdvancedHoldingRow {
     this.todayChange = 0,
     this.todayChangePercentage = 0,
     this.hasTodayChange = false,
+    this.hasOverallPnL = false,
     this.portfolioWeight = 0,
   });
 
@@ -47,10 +48,15 @@ class AdvancedHoldingRow {
   final double todayChangePercentage;
   /// False when previousClose / 1D was omitted — UI must show — not +0.00%.
   final bool hasTodayChange;
+  /// True when backend sent overall P&L (COST or IMPORT_MARK) even if avg is unknown.
+  final bool hasOverallPnL;
   final double portfolioWeight;
 
   /// Mail/statement imports often have no invested amount or average price.
   bool get hasCostBasis => investedAmount > 0 || avgPrice > 0;
+
+  /// Show overall P&L when cost exists or API already computed a real overall figure.
+  bool get canDisplayOverallPnL => hasCostBasis || hasOverallPnL;
 
   bool get isProfit => totalGainLoss >= 0;
 
@@ -106,13 +112,13 @@ class AdvancedHoldingRow {
       hasCostBasis ? _inr.format(investedAmount) : '—';
 
   String get displayProfitLoss {
-    if (!hasCostBasis) return '—';
+    if (!canDisplayOverallPnL) return '—';
     final prefix = totalGainLoss >= 0 ? '+' : '';
     return '$prefix${_inr.format(totalGainLoss)}';
   }
 
   String get displayProfitLossPercentage {
-    if (!hasCostBasis) return '—';
+    if (!canDisplayOverallPnL) return '—';
     final prefix = totalGainLossPercentage >= 0 ? '+' : '';
     return '$prefix${totalGainLossPercentage.toStringAsFixed(2)}%';
   }

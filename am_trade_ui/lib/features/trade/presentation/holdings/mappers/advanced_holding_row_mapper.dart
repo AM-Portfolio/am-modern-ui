@@ -16,6 +16,12 @@ List<AdvancedHoldingRow> mapTradeHoldingsToAdvancedRows(
     final value = _rowValue(h);
     final hasToday =
         h.todayProfitLoss != null || h.todayProfitLossPercentage != null;
+    final avg = h.avgPrice ?? h.entryPrice;
+    final invested = h.entryTotalValue ??
+        ((h.quantity != null && avg != null && avg > 0)
+            ? h.quantity! * avg
+            : null);
+    final hasOverallPnL = h.profitLoss != null;
     return AdvancedHoldingRow(
       id: h.tradeId,
       symbol: h.symbol,
@@ -25,16 +31,16 @@ List<AdvancedHoldingRow> mapTradeHoldingsToAdvancedRows(
       exchange: h.exchange,
       brokerLabel: h.broker,
       quantity: (h.quantity ?? 0).toDouble(),
-      avgPrice: h.avgPrice ?? h.entryPrice ?? 0,
+      avgPrice: avg ?? 0,
       currentPrice: h.currentPrice ?? 0,
-      investedAmount: h.entryTotalValue ??
-          ((h.quantity ?? 0) * (h.avgPrice ?? h.entryPrice ?? 0)),
+      investedAmount: invested ?? 0,
       currentValue: value,
       totalGainLoss: h.profitLoss ?? 0,
       totalGainLossPercentage: h.profitLossPercentage ?? 0,
       todayChange: h.todayProfitLoss ?? 0,
       todayChangePercentage: h.todayProfitLossPercentage ?? 0,
       hasTodayChange: hasToday,
+      hasOverallPnL: hasOverallPnL,
       portfolioWeight:
           totalValue > 0 && value > 0 ? (value / totalValue) * 100 : 0,
     );
