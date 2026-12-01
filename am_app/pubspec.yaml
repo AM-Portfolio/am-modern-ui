@@ -1,7 +1,7 @@
 name: am_app
 description: AM Investment Platform - Lightweight orchestration shell
 publish_to: "none"
-version: 2.0.2+413
+version: 2.0.3+414
 
 environment:
   sdk: ^3.5.0
@@ -69,6 +69,10 @@ dependencies:
   # Utils
   intl: ^0.20.2
   dio: ^5.4.0
+  # Reads the installed Android versionCode / iOS CFBundleVersion.
+  # 8.x supports the Flutter/Dart versions used by this application.
+  package_info_plus: ^8.1.2
+  url_launcher: ^6.3.3
   webview_flutter: ^4.9.0
   # webview_flutter_web: ^0.2.3+4
   flutter_localizations:
