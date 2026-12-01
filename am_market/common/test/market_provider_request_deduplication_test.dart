@@ -19,6 +19,20 @@ class _CountingApiService extends ApiService {
   int indianAvailableCalls = 0;
   int globalAvailableCalls = 0;
   int heatmapCalls = 0;
+  int historyBatchCalls = 0;
+
+  @override
+  Future<Map<String, List<Map<String, dynamic>>>> fetchHistoryBatch(
+      List<String> symbols, String range) async {
+    historyBatchCalls++;
+    return {
+      for (final symbol in symbols)
+        symbol: [
+          {'timestamp': 1, 'close': 100.0},
+          {'timestamp': 2, 'close': 101.0},
+        ],
+    };
+  }
 
   @override
   Future<AvailableIndices> fetchAvailableIndices() async {
@@ -96,5 +110,29 @@ void main() {
 
     gate.complete();
     await Future.wait([first, second]);
+  });
+
+  test('shares raw history between chart and sparkline consumers', () async {
+    final api = _CountingApiService();
+    final provider = MarketProvider(apiService: api);
+
+    final first =
+        provider.loadSharedHistoricalData(['NIFTY 50', 'NIFTY BANK'], '1D');
+    final second = provider.loadSharedHistoricalData(['NIFTY 50'], '1D');
+    final results = await Future.wait([first, second]);
+
+    expect(api.historyBatchCalls, 1);
+    expect(results[0].keys, containsAll(['NIFTY 50', 'NIFTY BANK']));
+    expect(results[1]['NIFTY 50'], isNotEmpty);
+  });
+
+  test('fetches only missing symbols for a new history range', () async {
+    final api = _CountingApiService();
+    final provider = MarketProvider(apiService: api);
+
+    await provider.loadSharedHistoricalData(['NIFTY 50', 'NIFTY BANK'], '1D');
+    await provider.loadSharedHistoricalData(['NIFTY 50', 'NIFTY 100'], '1D');
+
+    expect(api.historyBatchCalls, 2);
   });
 }

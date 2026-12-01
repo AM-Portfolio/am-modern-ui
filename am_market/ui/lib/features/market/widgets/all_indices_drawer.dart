@@ -1,45 +1,53 @@
-import 'package:flutter/material.dart';
+import 'package:am_design_system/am_design_system.dart';
 import 'package:am_market_common/models/indices_region.dart';
 import 'package:am_market_common/models/market_data.dart';
-import 'package:am_market_ui/features/market/widgets/drawer_index_card.dart';
 import 'package:am_market_ui/features/market/widgets/market_colors.dart';
 import 'package:am_market_ui/features/market/widgets/market_region_toggle.dart';
+import 'package:flutter/material.dart';
 
-/// Desktop/tablet All Indices panel — Indian|Global + 2-col cards (web style).
-class AllIndicesDrawer extends StatelessWidget {
-  final List<StockIndicesMarketData> indices;
-  final List<StockIndicesMarketData> globalIndices;
-  final IndicesRegion region;
-  final ValueChanged<IndicesRegion> onRegionChanged;
-  final String initialTimeframe;
-  final String selectedIndexSymbol;
-  final ValueChanged<StockIndicesMarketData> onIndexSelected;
-  final VoidCallback onClose;
-
+/// Compact desktop/tablet overview for all Indian or global indices.
+class AllIndicesDrawer extends StatefulWidget {
   const AllIndicesDrawer({
     required this.indices,
     required this.globalIndices,
     required this.region,
     required this.onRegionChanged,
-    required this.initialTimeframe,
     required this.selectedIndexSymbol,
     required this.onIndexSelected,
     required this.onClose,
     super.key,
   });
 
-  List<StockIndicesMarketData> get _activeIndices =>
-      region == IndicesRegion.global ? globalIndices : indices;
+  final List<StockIndicesMarketData> indices;
+  final List<StockIndicesMarketData> globalIndices;
+  final IndicesRegion region;
+  final ValueChanged<IndicesRegion> onRegionChanged;
+  final String selectedIndexSymbol;
+  final ValueChanged<StockIndicesMarketData> onIndexSelected;
+  final VoidCallback onClose;
+
+  @override
+  State<AllIndicesDrawer> createState() => _AllIndicesDrawerState();
+}
+
+class _AllIndicesDrawerState extends State<AllIndicesDrawer> {
+  int _revealGeneration = 0;
+
+  @override
+  void didUpdateWidget(covariant AllIndicesDrawer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.region != widget.region) _revealGeneration++;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final active = List<StockIndicesMarketData>.from(_activeIndices)
-      ..sort(
-        (a, b) => b.pChange.compareTo(a.pChange),
-      );
+    final active = widget.region == IndicesRegion.global
+        ? widget.globalIndices
+        : widget.indices;
+    final items = active.map(_toRankedItem).toList(growable: false);
 
     return Container(
-      width: 460,
+      width: 560,
       height: double.infinity,
       decoration: BoxDecoration(
         color: MarketColors.drawerBg(context),
@@ -50,7 +58,7 @@ class AllIndicesDrawer extends StatelessWidget {
           ),
         ),
       ),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -60,41 +68,30 @@ class AllIndicesDrawer extends StatelessWidget {
               Text(
                 'All Indices',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 24,
                   color: MarketColors.textPrimary(context),
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: MarketColors.borderDefault(context),
-                    width: MarketColors.borderWidth(context),
-                  ),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  icon: const Icon(Icons.close, size: 16),
-                  color: MarketColors.textMuted(context),
-                  onPressed: onClose,
-                ),
+              IconButton(
+                tooltip: 'Close all indices',
+                icon: const Icon(Icons.close_rounded, size: 20),
+                color: MarketColors.textMuted(context),
+                onPressed: widget.onClose,
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           MarketRegionToggle(
-            value: region,
-            onChanged: onRegionChanged,
+            value: widget.region,
+            onChanged: widget.onRegionChanged,
           ),
           const SizedBox(height: 12),
           Expanded(
             child: active.isEmpty
                 ? Center(
                     child: Text(
-                      region == IndicesRegion.global
+                      widget.region == IndicesRegion.global
                           ? 'No global indices available'
                           : 'No indices available',
                       style: TextStyle(
@@ -103,29 +100,35 @@ class AllIndicesDrawer extends StatelessWidget {
                       ),
                     ),
                   )
-                : GridView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: 1.35,
-                    ),
-                    itemCount: active.length,
-                    itemBuilder: (context, index) {
-                      final data = active[index];
-                      return DrawerIndexCard(
-                        data: data,
-                        isSelected: data.indexSymbol == selectedIndexSymbol,
-                        timeframe: initialTimeframe,
-                        onTap: () => onIndexSelected(data),
+                : AmRankedMarketOverview(
+                    items: items,
+                    selectedId: widget.selectedIndexSymbol,
+                    revealGeneration: _revealGeneration,
+                    onItemSelected: (item) {
+                      final selected = active.firstWhere(
+                        (data) => data.indexSymbol == item.id,
                       );
+                      widget.onIndexSelected(selected);
                     },
                   ),
           ),
         ],
       ),
+    );
+  }
+
+  AmRankedMarketItem _toRankedItem(StockIndicesMarketData data) {
+    final name = data.indexName?.trim();
+    return AmRankedMarketItem(
+      id: data.indexSymbol,
+      label: name == null || name.isEmpty ? data.indexSymbol : name,
+      lastPrice: data.lastPrice,
+      valueChange: data.change,
+      percentageChange: data.pChange,
+      hasMovement: data.hasValidPrice &&
+          data.hasChangeData &&
+          data.change.isFinite &&
+          data.pChange.isFinite,
     );
   }
 }

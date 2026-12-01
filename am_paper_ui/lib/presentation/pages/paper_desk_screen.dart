@@ -31,9 +31,7 @@ class PaperDeskScreen extends StatefulWidget {
 class _PaperDeskScreenState extends State<PaperDeskScreen> {
   static const _ticketWidth = 340.0;
   static const _wideBreakpoint = 1100.0;
-  static const _watchlistMinWidth = 240.0;
-  static const _watchlistMaxWidth = 520.0;
-  static const _watchlistDefaultWidth = 300.0;
+  static const _watchlistWidth = 420.0;
 
   String _symbol = '';
   String _side = 'BUY';
@@ -43,7 +41,6 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   _TicketPlacement _placement = _TicketPlacement.floatTopRight;
   Offset _ticketOffset = Offset.zero;
   Size _deskSize = Size.zero;
-  double _watchlistWidth = _watchlistDefaultWidth;
 
   /// Narrow layout: show Desk (FA / orders) without Watchlist|Desk tabs.
   final _narrowTabs = GlobalKey<_NarrowDeskBodyState>();
@@ -340,8 +337,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                           setState(() {
                             _deskSize = deskSize;
                             if (!_orderOpen) return;
-                            if (_placement ==
-                                _TicketPlacement.floatTopRight) {
+                            if (_placement == _TicketPlacement.floatTopRight) {
                               _ticketOffset = _snapTopRight(deskSize);
                             } else if (_placement ==
                                 _TicketPlacement.floatBottomNearWatchlist) {
@@ -368,37 +364,21 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                                     selectedSymbol: _symbol,
                                     onSelectSymbol: _selectSymbol,
                                     onBuySell: _buySell,
-                                    onOpenFundamentals: _openFundamentalAnalysis,
+                                    onOpenFundamentals:
+                                        _openFundamentalAnalysis,
                                     showSearch: false,
                                   ),
                                 ),
                               ),
-                              MouseRegion(
-                                cursor: SystemMouseCursors.resizeColumn,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onHorizontalDragUpdate: (details) {
-                                    setState(() {
-                                      _watchlistWidth = (_watchlistWidth +
-                                              details.delta.dx)
-                                          .clamp(
-                                        _watchlistMinWidth,
-                                        _watchlistMaxWidth,
-                                      );
-                                    });
-                                  },
-                                  child: SizedBox(
-                                    width: 6,
-                                    child: Center(
-                                      child: Container(
-                                        width: 2,
-                                        height: 48,
-                                        decoration: BoxDecoration(
-                                          color: context.colors.divider,
-                                          borderRadius:
-                                              BorderRadius.circular(1),
-                                        ),
-                                      ),
+                              SizedBox(
+                                width: 6,
+                                child: Center(
+                                  child: Container(
+                                    width: 2,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: context.colors.divider,
+                                      borderRadius: BorderRadius.circular(1),
                                     ),
                                   ),
                                 ),
