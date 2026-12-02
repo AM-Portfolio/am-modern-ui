@@ -308,6 +308,8 @@ class MarketProvider with ChangeNotifier {
   }
 
   // Unified Price Getter
+  DateTime? getQuoteTime(String symbol) => _priceService?.getQuoteTime(symbol);
+
   Map<String, dynamic>? getPrice(String symbol) {
     if (_priceService != null) {
       final quote = _priceService!.getQuote(symbol);
