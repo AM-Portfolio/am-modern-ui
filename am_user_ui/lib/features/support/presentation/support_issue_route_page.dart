@@ -2,11 +2,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:am_auth_ui/am_auth_ui.dart';
+import 'package:am_design_system/am_design_system.dart';
 
 import '../data/support_api_service.dart';
 import 'support_issue_form_page.dart';
 
-/// Shell-friendly ticket form that owns Dio/auth wiring.
+/// Shell-friendly ticket form that owns Dio/auth wiring (create + legacy full-page).
 class SupportIssueRoutePage extends StatelessWidget {
   const SupportIssueRoutePage({
     this.issueId,
@@ -42,13 +43,16 @@ class SupportIssueRoutePage extends StatelessWidget {
       ),
     );
     AuthProviders.attachAuthInterceptor(dio);
-    return SupportIssueFormPage(
-      api: SupportApiService(dio),
-      issueId: issueId,
-      onClose: onClose,
-      initialModule: module,
-      initialTitle: title,
-      initialPresetId: presetId,
+    return ColoredBox(
+      color: context.colors.scaffoldBackground,
+      child: SupportIssueFormPage(
+        api: SupportApiService(dio),
+        issueId: issueId,
+        onClose: onClose,
+        initialModule: module,
+        initialTitle: title,
+        initialPresetId: presetId,
+      ),
     );
   }
 }

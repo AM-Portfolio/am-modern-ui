@@ -704,8 +704,9 @@ GoRouter createAppRouter({
             path: AppRoutes.support,
             builder: (context, state) => buildSupportHubRoute(
               onClose: () => context.go(AppRoutes.profile),
-              onOpenIssue: (id) => context.go(AppRoutes.supportIssue(id)),
               onCreateIssue: () => context.go(AppRoutes.supportNew),
+              onSelectIssue: (id) => context.go(AppRoutes.supportIssue(id)),
+              onClearSelection: () => context.go(AppRoutes.support),
             ),
           ),
           GoRoute(
@@ -731,9 +732,14 @@ GoRouter createAppRouter({
                   onClose: () => context.go(AppRoutes.support),
                 );
               }
-              return buildSupportIssueRoute(
-                issueId: id,
-                onClose: () => context.go(AppRoutes.support),
+              // Wide: hub + embedded detail. Narrow: hub shows full detail.
+              return buildSupportHubRoute(
+                selectedIssueId: id,
+                onClose: () => context.go(AppRoutes.profile),
+                onCreateIssue: () => context.go(AppRoutes.supportNew),
+                onSelectIssue: (nextId) =>
+                    context.go(AppRoutes.supportIssue(nextId)),
+                onClearSelection: () => context.go(AppRoutes.support),
               );
             },
           ),

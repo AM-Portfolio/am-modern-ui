@@ -447,8 +447,10 @@ Widget buildProfileRoute({
 
 Widget buildSupportHubRoute({
   VoidCallback? onClose,
-  void Function(String issueId)? onOpenIssue,
   VoidCallback? onCreateIssue,
+  String? selectedIssueId,
+  void Function(String issueId)? onSelectIssue,
+  VoidCallback? onClearSelection,
 }) {
   return DeferredModuleLoader(
     load: _loadUser,
@@ -456,8 +458,10 @@ Widget buildSupportHubRoute({
     loadingMessage: 'Loading Support…',
     builder: () => user_ui.SupportHubPage(
       onClose: onClose,
-      onOpenIssue: onOpenIssue,
       onCreateIssue: onCreateIssue,
+      selectedIssueId: selectedIssueId,
+      onSelectIssue: onSelectIssue,
+      onClearSelection: onClearSelection,
     ),
   );
 }
