@@ -385,7 +385,13 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
                     ),
                     child: UserAvatar(
                       radius: 56,
-                      displayName: hasName ? name : userId,
+                      // No stored name: use the email (same as the dashboard),
+                      // never the internal user id.
+                      displayName: hasName
+                          ? name
+                          : (email?.trim().isNotEmpty ?? false)
+                          ? email!.trim()
+                          : userId,
                       remotePhotoUrl: photoUrl,
                       showEditBadge: false,
                     ),
