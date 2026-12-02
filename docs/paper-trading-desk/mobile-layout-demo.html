@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper trading mobile demo</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: #161b22; color: #eff6fa; font: 15px system-ui, sans-serif; }
+  main { max-width: 430px; margin: auto; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { color: #aec2cd; }
+  button, select { font: inherit; color: inherit; background: #162833; border: 1px solid #46616d; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .controls button { background: #28c3dd; color: #06141b; font-weight: 700; }
+  .phone { --safe: 36px; --overlap: 0px; position: relative; height: min(700px, 78dvh); min-height: 430px; display: flex; flex-direction: column; overflow: hidden; background: #081219; border: 1px solid #46616d; border-radius: 22px; }
+  header { padding: 14px 16px; border-bottom: 1px solid #2e4652; font-weight: 700; }
+  .list { flex: 1; min-height: 0; overflow: auto; }
+  .quote { display: flex; align-items: center; justify-content: space-between; padding: 9px 15px; min-height: 52px; border-bottom: 1px solid #263a46; }
+  .quote span { color: #61d9ca; }
+  .pager { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 8px; margin-bottom: calc(var(--safe) + var(--overlap)); background: #10232e; }
+  .pager button { padding: 5px 8px; }
+  .nav { position: absolute; z-index: 1; inset: auto 8px calc(var(--safe) + 8px); display: flex; justify-content: space-around; align-items: center; height: 62px; background: #132633; border: 1px solid #46616d; border-radius: 24px; pointer-events: none; }
+  .system { position: absolute; z-index: 4; bottom: 0; width: 100%; height: var(--safe); display: grid; place-items: center; background: #233843; color: #d9e8ef; pointer-events: none; }
+  .overlay { display: none; position: absolute; z-index: 3; inset: 0; background: #0009; align-items: end; }
+  .overlay.open { display: flex; }
+  .sheet { width: 100%; height: min(86%, 480px); display: flex; flex-direction: column; background: #080b0e; border-radius: 20px 20px 0 0; padding: 14px 16px calc(var(--safe) + 12px); }
+  .sheet.keyboard { margin-bottom: 92px; height: min(68%, 380px); padding-bottom: 12px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+  .form { flex: 1; min-height: 0; overflow: auto; padding: 12px 0; }
+  .form label { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; }
+  input { width: 80px; font: inherit; padding: 7px; }
+  .cta { flex: none; width: 100%; background: #28c3dd; color: #06141b; font-weight: 750; padding: 12px; }
+  .keyboard-strip { display: none; position: absolute; bottom: var(--safe); width: 100%; height: calc(92px - var(--safe)); background: #233843; place-items: center; }
+  .keyboard + .keyboard-strip { display: grid; }
+</style>
+<main>
+  <h1>Paper trading mobile demo</h1>
+  <p id="guide" role="status">Neeche diye gaye dono buttons se fixes try karo.</p>
+  <div class="controls">
+    <button id="tryOrder">1. Buy button dekho</button>
+    <button id="reveal">2. Pagination move dekho</button>
+    <label>Android mode <select id="systemMode"><option value="36">3-button</option><option value="18">Gesture</option></select></label>
+  </div>
+  <div class="phone" id="phone">
+    <header>Paper trading · NIFTY 50 watchlist</header>
+    <div class="list" id="list"></div>
+    <div class="pager" id="pager">
+      <span id="pageLabel"></span>
+      <label>Rows <select id="rows"><option>5</option><option>10</option></select></label>
+      <button id="prev" aria-label="Previous page">‹</button><button id="next" aria-label="Next page">›</button>
+    </div>
+    <nav class="nav" id="nav" aria-label="App navbar">Dashboard <span>Portfolio</span> <strong>Market</strong></nav>
+    <div class="overlay" id="overlay">
+      <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="ticker">
+        <div class="sheet-head"><strong id="ticker"></strong><button id="close" aria-label="Close order">×</button></div>
+        <div class="form">
+          <p>Paper order · Market</p>
+          <button id="buy">Buy</button> <button id="sell">Sell</button>
+          <label>Shares <input id="quantity" type="number" min="1" value="1"></label>
+          <button id="keyboard">Toggle keyboard preview</button>
+        </div>
+        <button class="cta" id="submit"></button>
+      </section>
+      <div class="keyboard-strip" aria-hidden="true">Keyboard preview</div>
+    </div>
+    <div class="system" id="system" aria-hidden="true">‹　　 ○　　 ▢</div>
+  </div>
+  <p id="result" role="status">Demo orders only.</p>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  const symbols = ['ADANIENT','ADANIPORTS','TCS','INFY','HINDALCO','ICICIBANK','TITAN','TECHM','LT','SBILIFE','NTPC','HCLTECH'];
+  let page = 0, side = 'Buy', symbol = '', shown = 0, frame, idle;
+  const isOpen = () => el('overlay').classList.contains('open');
+  function animateNav(target) {
+    cancelAnimationFrame(frame);
+    const from = shown, start = performance.now(), duration = target ? 280 : 220;
+    function step(now) {
+      const t = Math.min(1, (now - start) / duration);
+      const curve = target ? 1 - (1 - t) ** 3 : t ** 3;
+      shown = from + (target - from) * curve;
+      const shift = 1.15 * el('nav').offsetHeight * (1 - shown);
+      el('nav').style.transform = 'translateY(' + shift + 'px)';
+      el('nav').style.opacity = shown;
+      el('phone').style.setProperty('--overlap', Math.max(0, el('nav').offsetHeight + 8 - shift) + 'px');
+      if (t < 1) frame = requestAnimationFrame(step);
+    }
+    frame = requestAnimationFrame(step);
+  }
+  function hide() {
+    clearTimeout(idle);
+    animateNav(0);
+    if (!isOpen()) el('guide').textContent = 'Navbar hide ho gaya. Pagination wapas bottom par hai.';
+  }
+  function reveal() {
+    if (isOpen()) return;
+    clearTimeout(idle);
+    animateNav(1);
+    el('guide').textContent = 'Navbar dikh raha hai. Page controls uske just upar hain. 3 seconds mein navbar hide hoga.';
+    idle = setTimeout(hide, 3000);
+  }
+  function render() {
+    const size = Number(el('rows').value), pages = Math.ceil(symbols.length / size);
+    el('pageLabel').textContent = (page + 1) + '/' + pages + ' · ' + symbols.length;
+    el('prev').disabled = page === 0;
+    el('next').disabled = page + 1 === pages;
+    el('list').replaceChildren(...symbols.slice(page * size, (page + 1) * size).map(name => {
+      const row = document.createElement('div');
+      row.className = 'quote';
+      const label = document.createElement('strong');
+      label.textContent = name;
+      const button = document.createElement('button');
+      button.textContent = 'Buy / Sell';
+      button.onclick = () => openOrder(name);
+      row.append(label, button);
+      return row;
+    }));
+    el('list').scrollTop = 0;
+  }
+  function setSide(value) {
+    side = value;
+    el('buy').setAttribute('aria-pressed', side === 'Buy');
+    el('sell').setAttribute('aria-pressed', side === 'Sell');
+    el('submit').textContent = side + ' at market';
+  }
+  function openOrder(name) {
+    symbol = name;
+    hide();
+    el('ticker').textContent = name;
+    el('quantity').value = '1';
+    setSide('Buy');
+    el('overlay').classList.add('open');
+    el('guide').textContent = 'Buy at market button black sheet ke andar hai, Android buttons ke upar.';
+    el('close').focus();
+  }
+  function closeOrder() {
+    el('overlay').classList.remove('open');
+    el('sheet').classList.remove('keyboard');
+  }
+  el('tryOrder').onclick = () => openOrder('ADANIPORTS');
+  el('reveal').onclick = () => { closeOrder(); reveal(); };
+  el('prev').onclick = () => { page--; render(); };
+  el('next').onclick = () => { page++; render(); };
+  el('rows').onchange = () => { page = 0; render(); };
+  el('list').addEventListener('scroll', () => { if (el('list').scrollTop > 0) hide(); }, {passive: true});
+  el('systemMode').onchange = () => {
+    const size = el('systemMode').value;
+    el('phone').style.setProperty('--safe', size + 'px');
+    el('system').textContent = size === '36' ? '‹　　 ○　　 ▢' : '━━━━';
+    if (!isOpen()) reveal();
+  };
+  el('close').onclick = closeOrder;
+  el('overlay').onclick = event => { if (event.target === el('overlay')) closeOrder(); };
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && isOpen()) closeOrder(); });
+  el('buy').onclick = () => setSide('Buy');
+  el('sell').onclick = () => setSide('Sell');
+  el('keyboard').onclick = () => el('sheet').classList.toggle('keyboard');
+  el('submit').onclick = () => {
+    if (!el('quantity').reportValidity() || !el('quantity').value) return;
+    el('result').textContent = 'Demo order confirmed · ' + side + ' ' + el('quantity').value + ' ' + symbol;
+    closeOrder();
+  };
+  render();
+  animateNav(0);
+</script>
+</html>

@@ -285,3 +285,10 @@ No new endpoint or backend change is part of this plan. The existing historical-
 ## Implementation status
 
 The lot-size/contract-resolution fix and Paper live-price integration are implemented locally and verified with focused UI and backend regression tests. Deployment, commit, and push are not included in this implementation step.
+
+## Mobile order sheet and watchlist footer follow-up
+
+- Keep the Buy/Sell action inside the order sheet's surface and above the Android bottom inset. Give the form the remaining height as a scrollable region, and account for the keyboard separately. Acquire the existing global navbar modal lock while the sheet is open and release it on every dismissal path.
+- Scope the pagination lift to the narrow Paper Desk watchlist host. The shell publishes the same curved animation, slide distance, design-system navbar dimensions and system inset used to paint the navbar. Reserve the larger of the existing Paper surface controls and the visible navbar height, so the footer returns to its original position when the navbar hides. Keep the watchlist controller and scroll position stable during the transition.
+- Verify on Android with gesture and three-button navigation, keyboard open, Buy and Sell, dismiss/reopen, and footer interaction while the navbar appears, auto-hides, or reverses mid-animation. Check that desktop and other pages retain their existing footer behavior.
+- Interactive reference: [mobile-layout-demo.html](mobile-layout-demo.html). Uses mock orders and simulated device insets and shell timing.

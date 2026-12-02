@@ -500,37 +500,68 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
           ),
         ),
         if (!widget.showDesk)
-          Material(
-            color: colors.surface,
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _NarrowSurfaceChip(
-                      label: 'Watchlist',
-                      selected: _surface == _NarrowSurface.watchlist,
-                      accent: accent,
-                      onTap: () => setState(
-                        () => _surface = _NarrowSurface.watchlist,
+          _PaperWatchlistBottomClearance(
+            enabled: _surface == _NarrowSurface.watchlist,
+            child: Material(
+              color: colors.surface,
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _NarrowSurfaceChip(
+                        label: 'Watchlist',
+                        selected: _surface == _NarrowSurface.watchlist,
+                        accent: accent,
+                        onTap: () => setState(
+                          () => _surface = _NarrowSurface.watchlist,
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: _NarrowSurfaceChip(
-                      label: 'Positions',
-                      selected: _surface == _NarrowSurface.positions,
-                      accent: accent,
-                      onTap: () => setState(
-                        () => _surface = _NarrowSurface.positions,
+                    Expanded(
+                      child: _NarrowSurfaceChip(
+                        label: 'Positions',
+                        selected: _surface == _NarrowSurface.positions,
+                        accent: accent,
+                        onTap: () => setState(
+                          () => _surface = _NarrowSurface.positions,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
       ],
+    );
+  }
+}
+
+class _PaperWatchlistBottomClearance extends StatelessWidget {
+  const _PaperWatchlistBottomClearance({
+    required this.enabled,
+    required this.child,
+  });
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = enabled ? GlobalBottomNavScope.maybeOf(context) : null;
+    if (nav == null || nav.animation == null) return child;
+
+    return AnimatedBuilder(
+      animation: Listenable.merge([nav.animation, nav.searchOpen]),
+      child: child,
+      builder: (context, controls) => Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          controls!,
+          IgnorePointer(child: SizedBox(height: nav.visibleHeight)),
+        ],
+      ),
     );
   }
 }

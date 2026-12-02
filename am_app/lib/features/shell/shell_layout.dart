@@ -17,7 +17,7 @@ mixin ShellLayout
     required bool isDesktop,
     required Widget child,
   }) {
-    return Scaffold(
+    final scaffold = Scaffold(
       // Body draws under the floating overlay nav — no reserved slot.
       extendBody: !isDesktop,
       resizeToAvoidBottomInset: false,
@@ -142,7 +142,7 @@ mixin ShellLayout
                   },
                   child: SlideTransition(
                     position: Tween<Offset>(
-                      begin: const Offset(0, 1.15),
+                      begin: const Offset(0, GlobalBottomNavScope.hiddenSlide),
                       end: Offset.zero,
                     ).animate(_bottomNavFactor),
                     child: FadeTransition(
@@ -224,6 +224,13 @@ mixin ShellLayout
             ),
         ],
       ),
+    );
+    return GlobalBottomNavScope(
+      animation:
+          !isDesktop && authState is Authenticated ? _bottomNavFactor : null,
+      searchOpen: _mobileSearchOpen,
+      safeBottom: MediaQuery.paddingOf(context).bottom,
+      child: scaffold,
     );
   }
 }
