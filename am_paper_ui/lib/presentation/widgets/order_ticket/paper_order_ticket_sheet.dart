@@ -14,64 +14,73 @@ Future<void> showPaperOrderTicketSheet({
   required ValueChanged<String> onSideChanged,
   String? initialQuantity,
   VoidCallback? onOrderPlaced,
-}) {
+}) async {
   final colors = context.colors;
   // Modal routes sit above the desk tree — re-provide the same cubit.
   final cubit = context.read<PaperOmsCubit>();
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: colors.scaffoldBackground,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (sheetContext) {
-      final height = MediaQuery.sizeOf(sheetContext).height;
-      return BlocProvider<PaperOmsCubit>.value(
-        value: cubit,
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-          ),
-          child: SizedBox(
-            // Half page; user can scroll inside the compact ticket.
-            height: height * 0.52,
-            child: Column(
-              children: [
-                const SizedBox(height: 6),
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colors.divider,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+  GlobalBottomNavVisibility.pushModalLock();
+  try {
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: colors.scaffoldBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.lg)),
+      ),
+      builder: (sheetContext) {
+        final height = MediaQuery.sizeOf(sheetContext).height;
+        return BlocProvider<PaperOmsCubit>.value(
+          value: cubit,
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+            ),
+            child: SafeArea(
+              top: false,
+              child: SizedBox(
+                // Half page; user can scroll inside the compact ticket.
+                height: height * 0.52,
+                child: Column(
+                  children: [
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      width: 36,
+                      height: AppSpacing.xs,
+                      decoration: BoxDecoration(
+                        color: colors.divider,
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Expanded(
+                      child: PaperOrderTicket(
+                        symbol: symbol,
+                        side: side,
+                        initialQuantity: initialQuantity,
+                        compact: true,
+                        floating: false,
+                        onSymbolChanged: onSymbolChanged,
+                        onSideChanged: onSideChanged,
+                        onCloseFloat: () => Navigator.of(sheetContext).pop(),
+                        onOrderPlaced: () {
+                          onOrderPlaced?.call();
+                          if (sheetContext.mounted) {
+                            Navigator.of(sheetContext).pop();
+                          }
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Expanded(
-                  child: PaperOrderTicket(
-                    symbol: symbol,
-                    side: side,
-                    initialQuantity: initialQuantity,
-                    compact: true,
-                    floating: false,
-                    onSymbolChanged: onSymbolChanged,
-                    onSideChanged: onSideChanged,
-                    onCloseFloat: () => Navigator.of(sheetContext).pop(),
-                    onOrderPlaced: () {
-                      onOrderPlaced?.call();
-                      if (sheetContext.mounted) {
-                        Navigator.of(sheetContext).pop();
-                      }
-                    },
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  } finally {
+    GlobalBottomNavVisibility.popModalLock();
+  }
 }

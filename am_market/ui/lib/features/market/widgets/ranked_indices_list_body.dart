@@ -5,9 +5,8 @@ import 'package:am_market_common/models/market_data.dart';
 import 'package:am_market_ui/features/market/widgets/indices_advances_header.dart';
 import 'package:am_market_ui/features/market/widgets/market_colors.dart';
 import 'package:am_market_ui/features/market/widgets/ranked_index_helpers.dart';
-import 'package:am_market_ui/features/market/widgets/ranked_index_row.dart';
 
-/// Shared ranked indices list (filter + TF dropdown + advances + rows).
+/// Shared ranked indices list (filter + TF dropdown + advances + divergent overview).
 class RankedIndicesListBody extends StatelessWidget {
   const RankedIndicesListBody({
     super.key,
@@ -22,6 +21,7 @@ class RankedIndicesListBody extends StatelessWidget {
     this.scrollController,
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 0),
     this.clockLabel,
+    this.bottomReserve,
   });
 
   final IndicesListFilter filter;
@@ -35,6 +35,7 @@ class RankedIndicesListBody extends StatelessWidget {
   final ScrollController? scrollController;
   final EdgeInsetsGeometry padding;
   final String? clockLabel;
+  final double? bottomReserve;
 
   @override
   Widget build(BuildContext context) {
@@ -47,20 +48,17 @@ class RankedIndicesListBody extends StatelessWidget {
 
     var advances = 0;
     var declines = 0;
-    var maxAbs = 0.0;
     for (final d in sorted) {
+      if (!d.hasValidPrice || !d.hasChangeData || !d.pChange.isFinite) continue;
       final p = rankedDisplayPChange(d);
       if (p > 0) advances++;
       if (p < 0) declines++;
-      final a = p.abs();
-      if (a > maxAbs) maxAbs = a;
     }
-    if (maxAbs <= 0) maxAbs = 1;
 
-    final globalSet = {
-      ...global.map((e) => e.indexSymbol.toUpperCase()),
-      ...?availableIndices?.globalIndices.map((e) => e.toUpperCase()),
-    };
+    final resolvedPadding = padding.resolve(Directionality.of(context));
+    final listBottom = bottomReserve ??
+        (PlatformConstants.globalBottomNavReserve(context) + AppSpacing.sm);
+    final items = sorted.map(toRankedMarketItem).toList(growable: false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,7 +90,7 @@ class RankedIndicesListBody extends StatelessWidget {
             clockLabel: clockLabel,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Expanded(
           child: sorted.isEmpty
               ? Center(
@@ -106,41 +104,22 @@ class RankedIndicesListBody extends StatelessWidget {
                     ),
                   ),
                 )
-              : ListView.separated(
-                  controller: scrollController,
-                  padding: EdgeInsets.fromLTRB(
-                    (padding is EdgeInsets)
-                        ? (padding as EdgeInsets).left
-                        : 16,
+              : AmRankedMarketOverview(
+                  items: items,
+                  selectedId: selectedSymbol,
+                  revealGeneration: filter.index,
+                  scrollController: scrollController,
+                  listPadding: EdgeInsets.fromLTRB(
+                    (resolvedPadding.left - 8).clamp(0.0, 24.0),
                     0,
-                    (padding is EdgeInsets)
-                        ? (padding as EdgeInsets).right
-                        : 16,
-                    16,
+                    (resolvedPadding.right - 8).clamp(0.0, 24.0),
+                    listBottom,
                   ),
-                  itemCount: sorted.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final data = sorted[index];
-                    final pChange = rankedDisplayPChange(data);
-                    final change = rankedDisplayChange(data);
-                    final isGlobal = globalSet
-                        .contains(data.indexSymbol.toUpperCase());
-                    return RankedIndexRow(
-                      rank: index + 1,
-                      data: data,
-                      category: rankedCategoryTag(
-                        data.indexSymbol,
-                        availableIndices,
-                        isGlobal: isGlobal,
-                      ),
-                      ltp: data.lastPrice,
-                      change: change,
-                      pChange: pChange,
-                      barFraction: pChange.abs() / maxAbs,
-                      isSelected: data.indexSymbol == selectedSymbol,
-                      onTap: () => onIndexSelected(data),
+                  onItemSelected: (item) {
+                    final selected = sorted.firstWhere(
+                      (data) => data.indexSymbol == item.id,
                     );
+                    onIndexSelected(selected);
                   },
                 ),
         ),
