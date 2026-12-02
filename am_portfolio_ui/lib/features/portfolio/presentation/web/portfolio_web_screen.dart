@@ -250,12 +250,18 @@ class _PortfolioWebScreenState extends ConsumerState<PortfolioWebScreen> {
       // Shell selection optional when scope missing.
     }
     // Always reload Cubit so Heatmap TOTAL/TODAY and Overview follow the dropdown.
+    // Resubscribe immediately — waiting for URL validation left the prior book's
+    // STOMP ticks free to overwrite Total Balance after switch.
     if (widget.initialTab != 'baskets') {
       try {
         final cubit = context.read<PortfolioCubit>();
         if (portfolioId == 'all') {
           cubit.loadAllPortfolios();
         } else {
+          cubit.subscribeToPortfolioUpdates(
+            portfolioId: portfolioId,
+            forceResubscribe: true,
+          );
           cubit.loadPortfolioById(portfolioId);
         }
       } catch (_) {}

@@ -79,29 +79,70 @@ List<XrayWeight> _portfolioWeightsFromHub(
 }
 
 /// Blank, dash, and Unknown are the same X-Ray bucket.
-/// Mutual Fund aliases share one bucket with intelligence Sector "Mutual Funds".
+/// Mutual Fund / ETF aliases share buckets with intelligence product sectors.
 @visibleForTesting
 bool xrayGroupMatches(String? holdingValue, String weightName) {
-  String key(String? raw) {
-    var t = (raw ?? '').trim().toLowerCase();
-    if (t.isEmpty || t == '-' || t == 'unknown' || t == 'unknown sector') {
-      return 'unknown';
-    }
-    if (t == 'mutual funds' ||
-        t == 'mutual fund' ||
-        t == 'mutual_fund' ||
-        t == 'mutual_fund_demat' ||
-        t == 'mutualfund' ||
-        t == 'mf') {
-      return 'mutual funds';
-    }
-    if (t == 'other' || t == 'others') {
-      return 'other';
-    }
-    return t;
-  }
+  return _xrayGroupKey(holdingValue) == _xrayGroupKey(weightName);
+}
 
-  return key(holdingValue) == key(weightName);
+String _xrayGroupKey(String? raw) {
+  var t = (raw ?? '').trim().toLowerCase();
+  if (t.isEmpty || t == '-' || t == 'unknown' || t == 'unknown sector') {
+    return 'unknown';
+  }
+  if (t == 'mutual funds' ||
+      t == 'mutual fund' ||
+      t == 'mutual_fund' ||
+      t == 'mutual_fund_demat' ||
+      t == 'mutual_fund_folio' ||
+      t == 'mutualfund' ||
+      t == 'mf') {
+    return 'mutual funds';
+  }
+  if (t == 'exchange traded funds (etfs)' ||
+      t == 'exchange traded funds' ||
+      t == 'etfs & index funds' ||
+      t == 'etfs' ||
+      t == 'etf' ||
+      t == 'exchange_traded') {
+    return 'exchange traded funds (etfs)';
+  }
+  if (t == 'other' || t == 'others') {
+    return 'other';
+  }
+  return t;
+}
+
+/// Sector/Industry expand: product buckets also match via assetClass / symbol cues.
+@visibleForTesting
+bool xrayHoldingMatchesWeight({
+  required PortfolioHolding holding,
+  required String weightName,
+  required bool industryTab,
+}) {
+  final label = industryTab ? holding.industry : holding.sector;
+  if (xrayGroupMatches(label, weightName)) return true;
+
+  final bucket = _xrayGroupKey(weightName);
+  final cls = _normalizeAssetClassKey(holding.assetClass);
+  if (bucket == 'mutual funds') {
+    if (cls == 'MUTUAL_FUND') return true;
+    final sym = holding.symbol.trim().toUpperCase();
+    final name = holding.name.toUpperCase();
+    final etfCue =
+        sym.contains('BEES') || sym.contains('ETF') || name.contains('ETF');
+    return sym.startsWith('INF') && !etfCue;
+  }
+  if (bucket == 'exchange traded funds (etfs)') {
+    if (cls == 'ETF') return true;
+    final sym = holding.symbol.trim().toUpperCase();
+    final name = holding.name.toUpperCase();
+    return sym.contains('BEES') ||
+        sym.contains('ETF') ||
+        name.contains('ETF') ||
+        name.contains('EXCHANGE TRADED');
+  }
+  return false;
 }
 
 /// Normalize Class-tab / holdings `assetClass` for expand matching.
@@ -1072,9 +1113,21 @@ class _XrayBody extends StatelessWidget {
     // Tabs: Sector(0), Industry(1), Cap(2), Class(3), By Portfolio(4).
     Iterable<PortfolioHolding> filtered;
     if (tab == 0) {
-      filtered = all.where((h) => xrayGroupMatches(h.sector, weight.name));
+      filtered = all.where(
+        (h) => xrayHoldingMatchesWeight(
+          holding: h,
+          weightName: weight.name,
+          industryTab: false,
+        ),
+      );
     } else if (tab == 1) {
-      filtered = all.where((h) => xrayGroupMatches(h.industry, weight.name));
+      filtered = all.where(
+        (h) => xrayHoldingMatchesWeight(
+          holding: h,
+          weightName: weight.name,
+          industryTab: true,
+        ),
+      );
     } else if (tab == 2) {
       final display = xrayDisplayName(weight.name);
       final tops = marketCapAllocation?.segments

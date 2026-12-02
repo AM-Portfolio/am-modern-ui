@@ -7,6 +7,7 @@ import '../../internal/domain/entities/portfolio_holding.dart';
 import '../../internal/domain/entities/portfolio_summary.dart';
 import '../../internal/services/portfolio_service.dart';
 import 'portfolio_state.dart';
+import 'portfolio_socket_switch_guard.dart';
 import '../../internal/data/dtos/portfolio_socket_update_dto.dart';
 import '../../internal/data/dtos/portfolio_create_request_dto.dart';
 import '../../internal/data/dtos/portfolio_update_request_dto.dart';
@@ -476,6 +477,9 @@ class PortfolioCubit extends Cubit<PortfolioState> {
     final gen = ++_requestGen;
     bool current() => gen == _requestGen && !isClosed;
     _loadingPortfolioId = portfolioId;
+    // Point live interest at the book being loaded so late ticks from the
+    // previous dropdown selection cannot mutate this emit cycle.
+    _subPortfolioId = portfolioId;
 
     CommonLogger.methodEntry(
       'loadPortfolioById',
@@ -794,8 +798,11 @@ class PortfolioCubit extends Cubit<PortfolioState> {
         final summary = results[1] as PortfolioSummary;
 
         if (!isClosed) {
+          // Always stamp portfolioId — copyWith alone kept the previous book
+          // id when refresh raced a dropdown switch.
           emit(
             currentState.copyWith(
+              portfolioId: portfolioId,
               summary: summary,
               holdings: holdings.holdings,
               isRefreshing: false,
@@ -963,18 +970,26 @@ class PortfolioCubit extends Cubit<PortfolioState> {
         // 1. Parse DTO using the specific Socket DTO
         final dto = PortfolioSocketUpdateDto.fromJson(json);
 
-        // 1.1 Validate portfolio matching if portfolioId is present in update
-        if (dto.portfolioId != null &&
-            dto.portfolioId != currentState.portfolioId) {
+        if (!acceptsPortfolioSocketUpdate(
+          incomingPortfolioId: dto.portfolioId,
+          activePortfolioId: currentState.portfolioId,
+          loadingPortfolioId: _loadingPortfolioId,
+          subscribedPortfolioId: _subPortfolioId,
+          loadedPortfolioId: _loadedPortfolioId,
+        )) {
           CommonLogger.warning(
-            '⏭️ Skipping WebSocket update: Portfolio mismatch. Received: ${dto.portfolioId}, Current: ${currentState.portfolioId}',
+            'Skipping WebSocket update: gate rejected '
+            'incoming=${dto.portfolioId} active=${currentState.portfolioId} '
+            'loading=$_loadingPortfolioId sub=$_subPortfolioId '
+            'loaded=$_loadedPortfolioId',
             tag: 'PortfolioCubit',
           );
           return;
         }
 
+        final incomingId = dto.portfolioId!.trim();
         CommonLogger.info(
-          '📨 Received socket update for portfolio: ${dto.portfolioId ?? 'current'}',
+          'Received socket update for portfolio: $incomingId',
           tag: 'PortfolioCubit',
         );
 

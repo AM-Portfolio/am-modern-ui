@@ -26,14 +26,8 @@ class PortfolioOverviewWebPage extends ConsumerWidget {
     final activePortfolioId = portfolioId ?? context.selectedPortfolioId;
     final activePortfolioName = context.selectedPortfolioName ?? portfolioName;
 
-    if (activePortfolioId != null) {
-      return _PortfolioOverviewView(
-        portfolioId: activePortfolioId,
-        portfolioName: activePortfolioName,
-      );
-    }
-
     return _PortfolioOverviewView(
+      key: ValueKey('overview_${activePortfolioId ?? 'none'}'),
       portfolioId: activePortfolioId,
       portfolioName: activePortfolioName,
     );
@@ -42,6 +36,7 @@ class PortfolioOverviewWebPage extends ConsumerWidget {
 
 class _PortfolioOverviewView extends StatelessWidget {
   const _PortfolioOverviewView({
+    super.key,
     this.portfolioId,
     this.portfolioName,
   });

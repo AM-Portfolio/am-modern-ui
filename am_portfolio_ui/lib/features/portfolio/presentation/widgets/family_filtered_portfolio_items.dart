@@ -37,7 +37,7 @@ List<PortfolioItem> familyFilteredPortfolioItems({
     );
   }
 
-  return applyFamilyPortfolioFilter<PortfolioItem>(
+  final familyScoped = applyFamilyPortfolioFilter<PortfolioItem>(
     items: enriched,
     filterKey: filterKey,
     showFamilyUi: showFamilyUi,
@@ -47,6 +47,11 @@ List<PortfolioItem> familyFilteredPortfolioItems({
     copyWithName: (p, labeled) => p.copyWith(portfolioName: labeled),
     alwaysKeep: (p) => p.portfolioId == 'all',
   );
+  // Dropdown: only books with money (or demo). Hide empty ₹0 shells.
+  return [
+    for (final p in familyScoped)
+      if (p.portfolioId == 'all' || p.isDummy || p.hasHoldings) p,
+  ];
 }
 
 List<({String id, String name})> familyMembersForFilter(AccountsHub? hub) {

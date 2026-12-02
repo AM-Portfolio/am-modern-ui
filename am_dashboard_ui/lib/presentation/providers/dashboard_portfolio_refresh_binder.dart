@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:am_common/am_common.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/has_demo_portfolio_provider.dart';
 import 'package:am_dashboard_ui/presentation/widgets/dashboard_portfolio_selector.dart';
@@ -47,6 +48,7 @@ class _DashboardPortfolioRefreshBinderState
     if (id.isEmpty) return;
     ref.invalidate(accountsHubProvider(id));
     ref.invalidate(portfolioOverviewsProvider(id));
+    ref.invalidate(dashboardPortfolioListRawProvider);
     ref.invalidate(hasDemoPortfolioProvider);
     ref.invalidate(dashboardPortfolioChoicesProvider);
     ref.invalidate(dashboardStreamProvider(id));
