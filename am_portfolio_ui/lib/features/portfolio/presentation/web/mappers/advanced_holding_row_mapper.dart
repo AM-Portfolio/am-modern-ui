@@ -2,6 +2,21 @@ import 'package:am_design_system/am_design_system.dart';
 
 import '../../../internal/data/mappers/portfolio_holdings_mapper.dart';
 import '../../../internal/domain/entities/portfolio_holding.dart';
+import '../../models/heatmap_asset_filter.dart';
+
+/// Listed ETFs arrive as `MUTUAL_FUND_DEMAT` from demat imports, so the tag
+/// is derived from the instrument instead of the raw asset class.
+String? _rowAssetClass(PortfolioHolding h, String company) {
+  final isEtf = HeatmapAssetFilterX.isEtfTile(
+    name: company,
+    displayName: h.name,
+    symbol: h.symbol,
+    sector: h.sector,
+    assetClass: h.assetClass,
+  );
+  if (isEtf) return 'ETF';
+  return h.assetClass.isEmpty ? null : h.assetClass;
+}
 
 /// Maps portfolio domain holdings → design-system [AdvancedHoldingRow].
 List<AdvancedHoldingRow> mapPortfolioHoldingsToAdvancedRows(
@@ -32,7 +47,7 @@ List<AdvancedHoldingRow> mapPortfolioHoldingsToAdvancedRows(
       sector: h.sector.isEmpty ? null : h.sector,
       industry: h.industry.isEmpty ? null : h.industry,
       brokerLabel: h.primaryBroker?.brokerName,
-      assetClass: h.assetClass.isEmpty ? null : h.assetClass,
+      assetClass: _rowAssetClass(h, company),
       quantity: h.quantity,
       avgPrice: h.avgPrice,
       currentPrice: h.currentPrice,
