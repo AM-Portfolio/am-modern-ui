@@ -79,17 +79,70 @@ List<XrayWeight> _portfolioWeightsFromHub(
 }
 
 /// Blank, dash, and Unknown are the same X-Ray bucket.
+/// Mutual Fund / ETF aliases share buckets with intelligence product sectors.
 @visibleForTesting
 bool xrayGroupMatches(String? holdingValue, String weightName) {
-  String key(String? raw) {
-    final t = (raw ?? '').trim().toLowerCase();
-    if (t.isEmpty || t == '-' || t == 'unknown' || t == 'unknown sector') {
-      return 'unknown';
-    }
-    return t;
-  }
+  return _xrayGroupKey(holdingValue) == _xrayGroupKey(weightName);
+}
 
-  return key(holdingValue) == key(weightName);
+String _xrayGroupKey(String? raw) {
+  var t = (raw ?? '').trim().toLowerCase();
+  if (t.isEmpty || t == '-' || t == 'unknown' || t == 'unknown sector') {
+    return 'unknown';
+  }
+  if (t == 'mutual funds' ||
+      t == 'mutual fund' ||
+      t == 'mutual_fund' ||
+      t == 'mutual_fund_demat' ||
+      t == 'mutual_fund_folio' ||
+      t == 'mutualfund' ||
+      t == 'mf') {
+    return 'mutual funds';
+  }
+  if (t == 'exchange traded funds (etfs)' ||
+      t == 'exchange traded funds' ||
+      t == 'etfs & index funds' ||
+      t == 'etfs' ||
+      t == 'etf' ||
+      t == 'exchange_traded') {
+    return 'exchange traded funds (etfs)';
+  }
+  if (t == 'other' || t == 'others') {
+    return 'other';
+  }
+  return t;
+}
+
+/// Sector/Industry expand: product buckets also match via assetClass / symbol cues.
+@visibleForTesting
+bool xrayHoldingMatchesWeight({
+  required PortfolioHolding holding,
+  required String weightName,
+  required bool industryTab,
+}) {
+  final label = industryTab ? holding.industry : holding.sector;
+  if (xrayGroupMatches(label, weightName)) return true;
+
+  final bucket = _xrayGroupKey(weightName);
+  final cls = _normalizeAssetClassKey(holding.assetClass);
+  if (bucket == 'mutual funds') {
+    if (cls == 'MUTUAL_FUND') return true;
+    final sym = holding.symbol.trim().toUpperCase();
+    final name = holding.name.toUpperCase();
+    final etfCue =
+        sym.contains('BEES') || sym.contains('ETF') || name.contains('ETF');
+    return sym.startsWith('INF') && !etfCue;
+  }
+  if (bucket == 'exchange traded funds (etfs)') {
+    if (cls == 'ETF') return true;
+    final sym = holding.symbol.trim().toUpperCase();
+    final name = holding.name.toUpperCase();
+    return sym.contains('BEES') ||
+        sym.contains('ETF') ||
+        name.contains('ETF') ||
+        name.contains('EXCHANGE TRADED');
+  }
+  return false;
 }
 
 /// Normalize Class-tab / holdings `assetClass` for expand matching.
@@ -207,7 +260,8 @@ class PortfolioXrayPanel extends ConsumerStatefulWidget {
     this.readOnly = false,
     this.accentColor,
     this.bookTotalValueInr,
-    @visibleForTesting this.holdingsOverride,
+    this.holdings,
+    @Deprecated('Use holdings') @visibleForTesting this.holdingsOverride,
     super.key,
   });
 
@@ -223,7 +277,11 @@ class PortfolioXrayPanel extends ConsumerStatefulWidget {
   /// Overview Total Balance for this book — Total Exposure must match this NAV.
   final double? bookTotalValueInr;
 
-  /// Test-only holdings injection when PortfolioCubit is unavailable.
+  /// Explicit holdings for sector expand (Dashboard + Overview). Falls back to PortfolioCubit.
+  final List<PortfolioHolding>? holdings;
+
+  /// Test-only alias — prefer [holdings].
+  @Deprecated('Use holdings')
   @visibleForTesting
   final List<PortfolioHolding>? holdingsOverride;
 
@@ -566,7 +624,8 @@ class _PortfolioXrayPanelState extends ConsumerState<PortfolioXrayPanel>
     final donutCap =
         widget.fillHeight ? _donutSizeFill : _donutSizePhone;
 
-    List<PortfolioHolding>? holdings = widget.holdingsOverride;
+    List<PortfolioHolding>? holdings =
+        widget.holdings ?? widget.holdingsOverride;
     MarketCapAllocation? mcap;
     if (holdings == null) {
       try {
@@ -1025,7 +1084,14 @@ class _XrayBody extends StatelessWidget {
             ),
           ),
         Text(
-          '100%',
+          () {
+            final sum = weights.fold<double>(0, (a, w) => a + w.weightPct);
+            final rounded = (sum * 10).round() / 10;
+            final label = rounded == rounded.roundToDouble()
+                ? '${rounded.round()}%'
+                : '${rounded.toStringAsFixed(1)}%';
+            return label;
+          }(),
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: Theme.of(context).hintColor,
                 fontWeight: FontWeight.w700,
@@ -1047,9 +1113,21 @@ class _XrayBody extends StatelessWidget {
     // Tabs: Sector(0), Industry(1), Cap(2), Class(3), By Portfolio(4).
     Iterable<PortfolioHolding> filtered;
     if (tab == 0) {
-      filtered = all.where((h) => xrayGroupMatches(h.sector, weight.name));
+      filtered = all.where(
+        (h) => xrayHoldingMatchesWeight(
+          holding: h,
+          weightName: weight.name,
+          industryTab: false,
+        ),
+      );
     } else if (tab == 1) {
-      filtered = all.where((h) => xrayGroupMatches(h.industry, weight.name));
+      filtered = all.where(
+        (h) => xrayHoldingMatchesWeight(
+          holding: h,
+          weightName: weight.name,
+          industryTab: true,
+        ),
+      );
     } else if (tab == 2) {
       final display = xrayDisplayName(weight.name);
       final tops = marketCapAllocation?.segments

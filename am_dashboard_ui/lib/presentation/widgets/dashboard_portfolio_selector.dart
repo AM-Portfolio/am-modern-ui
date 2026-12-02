@@ -1,6 +1,7 @@
 import 'package:am_common/am_common.dart';
 import 'package:am_dashboard_ui/domain/models/accounts_hub.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_overlay_provider.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_scope.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/has_demo_portfolio_provider.dart';
@@ -77,11 +78,7 @@ bool _isCdslChoice({required String name, String? brokerType, String? kind}) {
 
 final dashboardPortfolioChoicesProvider =
     FutureProvider<List<DashboardPortfolioChoice>>((ref) async {
-      final client = await ref.watch(portfolioApiClientProvider.future);
-      final data = await client.get<dynamic>(
-        '/v1/portfolios/list',
-        parser: (raw) => raw,
-      );
+      final data = await ref.watch(dashboardPortfolioListRawProvider.future);
       return parseDashboardPortfolioChoices(data);
     });
 

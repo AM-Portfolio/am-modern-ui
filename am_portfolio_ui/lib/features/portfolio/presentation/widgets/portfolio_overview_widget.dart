@@ -12,9 +12,11 @@ import '../cubit/portfolio_state.dart';
 import '../cubit/portfolio_analytics_cubit.dart';
 import '../cubit/portfolio_analytics_state.dart';
 import '../cubit/portfolio_intraday_cubit.dart';
+import '../../internal/domain/entities/portfolio_holding.dart';
 import 'package:am_common/am_common.dart';
 import 'package:am_news_ui/am_news_ui.dart';
 import 'overview_metric_strip.dart';
+import '../../providers/portfolio_intelligence_providers.dart';
 import '../../providers/portfolio_providers.dart';
 import 'intelligence/portfolio_health_card.dart';
 import 'intelligence/portfolio_risk_radar_card.dart';
@@ -367,7 +369,9 @@ class _PortfolioOverviewWidgetState
                             buildWhen: (previous, current) {
                               if (previous is PortfolioLoaded &&
                                   current is PortfolioLoaded) {
-                                return previous.summary != current.summary ||
+                                return previous.portfolioId !=
+                                        current.portfolioId ||
+                                    previous.summary != current.summary ||
                                     previous.holdings != current.holdings ||
                                     previous.isHoldingsLoading !=
                                         current.isHoldingsLoading;
@@ -376,9 +380,19 @@ class _PortfolioOverviewWidgetState
                                   current.runtimeType;
                             },
                             builder: (context, metricState) {
-                              final loaded = metricState is PortfolioLoaded
-                                  ? metricState
-                                  : state;
+                              // Never paint another book's summary onto this
+                              // dropdown selection.
+                              final outerLoaded = state;
+                              final PortfolioLoaded? loaded =
+                                  metricState is PortfolioLoaded &&
+                                          metricState.portfolioId == portfolioId
+                                      ? metricState
+                                      : (outerLoaded.portfolioId == portfolioId
+                                          ? outerLoaded
+                                          : null);
+                              if (loaded == null) {
+                                return const SizedBox(height: 88);
+                              }
                               // Mobile: As of lives under Paper in the sticky row.
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -519,6 +533,15 @@ class _PortfolioOverviewWidgetState
     required bool showAllocation,
     double? bookTotalValueInr,
   }) {
+    if (bookTotalValueInr != null && bookTotalValueInr > 0) {
+      final id = intelPortfolioId;
+      final nav = bookTotalValueInr;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(portfolioIntelligenceNavHintProvider.notifier).setHint(id, nav);
+      });
+    }
+
     // Chart band: slightly tighter on web to reduce loading void risk.
     final chartH = isPhone ? 300.0 : (isTablet ? 320.0 : 340.0);
     const allocationH = 360.0;
@@ -560,6 +583,23 @@ class _PortfolioOverviewWidgetState
             padding: peerPadding,
           )
         : null;
+    // Prefer Cubit holdings — avoid a second GET /holdings on Overview mount.
+    List<PortfolioHolding>? xrayHoldings;
+    try {
+      final s = context.read<PortfolioCubit>().state;
+      if (s is PortfolioLoaded &&
+          (s.portfolioId == portfolioId ||
+              s.portfolioId == intelPortfolioId) &&
+          s.holdings.isNotEmpty) {
+        xrayHoldings = s.holdings;
+      }
+    } catch (_) {}
+    if (xrayHoldings == null) {
+      xrayHoldings = ref.watch(portfolioHoldingsProvider(intelPortfolioId)).maybeWhen(
+            data: (ph) => ph.holdings,
+            orElse: () => null,
+          );
+    }
     final xray = showXray
         ? PortfolioXrayPanel(
             key: ValueKey('xray_$intelPortfolioId'),
@@ -567,15 +607,16 @@ class _PortfolioOverviewWidgetState
             fillHeight: fillPeers,
             padding: peerPadding,
             readOnly: isAggregate,
-            bookTotalValueInr: isAggregate ? null : bookTotalValueInr,
+            bookTotalValueInr: bookTotalValueInr,
+            holdings: xrayHoldings,
           )
         : null;
     final stress = showStress
         ? PortfolioStressCard(
             key: ValueKey('stress_$intelPortfolioId'),
             portfolioId: intelPortfolioId,
-            // Always open so mobile users see scenarios without an extra tap.
-            initiallyExpanded: true,
+            // Collapsed by default so stress POST does not compete with KPI/intel.
+            initiallyExpanded: false,
             fillHeight: fillBottom,
           )
         : null;
@@ -583,8 +624,7 @@ class _PortfolioOverviewWidgetState
         ? PortfolioWhatIfCard(
             key: ValueKey('whatif_$intelPortfolioId'),
             portfolioId: intelPortfolioId,
-            // Always open so mobile users see the simulator without an extra tap.
-            initiallyExpanded: true,
+            initiallyExpanded: false,
             fillHeight: fillBottom,
           )
         : null;

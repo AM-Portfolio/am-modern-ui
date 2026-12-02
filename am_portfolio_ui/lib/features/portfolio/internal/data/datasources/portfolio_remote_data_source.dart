@@ -47,8 +47,12 @@ abstract class PortfolioRemoteDataSource {
     PortfolioAnalyticsRequestDto request,
   );
 
-  /// Portfolio Intelligence (Health + Risk + X-Ray)
-  Future<PortfolioIntelligence> getPortfolioIntelligence(String portfolioId);
+  /// Portfolio Intelligence (Health + Risk + X-Ray).
+  /// Optional [nav] skips a second overview call on the server for X-Ray align.
+  Future<PortfolioIntelligence> getPortfolioIntelligence(
+    String portfolioId, {
+    double? nav,
+  });
 
   /// Heatmap fund/ETF lookthrough (fund → sector → stock).
   Future<HeatmapLookthrough> getHeatmapLookthrough(
@@ -665,12 +669,13 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
 
   @override
   Future<PortfolioIntelligence> getPortfolioIntelligence(
-    String portfolioId,
-  ) async {
+    String portfolioId, {
+    double? nav,
+  }) async {
     CommonLogger.methodEntry(
       'getPortfolioIntelligence',
       tag: 'PortfolioRemoteDataSource',
-      metadata: {'portfolioId': portfolioId},
+      metadata: {'portfolioId': portfolioId, 'nav': nav},
     );
 
     try {
@@ -679,7 +684,11 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
         _baseUrl,
         PortfolioEndpoints.intelligence(scope.id),
       );
-      final fullUri = _withPersona(baseUri, scope.persona);
+      var fullUri = _withPersona(baseUri, scope.persona);
+      if (nav != null && nav > 0) {
+        final sep = fullUri.contains('?') ? '&' : '?';
+        fullUri = '$fullUri${sep}nav=${nav.toStringAsFixed(2)}';
+      }
       final result = await _apiClient.post<PortfolioIntelligence>(
         fullUri,
         body: <String, dynamic>{},

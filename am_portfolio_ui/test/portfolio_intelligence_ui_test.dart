@@ -201,6 +201,39 @@ void main() {
     expect(find.text('100%'), findsWidgets);
   });
 
+  test('xrayGroupMatches aliases MF and ETF product buckets', () {
+    expect(xrayGroupMatches('Mutual_fund_demat', 'Mutual Funds'), isTrue);
+    expect(xrayGroupMatches('ETF', 'Exchange Traded Funds (ETFs)'), isTrue);
+    expect(
+      xrayGroupMatches('ETFs & Index Funds', 'Exchange Traded Funds (ETFs)'),
+      isTrue,
+    );
+    expect(xrayGroupMatches('Information Technology', 'Unknown'), isFalse);
+  });
+
+  test('xrayHoldingMatchesWeight expands MF/ETF via assetClass', () {
+    final mf = _holding(symbol: 'MOTILALOSWAL', sector: '', weight: 10)
+        .copyWith(assetClass: 'MUTUAL_FUND_DEMAT', name: 'Motilal Oswal Small Cap');
+    final etf = _holding(symbol: 'NIFTYBEES', sector: 'Financial Services', weight: 10)
+        .copyWith(assetClass: 'ETF', name: 'Nippon India ETF Nifty BeES');
+    expect(
+      xrayHoldingMatchesWeight(
+        holding: mf,
+        weightName: 'Mutual Funds',
+        industryTab: false,
+      ),
+      isTrue,
+    );
+    expect(
+      xrayHoldingMatchesWeight(
+        holding: etf,
+        weightName: 'Exchange Traded Funds (ETFs)',
+        industryTab: false,
+      ),
+      isTrue,
+    );
+  });
+
   test('xrayDisplayName maps Cap keys, asset classes and Unknown', () {
     expect(xrayDisplayName('LARGE_CAP'), 'Large Cap');
     expect(xrayDisplayName('MID_CAP'), 'Mid Cap');

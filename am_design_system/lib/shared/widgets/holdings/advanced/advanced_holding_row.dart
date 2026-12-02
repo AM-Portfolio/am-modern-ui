@@ -69,6 +69,9 @@ class AdvancedHoldingRow {
   String get displayAssetClass {
     final c = assetClass?.trim();
     if (c == null || c.isEmpty) return '';
+    final key = c.toUpperCase().replaceAll(RegExp(r'[\s-]+'), '_');
+    if (key.startsWith('MUTUAL_FUND')) return 'MF';
+    if (key == 'ETF') return 'ETF';
     if (c.length == 1) return c.toUpperCase();
     return '${c[0].toUpperCase()}${c.substring(1).toLowerCase()}';
   }

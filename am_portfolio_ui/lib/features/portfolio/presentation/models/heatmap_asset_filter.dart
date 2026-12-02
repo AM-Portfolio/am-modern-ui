@@ -668,9 +668,13 @@ List<HeatmapTileData> _nestAllAssetsByAssetClass(List<HeatmapTileData> tiles) {
   }
 
   final mfTotal = schemes.fold<double>(0, (s, t) => s + (t.value ?? 0));
+  // Full-book base so MF category/scheme % matches holdings Weight (not MF sleeve).
   final mfCategories = schemes.isEmpty
       ? const <HeatmapTileData>[]
-      : _mfMosaicFromSchemes(schemes, weightBase: mfTotal);
+      : _mfMosaicFromSchemes(
+          schemes,
+          weightBase: portfolioTotal > 0 ? portfolioTotal : mfTotal,
+        );
 
   final out = <HeatmapTileData>[];
 

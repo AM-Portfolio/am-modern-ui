@@ -1,5 +1,6 @@
 import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_provider.dart';
 import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_renderer.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_refresh_binder.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_timeframe_provider.dart';
@@ -69,6 +70,7 @@ class DashboardWebScreen extends ConsumerWidget {
     // Retry demo detection once session is ready (avoids pre-auth false cache).
     ref.listen(dashboardSessionUserIdProvider(userId), (prev, next) {
       if (next.hasValue && prev?.hasValue != true) {
+        ref.invalidate(dashboardPortfolioListRawProvider);
         ref.invalidate(hasDemoPortfolioProvider);
       }
     });
