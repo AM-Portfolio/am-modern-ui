@@ -3,6 +3,7 @@ import 'package:am_market_common/models/indices_region.dart';
 import 'package:am_market_common/models/market_data.dart';
 import 'package:am_market_ui/features/market/widgets/market_colors.dart';
 import 'package:am_market_ui/features/market/widgets/market_region_toggle.dart';
+import 'package:am_market_ui/features/market/widgets/ranked_index_helpers.dart';
 import 'package:flutter/material.dart';
 
 class AllIndicesBottomSheet extends StatefulWidget {
@@ -35,7 +36,7 @@ class _AllIndicesBottomSheetState extends State<AllIndicesBottomSheet> {
   Widget build(BuildContext context) {
     final active =
         _region == IndicesRegion.global ? widget.globalIndices : widget.indices;
-    final items = active.map(_toRankedItem).toList(growable: false);
+    final items = active.map(toRankedMarketItem).toList(growable: false);
 
     return Container(
       decoration: BoxDecoration(
@@ -131,21 +132,6 @@ class _AllIndicesBottomSheetState extends State<AllIndicesBottomSheet> {
           ),
         ],
       ),
-    );
-  }
-
-  AmRankedMarketItem _toRankedItem(StockIndicesMarketData data) {
-    final name = data.indexName?.trim();
-    return AmRankedMarketItem(
-      id: data.indexSymbol,
-      label: name == null || name.isEmpty ? data.indexSymbol : name,
-      lastPrice: data.lastPrice,
-      valueChange: data.change,
-      percentageChange: data.pChange,
-      hasMovement: data.hasValidPrice &&
-          data.hasChangeData &&
-          data.change.isFinite &&
-          data.pChange.isFinite,
     );
   }
 }
