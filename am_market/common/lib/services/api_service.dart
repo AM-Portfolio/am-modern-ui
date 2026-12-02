@@ -535,10 +535,11 @@ class ApiService {
     required String timeFrame,
   }) async {
     try {
-      String url =
-          '$baseUrl/v1/market-analytics/index-performance?indexSymbol=$indexSymbol&timeFrame=$timeFrame';
+      final uri = Uri.parse('$baseUrl/v1/analysis/index-performance').replace(
+        queryParameters: {'indexSymbol': indexSymbol, 'timeFrame': timeFrame},
+      );
       final headers = await _getHeaders();
-      final response = await http.get(Uri.parse(url), headers: headers);
+      final response = await http.get(uri, headers: headers);
 
       if (response.statusCode == 200) {
         return List<Map<String, dynamic>>.from(json.decode(response.body));
