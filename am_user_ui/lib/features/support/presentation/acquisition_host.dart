@@ -5,6 +5,7 @@ import 'package:am_auth_ui/am_auth_ui.dart';
 import 'package:am_design_system/am_design_system.dart';
 
 import '../data/acquisition_api_service.dart';
+import 'support_glass.dart';
 
 /// Required post-login acquisition channel picker (no Skip).
 class AcquisitionHost {
@@ -95,10 +96,21 @@ class AcquisitionHost {
       if (existing.isNotEmpty) return;
       if (!context.mounted) return;
 
+      // A dialog route sits outside the shell's widget tree, so carry the
+      // active module over to keep the module color.
+      final module = context
+          .getInheritedWidgetOfExactType<ModuleColorProvider>()
+          ?.module;
+
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (dialogContext) => _AcquisitionDialog(api: api),
+        builder: (dialogContext) {
+          final dialog = _AcquisitionDialog(api: api);
+          return module == null
+              ? dialog
+              : ModuleColorProvider(module: module, child: dialog);
+        },
       );
     } catch (_) {
       // Best-effort; do not block the shell.
@@ -124,18 +136,17 @@ enum _BrandMark {
 }
 
 class _AcquisitionPreset {
-  const _AcquisitionPreset(
-    this.value,
-    this.title,
-    this.subtitle,
-    this.mark,
-  );
+  const _AcquisitionPreset(this.value, this.title, this.subtitle, this.mark);
 
   final String value;
   final String title;
   final String subtitle;
   final _BrandMark mark;
 }
+
+/// Phones get a full-screen glass page with compact rows. Wider screens get a
+/// glass dialog with the same rows in a grid.
+const _kMobileBreakpoint = 640.0;
 
 class _AcquisitionDialog extends StatefulWidget {
   const _AcquisitionDialog({required this.api});
@@ -182,9 +193,9 @@ class _AcquisitionDialogState extends State<_AcquisitionDialog> {
     } on DioException catch (e) {
       final msg = e.response?.data is Map
           ? (e.response!.data['detail'] ??
-                  e.response!.data['message'] ??
-                  e.message)
-              ?.toString()
+                    e.response!.data['message'] ??
+                    e.message)
+                ?.toString()
           : e.message;
       setState(() => _error = msg ?? 'Could not save. Try again.');
     } catch (e) {
@@ -194,214 +205,280 @@ class _AcquisitionDialogState extends State<_AcquisitionDialog> {
     }
   }
 
+  void _select(_AcquisitionPreset preset) {
+    setState(() {
+      _source = preset.value;
+      _error = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final media = MediaQuery.sizeOf(context);
-    final dialogWidth = media.width >= 900
-        ? 840.0
-        : media.width >= 640
-            ? 720.0
-            : media.width - 24;
-    final crossAxisCount = media.width >= 900
-        ? 4
-        : media.width >= 640
-            ? 2
-            : 1;
-    final gold = colors.actionPrimaryBg;
+    final mobile = media.width < _kMobileBreakpoint;
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(mobile),
+        SizedBox(height: mobile ? 12 : 18),
+        Expanded(child: mobile ? _buildList() : _buildGrid(media.width)),
+        if (_source == 'other') ...[
+          const SizedBox(height: 12),
+          _buildOtherField(),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 10),
+          Text(_error!, style: TextStyle(color: context.colors.statusError)),
+        ],
+        SizedBox(height: mobile ? 14 : 18),
+        Align(
+          alignment: mobile ? Alignment.center : Alignment.centerRight,
+          child: SizedBox(
+            width: mobile ? double.infinity : 260,
+            child: _ContinueButton(saving: _saving, onPressed: _submit),
+          ),
+        ),
+      ],
+    );
 
     return PopScope(
       canPop: false,
-      child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        backgroundColor: const Color(0xFF141218),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: dialogWidth,
-            maxHeight: media.height * 0.92,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 24, 28, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      child: mobile
+          ? Dialog.fullscreen(
+              backgroundColor: context.colors.scaffoldBackground,
+              child: Stack(
+                children: [
+                  const Positioned.fill(child: SupportAurora()),
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      child: content,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : Dialog(
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 24,
+              ),
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: media.width >= 900 ? 840 : 680,
+                  maxHeight: media.height * 0.92,
+                ),
+                child: Stack(
                   children: [
-                    const _MegaphoneBadge(),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'How did you find Asrax?',
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 22,
-                                  height: 1.2,
-                                ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Help us understand how you discovered Asrax.',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.62),
-                                  height: 1.35,
-                                ),
-                          ),
-                        ],
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(28),
+                        child: ColoredBox(
+                          color: context.colors.scaffoldBackground,
+                          child: const SupportAurora(),
+                        ),
                       ),
+                    ),
+                    GlassSurface(
+                      radius: 28,
+                      padding: const EdgeInsets.fromLTRB(28, 24, 28, 22),
+                      child: content,
                     ),
                   ],
                 ),
-                const SizedBox(height: 22),
-                Flexible(
-                  child: GridView.builder(
-                    shrinkWrap: true,
-                    itemCount: AcquisitionHost._presets.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: crossAxisCount == 1 ? 4.2 : 2.35,
-                    ),
-                    itemBuilder: (context, index) {
-                      final preset = AcquisitionHost._presets[index];
-                      return _AcquisitionCard(
-                        preset: preset,
-                        selected: _source == preset.value,
-                        gold: gold,
-                        enabled: !_saving,
-                        onTap: () => setState(() {
-                          _source = preset.value;
-                          _error = null;
-                        }),
-                      );
-                    },
+              ),
+            ),
+    );
+  }
+
+  /// Glass card: megaphone tile, divider, title and hint.
+  Widget _buildHeader(bool mobile) {
+    final c = context.colors;
+    final accent = supportAccent(context);
+    return GlassSurface(
+      radius: 22,
+      accent: accent,
+      accentStrength: 0.12,
+      padding: EdgeInsets.symmetric(
+        horizontal: mobile ? 14 : 18,
+        vertical: mobile ? 12 : 16,
+      ),
+      child: Row(
+        children: [
+          GlassSurface(
+            radius: 16,
+            accent: accent,
+            accentStrength: 0.30,
+            child: SizedBox(
+              width: mobile ? 56 : 64,
+              height: mobile ? 56 : 64,
+              child: Icon(
+                Icons.campaign_rounded,
+                color: c.textPrimary,
+                size: mobile ? 30 : 34,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Container(
+            width: 1,
+            height: mobile ? 44 : 52,
+            color: c.textPrimary.withValues(alpha: 0.14),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'How did you find Asrax?',
+                  style: TextStyle(
+                    color: c.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: mobile ? 17 : 21,
+                    height: 1.2,
                   ),
                 ),
-                if (_source == 'other') ...[
-                  const SizedBox(height: 18),
-                  Text(
-                    'Please specify',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _detailController,
-                          enabled: !_saving,
-                          maxLength: 500,
-                          style: const TextStyle(color: Colors.white),
-                          cursorColor: gold,
-                          decoration: InputDecoration(
-                            counterText: '',
-                            filled: true,
-                            fillColor: const Color(0xFF1C1A22),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 14,
-                            ),
-                            suffixIcon: _detailController.text.isEmpty
-                                ? null
-                                : IconButton(
-                                    icon: Icon(
-                                      Icons.close,
-                                      size: 18,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.45,
-                                      ),
-                                    ),
-                                    onPressed: _saving
-                                        ? null
-                                        : () => setState(() {
-                                              _detailController.clear();
-                                            }),
-                                  ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.12),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: gold, width: 1.5),
-                            ),
-                          ),
-                          onChanged: (_) {
-                            setState(() {
-                              if (_error != null) _error = null;
-                            });
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        '${_detailController.text.characters.length} / 500',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.45),
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(_error!, style: TextStyle(color: colors.statusError)),
-                ],
-                const SizedBox(height: 20),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: gold,
-                      foregroundColor: colors.actionPrimaryFg,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 28,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: _saving ? null : _submit,
-                    child: _saving
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: colors.actionPrimaryFg,
-                            ),
-                          )
-                        : const Text(
-                            'Continue →',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
+                const SizedBox(height: 4),
+                Text(
+                  'Help us understand how you discovered Asrax.',
+                  style: TextStyle(
+                    color: c.textSecondary,
+                    fontSize: mobile ? 12 : 13,
+                    height: 1.3,
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Phones: one compact row per channel, scrolling under the pinned header
+  /// and Continue button.
+  Widget _buildList() {
+    final presets = AcquisitionHost._presets;
+    return ListView.separated(
+      padding: EdgeInsets.zero,
+      itemCount: presets.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, i) => _AcquisitionRow(
+        preset: presets[i],
+        selected: _source == presets[i].value,
+        enabled: !_saving,
+        onTap: () => _select(presets[i]),
+      ),
+    );
+  }
+
+  Widget _buildGrid(double width) {
+    final presets = AcquisitionHost._presets;
+    return GridView.builder(
+      itemCount: presets.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: width >= 900 ? 3 : 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        mainAxisExtent: 64,
+      ),
+      itemBuilder: (context, i) => _AcquisitionRow(
+        preset: presets[i],
+        selected: _source == presets[i].value,
+        enabled: !_saving,
+        onTap: () => _select(presets[i]),
+      ),
+    );
+  }
+
+  Widget _buildOtherField() {
+    final c = context.colors;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: GlassField(
+            controller: _detailController,
+            hint: 'Please specify how you found us',
+            enabled: !_saving,
+            maxLength: 500,
+            onChanged: (_) => setState(() {
+              if (_error != null) _error = null;
+            }),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          '${_detailController.text.characters.length}/500',
+          style: TextStyle(color: c.textTertiary, fontSize: 12),
+        ),
+      ],
+    );
+  }
+}
+
+/// Full-width pill filled with the module color.
+class _ContinueButton extends StatelessWidget {
+  const _ContinueButton({required this.saving, required this.onPressed});
+
+  final bool saving;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = supportAccent(context);
+    final onAccent =
+        ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
+        ? Colors.white
+        : Colors.black87;
+    return Opacity(
+      opacity: saving ? 0.7 : 1,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [accent, Color.lerp(accent, Colors.white, 0.22) ?? accent],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(alpha: 0.40),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(28),
+            onTap: saving ? null : onPressed,
+            child: SizedBox(
+              height: 52,
+              child: Center(
+                child: saving
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: onAccent,
+                        ),
+                      )
+                    : Text(
+                        'Continue \u2192',
+                        style: TextStyle(
+                          color: onAccent,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+              ),
             ),
           ),
         ),
@@ -410,110 +487,94 @@ class _AcquisitionDialogState extends State<_AcquisitionDialog> {
   }
 }
 
-class _MegaphoneBadge extends StatelessWidget {
-  const _MegaphoneBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final gold = context.colors.actionPrimaryBg;
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            gold.withValues(alpha: 0.35),
-            const Color(0xFF2A2438),
-          ],
-        ),
-        border: Border.all(color: gold.withValues(alpha: 0.45)),
-      ),
-      child: Icon(Icons.campaign_rounded, color: gold, size: 28),
-    );
-  }
-}
-
-class _AcquisitionCard extends StatelessWidget {
-  const _AcquisitionCard({
+/// One channel as a compact glass row: logo, title and hint, then a check
+/// (selected, module color) or a chevron.
+class _AcquisitionRow extends StatelessWidget {
+  const _AcquisitionRow({
     required this.preset,
     required this.selected,
-    required this.gold,
     required this.enabled,
     required this.onTap,
   });
 
   final _AcquisitionPreset preset;
   final bool selected;
-  final Color gold;
   final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? gold.withValues(alpha: 0.08) : const Color(0xFF1A1820),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected ? gold : Colors.white.withValues(alpha: 0.10),
-              width: selected ? 1.8 : 1,
-            ),
-          ),
-          child: Stack(
-            children: [
-              Row(
+    final c = context.colors;
+    final accent = supportAccent(context);
+    return GlassSurface(
+      radius: 16,
+      accent: selected ? accent : null,
+      accentStrength: 0.22,
+      borderWidth: selected ? 1.6 : 1,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      onTap: enabled ? onTap : null,
+      child: SizedBox(
+        height: 46,
+        child: Row(
+          children: [
+            _BrandMarkIcon(mark: preset.mark, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _BrandMarkIcon(mark: preset.mark, size: 28),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          preset.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          preset.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.55),
-                            fontSize: 12,
-                            height: 1.2,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    preset.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: c.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    preset.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: c.textSecondary,
+                      fontSize: 11.5,
+                      height: 1.2,
                     ),
                   ),
                 ],
               ),
-              if (selected)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Icon(Icons.check_circle_rounded, size: 18, color: gold),
-                ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            selected
+                ? Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: accent,
+                      boxShadow: [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.5),
+                          blurRadius: 10,
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color:
+                          ThemeData.estimateBrightnessForColor(accent) ==
+                              Brightness.dark
+                          ? Colors.white
+                          : Colors.black87,
+                    ),
+                  )
+                : Icon(Icons.chevron_right_rounded, color: c.textTertiary),
+          ],
         ),
       ),
     );
@@ -534,7 +595,8 @@ class _BrandMarkIcon extends StatelessWidget {
           'https://developers.google.com/identity/images/g-logo.png',
           width: size,
           height: size,
-          errorBuilder: (_, __, ___) => _fallback(Icons.g_mobiledata, const Color(0xFF4285F4)),
+          errorBuilder: (_, _, _) =>
+              _fallback(Icons.g_mobiledata, const Color(0xFF4285F4)),
         );
       case _BrandMark.youtube:
         return _tile(const Color(0xFFFF0000), Icons.play_arrow_rounded);
@@ -543,27 +605,29 @@ class _BrandMarkIcon extends StatelessWidget {
           null,
           Icons.camera_alt_rounded,
           gradient: const LinearGradient(
+            begin: Alignment.bottomLeft,
+            end: Alignment.topRight,
             colors: [Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF)],
           ),
         );
       case _BrandMark.facebook:
         return _tile(const Color(0xFF1877F2), Icons.facebook_rounded);
       case _BrandMark.x:
-        return _tile(Colors.white, Icons.close_rounded, fg: Colors.black);
+        return _tile(Colors.black, Icons.close_rounded);
       case _BrandMark.linkedin:
         return _tile(const Color(0xFF0A66C2), Icons.business_center_rounded);
       case _BrandMark.college:
-        return _soft(Icons.school_rounded);
+        return _soft(context, Icons.school_rounded);
       case _BrandMark.referral:
-        return _soft(Icons.groups_rounded);
+        return _soft(context, Icons.groups_rounded);
       case _BrandMark.friends:
-        return _soft(Icons.diversity_3_rounded);
+        return _soft(context, Icons.diversity_3_rounded);
       case _BrandMark.community:
-        return _soft(Icons.forum_rounded);
+        return _soft(context, Icons.forum_rounded);
       case _BrandMark.blog:
-        return _soft(Icons.article_rounded);
+        return _soft(context, Icons.article_rounded);
       case _BrandMark.other:
-        return _soft(Icons.more_horiz_rounded);
+        return _soft(context, Icons.more_horiz_rounded);
     }
   }
 
@@ -579,21 +643,32 @@ class _BrandMarkIcon extends StatelessWidget {
       decoration: BoxDecoration(
         color: gradient == null ? bg : null,
         gradient: gradient,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
       ),
-      child: Icon(icon, size: size * 0.72, color: fg),
+      child: Icon(icon, size: size * 0.62, color: fg),
     );
   }
 
-  Widget _soft(IconData icon) {
+  /// Non-brand channels take the module color, like the glass around them.
+  Widget _soft(BuildContext context, IconData icon) {
+    final accent = supportAccent(context);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accent.withValues(alpha: 0.38),
+            accent.withValues(alpha: 0.14),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.5)),
       ),
-      child: Icon(icon, size: size * 0.62, color: Colors.white.withValues(alpha: 0.9)),
+      child: Icon(icon, size: size * 0.56, color: context.colors.textPrimary),
     );
   }
 
@@ -604,7 +679,7 @@ class _BrandMarkIcon extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(icon, color: color, size: size * 0.85),
     );
