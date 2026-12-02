@@ -283,8 +283,20 @@ GoRouter createAppRouter({
             path: AppRoutes.dashboard,
             builder: (context, state) {
               final userId = _userId(context);
+              final authState = context.read<AuthCubit>().state;
+              final user = authState is Authenticated ? authState.user : null;
               return dashboard.DashboardScreen(
                 userId: userId,
+                // Same avatar as Profile & Settings (chosen photo or preset,
+                // else the sign-in picture, else initials).
+                profileLeading: user == null
+                    ? null
+                    : common.UserAvatar(
+                        radius: 16,
+                        userId: user.id,
+                        displayName: user.displayName ?? user.email,
+                        remotePhotoUrl: user.photoUrl,
+                      ),
                 onOpenDocIntel: () =>
                     context.go(AppRoutes.docIntelPath('mailbox')),
                 onOpenPaper: () => context.go(AppRoutes.marketPath('paper')),
