@@ -403,8 +403,33 @@ class MarketProvider with ChangeNotifier {
   /// Shared raw timestamped history used by both the comparison chart and
   /// index-card sparklines. Keys are normalized symbol + requested range.
   final Map<String, List<Map<String, dynamic>>> _historicalHistoryCache = {};
+  final Map<String, DateTime> _historicalHistoryFetchedAt = {};
   final Map<String, Future<Map<String, List<Map<String, dynamic>>>>>
       _historicalSymbolInFlight = {};
+
+  /// Test-only clock so history expiry can be exercised without sleeping.
+  @visibleForTesting
+  DateTime Function() debugClock = DateTime.now;
+
+  /// How long cached history counts as current. Intraday points go stale in
+  /// about a minute; longer ranges only gain a point per session.
+  static Duration historyCacheTtl(String range) =>
+      range.trim().toUpperCase() == '1D'
+          ? const Duration(minutes: 1)
+          : const Duration(minutes: 5);
+
+  /// Cached points for [symbol] and [range], or null when missing or expired.
+  List<Map<String, dynamic>>? _freshHistory(String symbol, String range) {
+    final key = _historyKey(symbol, range);
+    final cached = _historicalHistoryCache[key];
+    if (cached == null || cached.isEmpty) return null;
+    final fetchedAt = _historicalHistoryFetchedAt[key];
+    if (fetchedAt == null ||
+        debugClock().difference(fetchedAt) >= historyCacheTtl(range)) {
+      return null;
+    }
+    return cached;
+  }
   bool _isLoadingSparklines = false;
   String? _sparklineRange;
   List<String>? _pendingSparklineSymbols;
@@ -477,8 +502,8 @@ class MarketProvider with ChangeNotifier {
     final toFetch = <String>[];
     final waits = <Future<Map<String, List<Map<String, dynamic>>>>>[];
     for (final symbol in unique) {
-      final cached = _historicalHistoryCache[_historyKey(symbol, range)];
-      if (cached != null && cached.isNotEmpty) {
+      final cached = _freshHistory(symbol, range);
+      if (cached != null) {
         result[symbol] = cached;
       } else {
         final inFlight = _historicalSymbolInFlight[_historyKey(symbol, range)];
@@ -497,7 +522,9 @@ class MarketProvider with ChangeNotifier {
         for (final entry in fetched.entries) {
           final points = List<Map<String, dynamic>>.from(entry.value);
           if (points.isNotEmpty) {
-            _historicalHistoryCache[_historyKey(entry.key, range)] = points;
+            final key = _historyKey(entry.key, range);
+            _historicalHistoryCache[key] = points;
+            _historicalHistoryFetchedAt[key] = debugClock();
           }
         }
         return fetched;

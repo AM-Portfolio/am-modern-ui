@@ -68,6 +68,11 @@ class EnvDomains {
       ConfigService.override('logging') ?? '$apiBase/logging';
   static String get ai => ConfigService.override('ai') ?? '$apiBase/ai';
   static String get news => ConfigService.override('news') ?? '$apiBase/news';
+  /// Dig/Contabo ingress is `/v1/user-platform` (no strip). Paths are
+  /// `v1/user-platform/...` on this base — same pattern as AI sessions.
+  static String get userPlatform =>
+      ConfigService.override('userPlatform') ?? apiBase;
+
 
   // WebSocket — all real-time UI uses am-gateway STOMP
   static String get wsStream =>

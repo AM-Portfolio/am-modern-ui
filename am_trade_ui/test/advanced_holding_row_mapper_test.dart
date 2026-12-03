@@ -59,5 +59,40 @@ void main() {
       expect(rows.single.displayTodayChangePercentage, '—');
       expect(rows.single.portfolioWeight, closeTo(100, 0.01));
     });
+
+    test('1D amount without a percentage shows em dash not +0.00%', () {
+      final rows = mapTradeHoldingsToAdvancedRows([
+        const TradeHoldingViewModel(
+          tradeId: '1',
+          portfolioId: 'z',
+          symbol: 'TCS',
+          companyName: 'TCS',
+          quantity: 10,
+          currentPrice: 100,
+          currentValue: 1000,
+          todayProfitLoss: 25,
+        ),
+      ]);
+      expect(rows.single.hasTodayChange, isFalse);
+      expect(rows.single.displayTodayChangePercentage, '—');
+    });
+
+    test('explicit 0% 1D still displays as +0.00%', () {
+      final rows = mapTradeHoldingsToAdvancedRows([
+        const TradeHoldingViewModel(
+          tradeId: '1',
+          portfolioId: 'z',
+          symbol: 'TCS',
+          companyName: 'TCS',
+          quantity: 10,
+          currentPrice: 100,
+          currentValue: 1000,
+          todayProfitLoss: 0,
+          todayProfitLossPercentage: 0,
+        ),
+      ]);
+      expect(rows.single.hasTodayChange, isTrue);
+      expect(rows.single.displayTodayChangePercentage, '+0.00%');
+    });
   });
 }

@@ -30,6 +30,8 @@ class AppTextField extends PlatformWidget<CupertinoTextField, TextField> {
     this.suffix,
     this.focusedBorderColor,
     this.focusedBorderWidth = 2,
+    this.maxLines = 1,
+    this.enabled = true,
   });
   final TextEditingController? controller;
   final String? labelText;
@@ -50,6 +52,10 @@ class AppTextField extends PlatformWidget<CupertinoTextField, TextField> {
   final Color? focusedBorderColor;
   final double focusedBorderWidth;
 
+  /// Lines shown; use `null` for unlimited growth, or >1 for a multi-line box.
+  final int? maxLines;
+  final bool enabled;
+
   @override
   CupertinoTextField buildIosWidget(BuildContext context) {
     final theme = Theme.of(context);
@@ -57,6 +63,8 @@ class AppTextField extends PlatformWidget<CupertinoTextField, TextField> {
     return CupertinoTextField(
       controller: controller,
       placeholder: hintText,
+      maxLines: maxLines,
+      enabled: enabled,
       obscureText: obscureText,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
@@ -95,6 +103,8 @@ class AppTextField extends PlatformWidget<CupertinoTextField, TextField> {
     return TextField(
       controller: controller,
       cursorColor: focusColor,
+      maxLines: maxLines,
+      enabled: enabled,
       decoration: InputDecoration(
         labelText: labelText,
         hintText: hintText,
