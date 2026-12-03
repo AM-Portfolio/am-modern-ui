@@ -24,6 +24,9 @@ class AppRoutes {
   static const termsOfService = '/app/terms-of-service';
   static const subscription = '/app/subscription';
   static const referral = '/app/referral';
+  static const support = '/app/support';
+  static const supportNew = '/app/support/new';
+  static String supportIssue(String id) => '/app/support/$id';
   static const deleteAccount = '/delete-account';
   static const chartCompare = '/app/chart/compare';
   static const chartWorkspace = '/app/chart/workspace';
@@ -274,7 +277,8 @@ class AppRoutes {
         location.startsWith(privacyPolicy) ||
         location.startsWith(termsOfService) ||
         location.startsWith(subscription) ||
-        location.startsWith(referral)) {
+        location.startsWith(referral) ||
+        location.startsWith(support)) {
       return 'Profile';
     }
     return 'Dashboard';

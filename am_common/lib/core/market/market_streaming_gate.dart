@@ -8,7 +8,7 @@ import 'market_status.dart';
 import 'market_status_client.dart';
 
 /// Global gate: when closed, UI must stop STOMP interest / heartbeats.
-/// REST and OHLC stay allowed. Fail-open on status fetch errors.
+/// REST and OHLC stay allowed.
 class MarketStreamingGate {
   MarketStreamingGate({
     MarketStatusClient? client,
@@ -28,6 +28,7 @@ class MarketStreamingGate {
   MarketStatus? _status;
   DateTime? _lastFetchedAt;
   Timer? _sessionTimer;
+  Timer? _retryTimer;
   bool _started = false;
   bool _refreshing = false;
 
@@ -49,6 +50,8 @@ class MarketStreamingGate {
     _started = false;
     _sessionTimer?.cancel();
     _sessionTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
   }
 
   /// Logout: tear down timers and cached status so the next login refetches.
@@ -92,10 +95,11 @@ class MarketStreamingGate {
       _scheduleSessionBoundary(next);
     } catch (e, st) {
       AppLogger.warning(
-        'MarketStreamingGate: status fetch failed — keeping streaming allowed',
+        'MarketStreamingGate: status fetch failed — disabling streaming until retry',
         tag: 'MarketStreamingGate',
       );
       AppLogger.debug('$e\n$st', tag: 'MarketStreamingGate');
+      _setOpen(false);
       _schedulePollOnly();
     } finally {
       _refreshing = false;
@@ -124,11 +128,19 @@ class MarketStreamingGate {
   void _schedulePollOnly() {
     _sessionTimer?.cancel();
     _sessionTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(minutes: 5), () {
+      if (_started) {
+        unawaited(refresh(force: true));
+      }
+    });
   }
 
   void _scheduleSessionBoundary(MarketStatus status) {
     _sessionTimer?.cancel();
     _sessionTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
 
     final nowIst = _nowIst();
     Duration? delay;

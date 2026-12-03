@@ -11,7 +11,7 @@ import '../cubit/portfolio_state.dart';
 import 'movers_join.dart';
 import 'movers_widget.dart';
 
-/// Top movers panel: holdings ranked by today's ₹ impact on the portfolio.
+/// Top movers panel: displays backend gainers/losers (up to 5 each).
 class PortfolioTopMoversPanel extends StatelessWidget {
   const PortfolioTopMoversPanel({
     required this.portfolioId,
@@ -48,35 +48,26 @@ class PortfolioTopMoversPanel extends StatelessWidget {
                       timeFrame: timeFrame,
                     );
 
-            if (state is PortfolioAnalyticsLoading && holdings.isEmpty) {
+            if (state is PortfolioAnalyticsLoading) {
               return MoversWidget(
                 isLoading: true,
                 compact: compact,
                 fillHeight: fillHeight,
               );
-            } else if (state is PortfolioAnalyticsLoaded ||
-                holdings.isNotEmpty) {
-              final loaded = state is PortfolioAnalyticsLoaded ? state : null;
-              final isLoading = holdings.isEmpty &&
-                  (loaded?.isLoadingType(AnalyticsDataType.movers) ?? false);
-              final error = holdings.isEmpty
-                  ? loaded?.getErrorForType(AnalyticsDataType.movers)
+            } else if (state is PortfolioAnalyticsLoaded) {
+              final loaded = state;
+              // Backend SoT — UI must not re-rank or rebuild gainers/losers.
+              final Movers? movers = loaded.movers != null
+                  ? attachMoverHoldings(loaded.movers!, holdings)
                   : null;
-              final Movers? movers;
-              if (holdings.isNotEmpty) {
-                movers = buildPortfolioMovers(
-                  holdings,
-                  sessionDate: loaded?.movers?.sessionDate,
-                  priceFreshness: loaded?.movers?.priceFreshness,
-                );
-              } else if (loaded?.movers != null) {
-                movers = enrichMovers(loaded!.movers!, holdings);
-              } else {
-                movers = null;
-              }
+              final waitingMovers =
+                  movers == null && loaded.isLoadingType(AnalyticsDataType.movers);
+              final error = movers == null
+                  ? loaded.getErrorForType(AnalyticsDataType.movers)
+                  : null;
               return MoversWidget(
                 movers: movers,
-                isLoading: isLoading,
+                isLoading: waitingMovers,
                 error: error,
                 compact: compact,
                 fillHeight: fillHeight,

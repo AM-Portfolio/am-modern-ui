@@ -283,8 +283,20 @@ GoRouter createAppRouter({
             path: AppRoutes.dashboard,
             builder: (context, state) {
               final userId = _userId(context);
+              final authState = context.read<AuthCubit>().state;
+              final user = authState is Authenticated ? authState.user : null;
               return dashboard.DashboardScreen(
                 userId: userId,
+                // Same avatar as Profile & Settings (chosen photo or preset,
+                // else the sign-in picture, else initials).
+                profileLeading: user == null
+                    ? null
+                    : common.UserAvatar(
+                        radius: 16,
+                        userId: user.id,
+                        displayName: user.displayName ?? user.email,
+                        remotePhotoUrl: user.photoUrl,
+                      ),
                 onOpenDocIntel: () =>
                     context.go(AppRoutes.docIntelPath('mailbox')),
                 onOpenPaper: () => context.go(AppRoutes.marketPath('paper')),
@@ -662,6 +674,7 @@ GoRouter createAppRouter({
                   ? () => context.go(AppRoutes.subscription)
                   : null;
               void openReferral() => context.go(AppRoutes.referral);
+              void openSupport() => context.go(AppRoutes.support);
               final authState = context.read<AuthCubit>().state;
               if (authState is Authenticated) {
                 return buildProfileRoute(
@@ -676,6 +689,7 @@ GoRouter createAppRouter({
                       context.go(AppRoutes.termsOfService),
                   onOpenSubscription: openSubscription,
                   onOpenReferral: openReferral,
+                  onOpenSupport: openSupport,
                   onOpenActiveSessions: () =>
                       context.go(AppRoutes.activeSessions),
                   onOpenScanWebLogin:
@@ -690,10 +704,54 @@ GoRouter createAppRouter({
                     context.go(AppRoutes.termsOfService),
                 onOpenSubscription: openSubscription,
                 onOpenReferral: openReferral,
+                onOpenSupport: openSupport,
                 onOpenActiveSessions: () =>
                     context.go(AppRoutes.activeSessions),
                 onOpenScanWebLogin:
                     kIsWeb ? null : () => context.go(AppRoutes.scanWebLogin),
+              );
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.support,
+            builder: (context, state) => buildSupportHubRoute(
+              onClose: () => context.go(AppRoutes.profile),
+              onCreateIssue: () => context.go(AppRoutes.supportNew),
+              onSelectIssue: (id) => context.go(AppRoutes.supportIssue(id)),
+              onClearSelection: () => context.go(AppRoutes.support),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.supportNew,
+            builder: (context, state) {
+              final q = state.uri.queryParameters;
+              return buildSupportIssueRoute(
+                issueId: null,
+                onClose: () => context.go(AppRoutes.support),
+                initialModule: q['module'],
+                initialTitle: q['title'],
+                initialPresetId: q['presetId'],
+              );
+            },
+          ),
+          GoRoute(
+            path: '${AppRoutes.support}/:issueId',
+            builder: (context, state) {
+              final id = state.pathParameters['issueId'];
+              if (id == null || id.isEmpty || id == 'new') {
+                return buildSupportIssueRoute(
+                  issueId: null,
+                  onClose: () => context.go(AppRoutes.support),
+                );
+              }
+              // Wide: hub + embedded detail. Narrow: hub shows full detail.
+              return buildSupportHubRoute(
+                selectedIssueId: id,
+                onClose: () => context.go(AppRoutes.profile),
+                onCreateIssue: () => context.go(AppRoutes.supportNew),
+                onSelectIssue: (nextId) =>
+                    context.go(AppRoutes.supportIssue(nextId)),
+                onClearSelection: () => context.go(AppRoutes.support),
               );
             },
           ),

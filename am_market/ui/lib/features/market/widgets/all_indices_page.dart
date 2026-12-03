@@ -49,14 +49,32 @@ class _AllIndicesPageState extends ConsumerState<AllIndicesPage> {
     return '${DateFormat('HH:mm').format(now)} IST';
   }
 
-  List<StockIndicesMarketData> _active(MarketProvider provider) {
-    return provider.indicesRegion == IndicesRegion.global
-        ? provider.globalIndicesData
-        : provider.allIndicesData;
+  List<StockIndicesMarketData> _activeForSurface(
+    MarketProvider provider, {
+    required bool isMobile,
+  }) {
+    if (!isMobile) {
+      return provider.indicesRegion == IndicesRegion.global
+          ? provider.globalIndicesData
+          : provider.allIndicesData;
+    }
+    switch (_filter) {
+      case IndicesListFilter.indian:
+        return provider.allIndicesData;
+      case IndicesListFilter.global:
+        return provider.globalIndicesData;
+      case IndicesListFilter.all:
+        return [...provider.allIndicesData, ...provider.globalIndicesData];
+    }
   }
 
-  void _publishActiveSymbols(MarketProvider provider) {
-    final symbols = _active(provider).map((item) => item.indexSymbol).toList();
+  void _publishActiveSymbols(
+    MarketProvider provider, {
+    required bool isMobile,
+  }) {
+    final symbols = _activeForSurface(provider, isMobile: isMobile)
+        .map((item) => item.indexSymbol)
+        .toList();
     final key = symbols.join('|');
     if (key == _lastPublishedSymbols) return;
     _lastPublishedSymbols = key;
@@ -90,7 +108,7 @@ class _AllIndicesPageState extends ConsumerState<AllIndicesPage> {
 
     return provider_pkg.Consumer<MarketProvider>(
       builder: (context, provider, _) {
-        _publishActiveSymbols(provider);
+        _publishActiveSymbols(provider, isMobile: isMobile);
         if (provider.isLoading && provider.allIndicesData.isEmpty) {
           return Center(
             child: CircularProgressIndicator(color: ModuleColors.market),
@@ -137,7 +155,9 @@ class _AllIndicesPageState extends ConsumerState<AllIndicesPage> {
     MarketProvider provider,
     String timeframe,
   ) {
-    final active = List<StockIndicesMarketData>.from(_active(provider))
+    final active = List<StockIndicesMarketData>.from(
+      _activeForSurface(provider, isMobile: false),
+    )
       ..sort(
         (a, b) => _displayPChange(b).compareTo(_displayPChange(a)),
       );

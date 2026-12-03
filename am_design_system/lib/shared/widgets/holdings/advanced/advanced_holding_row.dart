@@ -23,6 +23,7 @@ class AdvancedHoldingRow {
     this.totalGainLossPercentage = 0,
     this.todayChange = 0,
     this.todayChangePercentage = 0,
+    this.hasTodayChange = false,
     this.portfolioWeight = 0,
   });
 
@@ -44,6 +45,8 @@ class AdvancedHoldingRow {
   final double totalGainLossPercentage;
   final double todayChange;
   final double todayChangePercentage;
+  /// False when previousClose / 1D was omitted — UI must show — not +0.00%.
+  final bool hasTodayChange;
   final double portfolioWeight;
 
   /// Mail/statement imports often have no invested amount or average price.
@@ -66,6 +69,9 @@ class AdvancedHoldingRow {
   String get displayAssetClass {
     final c = assetClass?.trim();
     if (c == null || c.isEmpty) return '';
+    final key = c.toUpperCase().replaceAll(RegExp(r'[\s-]+'), '_');
+    if (key.startsWith('MUTUAL_FUND')) return 'MF';
+    if (key == 'ETF') return 'ETF';
     if (c.length == 1) return c.toUpperCase();
     return '${c[0].toUpperCase()}${c.substring(1).toLowerCase()}';
   }
@@ -115,6 +121,7 @@ class AdvancedHoldingRow {
   }
 
   String get displayTodayChangePercentage {
+    if (!hasTodayChange) return '—';
     final prefix = todayChangePercentage >= 0 ? '+' : '';
     return '$prefix${todayChangePercentage.toStringAsFixed(2)}%';
   }

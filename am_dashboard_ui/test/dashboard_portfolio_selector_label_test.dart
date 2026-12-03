@@ -75,6 +75,34 @@ void main() {
     expect(enriched.single.name, 'Dhan');
   });
 
+  test('enrichChoicesWithHubIds heals orphan family stamp to primary', () {
+    final choices = parseDashboardPortfolioChoices([
+      {
+        'portfolioId': 'p-kotak',
+        'portfolioName': 'Kotak',
+        'kind': 'BROKER',
+        'brokerType': 'KOTAK',
+        'assetCount': 3,
+        'familyMemberId': 'deleted-fm',
+        'familyMemberName': 'Ghost',
+      },
+    ]);
+
+    final enriched = enrichChoicesWithHubIds(
+      choices,
+      const AccountsHub(familyMembers: []),
+    );
+    expect(enriched.single.familyMemberId, isNull);
+    expect(enriched.single.familyMemberName, isNull);
+
+    final you = filterDashboardChoicesByFamily(
+      choices: enriched,
+      filterKey: FavoritePersonaStore.kYou,
+      showFamilyUi: true,
+    );
+    expect(you.single.id, 'p-kotak');
+  });
+
   test('filterDashboardChoicesByFamily All vs You vs member', () {
     final choices = enrichChoicesWithHubIds(
       parseDashboardPortfolioChoices([

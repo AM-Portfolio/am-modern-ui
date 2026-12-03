@@ -535,10 +535,11 @@ class ApiService {
     required String timeFrame,
   }) async {
     try {
-      String url =
-          '$baseUrl/v1/market-analytics/index-performance?indexSymbol=$indexSymbol&timeFrame=$timeFrame';
+      final uri = Uri.parse('$baseUrl/v1/analysis/index-performance').replace(
+        queryParameters: {'indexSymbol': indexSymbol, 'timeFrame': timeFrame},
+      );
       final headers = await _getHeaders();
-      final response = await http.get(Uri.parse(url), headers: headers);
+      final response = await http.get(uri, headers: headers);
 
       if (response.statusCode == 200) {
         return List<Map<String, dynamic>>.from(json.decode(response.body));
@@ -698,6 +699,59 @@ class ApiService {
           tag: "ApiService.fetchLivePrices", error: e);
 
       return {};
+    }
+  }
+
+  /// Fetch current index values and day-change fields without loading
+  /// constituents.  This is the lightweight source for dashboard cards.
+  Future<List<StockIndicesMarketData>> fetchLiveLtpIndices(List<String> symbols,
+      {bool forceRefresh = false}) async {
+    if (symbols.isEmpty) return const <StockIndicesMarketData>[];
+    try {
+      final headers = await _getHeaders();
+      final uri = Uri.parse('$baseUrl/v1/market-data/live-ltp').replace(
+        queryParameters: {
+          'symbols': symbols.join(','),
+          'exchange': 'NSE',
+          'timeframe': '1D',
+          'isIndexSymbol': 'true',
+          'refresh': forceRefresh.toString(),
+        },
+      );
+      final response = await http.get(uri, headers: headers);
+      if (response.statusCode != 200) {
+        throw Exception(
+            'Failed to fetch live index LTP: ${response.statusCode}');
+      }
+      final body = json.decode(response.body) as Map<String, dynamic>;
+      final data = body['data'];
+      if (data is! Map) return const <StockIndicesMarketData>[];
+      double number(dynamic value) => value is num
+          ? value.toDouble()
+          : double.tryParse(value?.toString() ?? '') ?? 0.0;
+      return data.values
+          .whereType<Map>()
+          .map((raw) {
+            final value = Map<String, dynamic>.from(raw);
+            return StockIndicesMarketData(
+              indexSymbol: value['symbol']?.toString() ?? 'Unknown',
+              lastPrice: number(value['lastPrice']),
+              change: number(value['change']),
+              pChange: number(value['changePercent']),
+              stocks: const <StockData>[],
+              segment: 'NSE',
+              // Absent movement fields parse as 0.0; do not present that as a
+              // measured flat day.
+              hasChangeData:
+                  value['change'] != null || value['changePercent'] != null,
+            );
+          })
+          .where((item) => item.hasValidPrice)
+          .toList();
+    } catch (e) {
+      CommonLogger.error('Error fetching live index LTP',
+          tag: 'ApiService.fetchLiveLtpIndices', error: e);
+      rethrow;
     }
   }
 
@@ -884,7 +938,13 @@ Map<String, double> parseHeatmapPayload(dynamic decoded) {
   final root = Map<String, dynamic>.from(decoded);
 
   Map<String, dynamic> candidate = root;
-  for (final key in const ['data', 'heatmap', 'values', 'constituents', 'items']) {
+  for (final key in const [
+    'data',
+    'heatmap',
+    'values',
+    'constituents',
+    'items'
+  ]) {
     final nested = root[key];
     if (nested is Map && nested.isNotEmpty) {
       candidate = Map<String, dynamic>.from(nested);

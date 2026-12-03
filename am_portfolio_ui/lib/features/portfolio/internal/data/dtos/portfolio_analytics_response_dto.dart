@@ -99,6 +99,7 @@ class StockDto {
     this.isin,
     this.quantity,
     this.avgPrice,
+    this.investedAmount,
     this.marketValue,
     this.totalReturn,
     this.weight,
@@ -120,6 +121,8 @@ class StockDto {
     isin: json['isin'] as String?,
     quantity: json['quantity']?.toDouble(),
     avgPrice: json['avgPrice']?.toDouble(),
+    investedAmount: (json['investedAmount'] ?? json['investmentValue'])
+        ?.toDouble(),
     // Handle both 'marketValue' and 'value' fields
     marketValue: (json['marketValue'] ?? json['value'])?.toDouble(),
     totalReturn: json['totalReturn']?.toDouble(),
@@ -136,6 +139,7 @@ class StockDto {
   final String? isin;
   final double? quantity;
   final double? avgPrice;
+  final double? investedAmount;
   final double? marketValue;
   final double? totalReturn;
   final double? weight;

@@ -20,6 +20,15 @@ List<PortfolioItem> familyFilteredPortfolioItems({
   final enriched = <PortfolioItem>[];
   for (final p in portfolios) {
     final famId = p.familyMemberId?.trim();
+    // Orphan soft-family stamp: treat as primary (money never vanishes from dropdown).
+    final orphan = famId != null &&
+        famId.isNotEmpty &&
+        hub != null &&
+        !memberNameById.containsKey(famId);
+    if (orphan) {
+      enriched.add(p.copyWith(familyMemberId: null, familyMemberName: null));
+      continue;
+    }
     final needsName = famId != null &&
         famId.isNotEmpty &&
         (p.familyMemberName == null || p.familyMemberName!.trim().isEmpty);
@@ -30,7 +39,7 @@ List<PortfolioItem> familyFilteredPortfolioItems({
     );
   }
 
-  return applyFamilyPortfolioFilter<PortfolioItem>(
+  final familyScoped = applyFamilyPortfolioFilter<PortfolioItem>(
     items: enriched,
     filterKey: filterKey,
     showFamilyUi: showFamilyUi,
@@ -40,6 +49,11 @@ List<PortfolioItem> familyFilteredPortfolioItems({
     copyWithName: (p, labeled) => p.copyWith(portfolioName: labeled),
     alwaysKeep: (p) => p.portfolioId == 'all',
   );
+  // Dropdown: only books with money (or demo). Hide empty ₹0 shells.
+  return [
+    for (final p in familyScoped)
+      if (p.portfolioId == 'all' || p.isDummy || p.hasHoldings) p,
+  ];
 }
 
 List<({String id, String name})> familyMembersForFilter(AccountsHub? hub) {

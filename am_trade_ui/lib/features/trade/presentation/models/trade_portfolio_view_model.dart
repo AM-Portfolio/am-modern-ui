@@ -82,6 +82,16 @@ class TradePortfolioViewModel {
   // Trade metrics computed properties
   String get displayTotalTrades => '$totalTrades';
 
+  /// Broker demat books have no trade ledger — show holdings count instead of "0".
+  bool get showHoldingsInsteadOfTrades =>
+      totalTrades <= 0 && holdingsCount > 0;
+
+  String get activityMetricLabel =>
+      showHoldingsInsteadOfTrades ? 'Holdings' : 'Trades';
+
+  String get displayActivityMetric =>
+      showHoldingsInsteadOfTrades ? '$holdingsCount' : displayTotalTrades;
+
   /// True when at least one closed trade contributed to realized metrics.
   bool get hasClosedTradeSignal =>
       winningTrades + losingTrades > 0 ||

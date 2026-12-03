@@ -216,6 +216,40 @@ mixin ShellSearchOps on State<AppShell> {
         icon: Icons.article,
         onSelected: () => context.go(AppRoutes.dashboard),
       ),
+      common.CommandItem(
+        title: 'Report a problem',
+        subtitle: 'Support · Open a new ticket',
+        category: 'Support',
+        icon: Icons.support_agent_outlined,
+        onSelected: () => context.go(AppRoutes.supportNew),
+      ),
+      common.CommandItem(
+        title: 'Portfolio Holdings issue',
+        subtitle: 'Support · Prefill ticket for Portfolio Holdings',
+        category: 'Support',
+        icon: Icons.bug_report_outlined,
+        onSelected: () => context.go(
+          '${AppRoutes.supportNew}?module=portfolio&title=${Uri.encodeComponent('Portfolio Holdings')}&presetId=portfolio.holdings',
+        ),
+      ),
+      common.CommandItem(
+        title: 'Trade Journal issue',
+        subtitle: 'Support · Prefill ticket for Trade Journal',
+        category: 'Support',
+        icon: Icons.bug_report_outlined,
+        onSelected: () => context.go(
+          '${AppRoutes.supportNew}?module=trade&title=${Uri.encodeComponent('Trade Journal')}&presetId=trade.journal',
+        ),
+      ),
+      common.CommandItem(
+        title: 'Market Chart issue',
+        subtitle: 'Support · Prefill ticket for Chart',
+        category: 'Support',
+        icon: Icons.bug_report_outlined,
+        onSelected: () => context.go(
+          '${AppRoutes.supportNew}?module=market&title=${Uri.encodeComponent('Chart')}&presetId=market.chart',
+        ),
+      ),
     ];
   }
 

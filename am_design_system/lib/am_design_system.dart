@@ -1,4 +1,4 @@
-library am_design_system;
+﻿library am_design_system;
 
 // ============================================================================
 // CORE LAYER - Foundation
@@ -156,10 +156,12 @@ export 'shared/widgets/calendar/universal_calendar/data_provider.dart';
 
 // Tables & Charts
 export 'shared/widgets/charts/am_sparkline_chart.dart';
+export 'shared/widgets/charts/am_ranked_market_overview.dart';
 export 'shared/widgets/charts/am_donut_sparkline.dart';
 export 'shared/widgets/charts/am_bar_sparkline.dart';
 export 'shared/widgets/tables/sortable_table.dart';
 export 'shared/widgets/tables/paginated_sortable_table.dart';
+export 'shared/widgets/tables/am_pagination_bar.dart';
 export 'shared/widgets/tables/adaptive_data_table.dart';
 export 'shared/widgets/tables/am_adaptive_table_view.dart';
 export 'shared/widgets/filters/am_filter_pills_bar.dart';
@@ -209,6 +211,7 @@ export 'shared/widgets/feedback/animated_login_elements.dart';
 export 'shared/models/user.dart';
 export 'shared/models/holding.dart';
 export 'shared/models/am_mover_item.dart'; // Generic mover tile data model
+export 'shared/models/am_ranked_market_item.dart';
 export 'shared/widgets/holdings/universal_holdings.dart';
 export 'shared/widgets/holdings/advanced/advanced_holding_row.dart';
 export 'shared/widgets/holdings/advanced/advanced_holdings_template.dart';
@@ -219,7 +222,7 @@ export 'shared/widgets/accounts/advanced/advanced_accounts_template.dart';
 // export 'shared/models/file_upload_models.dart';\n// export 'models/investment_card/investment_data.dart'; // Missing model
 
 // --- Movers Panel ---
-// Shared glassmorphic Top Movers panel — use AmTopMoversPanel + AmMoverItem
+// Shared glassmorphic Top Movers panel â€” use AmTopMoversPanel + AmMoverItem
 // in any module. Map your domain model to AmMoverItem, pass the lists, done.
 // See am_top_movers_panel.dart for full API docs and usage examples.
 export 'shared/widgets/movers/am_top_movers_panel.dart';

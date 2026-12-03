@@ -31,9 +31,7 @@ class PaperDeskScreen extends StatefulWidget {
 class _PaperDeskScreenState extends State<PaperDeskScreen> {
   static const _ticketWidth = 340.0;
   static const _wideBreakpoint = 1100.0;
-  static const _watchlistMinWidth = 240.0;
-  static const _watchlistMaxWidth = 520.0;
-  static const _watchlistDefaultWidth = 300.0;
+  static const _watchlistWidth = 420.0;
 
   String _symbol = '';
   String _side = 'BUY';
@@ -43,7 +41,6 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   _TicketPlacement _placement = _TicketPlacement.floatTopRight;
   Offset _ticketOffset = Offset.zero;
   Size _deskSize = Size.zero;
-  double _watchlistWidth = _watchlistDefaultWidth;
 
   /// Narrow layout: show Desk (FA / orders) without Watchlist|Desk tabs.
   final _narrowTabs = GlobalKey<_NarrowDeskBodyState>();
@@ -340,8 +337,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                           setState(() {
                             _deskSize = deskSize;
                             if (!_orderOpen) return;
-                            if (_placement ==
-                                _TicketPlacement.floatTopRight) {
+                            if (_placement == _TicketPlacement.floatTopRight) {
                               _ticketOffset = _snapTopRight(deskSize);
                             } else if (_placement ==
                                 _TicketPlacement.floatBottomNearWatchlist) {
@@ -368,37 +364,21 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                                     selectedSymbol: _symbol,
                                     onSelectSymbol: _selectSymbol,
                                     onBuySell: _buySell,
-                                    onOpenFundamentals: _openFundamentalAnalysis,
+                                    onOpenFundamentals:
+                                        _openFundamentalAnalysis,
                                     showSearch: false,
                                   ),
                                 ),
                               ),
-                              MouseRegion(
-                                cursor: SystemMouseCursors.resizeColumn,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onHorizontalDragUpdate: (details) {
-                                    setState(() {
-                                      _watchlistWidth = (_watchlistWidth +
-                                              details.delta.dx)
-                                          .clamp(
-                                        _watchlistMinWidth,
-                                        _watchlistMaxWidth,
-                                      );
-                                    });
-                                  },
-                                  child: SizedBox(
-                                    width: 6,
-                                    child: Center(
-                                      child: Container(
-                                        width: 2,
-                                        height: 48,
-                                        decoration: BoxDecoration(
-                                          color: context.colors.divider,
-                                          borderRadius:
-                                              BorderRadius.circular(1),
-                                        ),
-                                      ),
+                              SizedBox(
+                                width: 6,
+                                child: Center(
+                                  child: Container(
+                                    width: 2,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: context.colors.divider,
+                                      borderRadius: BorderRadius.circular(1),
                                     ),
                                   ),
                                 ),
@@ -520,37 +500,70 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
           ),
         ),
         if (!widget.showDesk)
-          Material(
-            color: colors.surface,
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _NarrowSurfaceChip(
-                      label: 'Watchlist',
-                      selected: _surface == _NarrowSurface.watchlist,
-                      accent: accent,
-                      onTap: () => setState(
-                        () => _surface = _NarrowSurface.watchlist,
+          _PaperWatchlistBottomClearance(
+            // Both narrow surfaces sit above the global navigation. Keeping
+            // the clearance active for Positions prevents that toggle from
+            // being covered when the main nav is visible.
+            enabled: true,
+            child: Material(
+              color: colors.surface,
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _NarrowSurfaceChip(
+                        label: 'Watchlist',
+                        selected: _surface == _NarrowSurface.watchlist,
+                        accent: accent,
+                        onTap: () => setState(
+                          () => _surface = _NarrowSurface.watchlist,
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: _NarrowSurfaceChip(
-                      label: 'Positions',
-                      selected: _surface == _NarrowSurface.positions,
-                      accent: accent,
-                      onTap: () => setState(
-                        () => _surface = _NarrowSurface.positions,
+                    Expanded(
+                      child: _NarrowSurfaceChip(
+                        label: 'Positions',
+                        selected: _surface == _NarrowSurface.positions,
+                        accent: accent,
+                        onTap: () => setState(
+                          () => _surface = _NarrowSurface.positions,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
       ],
+    );
+  }
+}
+
+class _PaperWatchlistBottomClearance extends StatelessWidget {
+  const _PaperWatchlistBottomClearance({
+    required this.enabled,
+    required this.child,
+  });
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = enabled ? GlobalBottomNavScope.maybeOf(context) : null;
+    if (nav == null || nav.animation == null) return child;
+
+    return AnimatedBuilder(
+      animation: Listenable.merge([nav.animation, nav.searchOpen]),
+      child: child,
+      builder: (context, controls) => Transform.translate(
+        // The global nav is a floating overlay. Move the local controls
+        // visually above it instead of adding an invisible spacer behind it.
+        offset: Offset(0, -nav.visibleHeight),
+        child: controls!,
+      ),
     );
   }
 }

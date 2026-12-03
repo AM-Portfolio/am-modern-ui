@@ -11,6 +11,8 @@ import 'package:am_design_system/shared/widgets/navigation/navigation_chrome.dar
 /// Shows exactly [visibleCount] destinations at a time; extra items are
 /// reached by horizontal scroll, and the active item is scrolled into view.
 class GlobalBottomNavigation extends StatefulWidget {
+  static const double chromeHeight = 62;
+  static const double bottomGap = 12;
   const GlobalBottomNavigation({
     required this.activeNavItem,
     required this.onNavigate,
@@ -100,13 +102,14 @@ class _GlobalBottomNavigationState extends State<GlobalBottomNavigation> {
 
     // Safe-area lives outside the chrome box so the icon+label column fits.
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + bottomInset),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, GlobalBottomNavigation.bottomGap + bottomInset),
       child: NavigationChrome.glass(
         context: context,
         isDark: widget.isDarkMode,
         borderRadius: 28,
         child: SizedBox(
-          height: 62,
+          height: GlobalBottomNavigation.chromeHeight,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final hasSearch = widget.onSearchTap != null;

@@ -10,6 +10,22 @@ import 'portfolio_providers.dart';
 /// Prevents a 3s invalidate loop when the server stays below 0.9.
 final _coldRefreshAttempted = <String>{};
 
+/// KPI NAV hints so intel can skip a second overview call (X-Ray align).
+class PortfolioIntelligenceNavHints extends Notifier<Map<String, double>> {
+  @override
+  Map<String, double> build() => {};
+
+  void setHint(String portfolioId, double nav) {
+    if (state[portfolioId] == nav) return;
+    state = {...state, portfolioId: nav};
+  }
+}
+
+final portfolioIntelligenceNavHintProvider =
+    NotifierProvider<PortfolioIntelligenceNavHints, Map<String, double>>(
+  PortfolioIntelligenceNavHints.new,
+);
+
 /// Shared Health / X-Ray / Risk fetch for one portfolio id (`all`, `all|persona`, or book id).
 ///
 /// Industry pattern:
@@ -45,7 +61,11 @@ final portfolioIntelligenceProvider = FutureProvider.autoDispose
   });
 
   final remote = await ref.watch(portfolioRemoteDataSourceProvider.future);
-  final first = await remote.getPortfolioIntelligence(portfolioId);
+  final navHint = ref.read(portfolioIntelligenceNavHintProvider)[portfolioId];
+  final first = await remote.getPortfolioIntelligence(
+    portfolioId,
+    nav: navHint,
+  );
 
   // One deferred refresh only — owned here, never from widget post-frame invalidates
   // (those raced with portfolio switch and closed ProviderSubscriptions mid-build).
@@ -53,7 +73,8 @@ final portfolioIntelligenceProvider = FutureProvider.autoDispose
   if (confidence >= 0.9) {
     _coldRefreshAttempted.remove(portfolioId);
   } else if (_coldRefreshAttempted.add(portfolioId)) {
-    coldRefreshTimer = Timer(const Duration(seconds: 3), () {
+    // Defer cold re-POST until after first paint settles (was 3s and raced KPI).
+    coldRefreshTimer = Timer(const Duration(seconds: 8), () {
       if (!ref.mounted) return;
       ref.invalidateSelf();
     });

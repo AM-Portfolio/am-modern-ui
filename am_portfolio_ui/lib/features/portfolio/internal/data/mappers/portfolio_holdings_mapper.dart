@@ -89,9 +89,9 @@ class PortfolioHoldingsMapper {
               ? apiHolding.investmentCost
               : 0.0,
       currentValue: apiHolding.currentValue,
-      todayChange: apiHolding.hasTodayGainLoss ? apiHolding.todayGainLoss : 0.0,
-      todayChangePercentage:
-          apiHolding.hasTodayGainLoss ? apiHolding.todayGainLossPercentage : 0.0,
+      todayChange: _dayAbs(apiHolding),
+      todayChangePercentage: _dayPct(apiHolding),
+      hasTodayChange: _hasDay(apiHolding),
       totalGainLoss: apiHolding.hasGainLoss ? apiHolding.gainLoss : 0.0,
       totalGainLossPercentage:
           apiHolding.hasGainLoss ? apiHolding.gainLossPercentage : 0.0,
@@ -136,6 +136,22 @@ class PortfolioHoldingsMapper {
       brokerPortfolios: apiBrokers,
     );
   }
+
+  static bool _hasDay(EquityHoldingDto h) {
+    if (h.hasTodayGainLoss) return true;
+    return h.percentageChange != 0;
+  }
+
+  static double _dayAbs(EquityHoldingDto h) {
+    if (h.hasTodayGainLoss) return h.todayGainLoss;
+    return 0.0;
+  }
+
+  /// A supplied daily percentage wins, including an explicit 0. Only when it is
+  /// absent does the generic [EquityHoldingDto.percentageChange] stand in.
+  static double _dayPct(EquityHoldingDto h) => h.hasTodayGainLossPercentage
+      ? h.todayGainLossPercentage
+      : h.percentageChange;
 
   /// Helper to extract company name from symbol or other sources
   static String _extractCompanyName(String symbol) {

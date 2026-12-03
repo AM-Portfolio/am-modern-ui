@@ -1,41 +1,43 @@
-import 'package:flutter/material.dart';
-import 'package:am_market_common/models/available_indices.dart';
+import 'package:am_design_system/am_design_system.dart';
+import 'package:am_market_common/models/indices_region.dart';
 import 'package:am_market_common/models/market_data.dart';
 import 'package:am_market_ui/features/market/widgets/market_colors.dart';
+import 'package:am_market_ui/features/market/widgets/market_region_toggle.dart';
 import 'package:am_market_ui/features/market/widgets/ranked_index_helpers.dart';
-import 'package:am_market_ui/features/market/widgets/ranked_indices_list_body.dart';
+import 'package:flutter/material.dart';
 
 class AllIndicesBottomSheet extends StatefulWidget {
-  final ScrollController scrollController;
-  final String initialTimeframe;
-  final List<StockIndicesMarketData> indices;
-  final List<StockIndicesMarketData> globalIndices;
-  final AvailableIndices? availableIndices;
-  final String selectedIndexSymbol;
-  final ValueChanged<StockIndicesMarketData> onIndexSelected;
-  final VoidCallback? onNeedGlobal;
-
   const AllIndicesBottomSheet({
     required this.scrollController,
-    required this.initialTimeframe,
     required this.indices,
     required this.globalIndices,
     required this.selectedIndexSymbol,
     required this.onIndexSelected,
-    this.availableIndices,
     this.onNeedGlobal,
     super.key,
   });
+
+  final ScrollController scrollController;
+  final List<StockIndicesMarketData> indices;
+  final List<StockIndicesMarketData> globalIndices;
+  final String selectedIndexSymbol;
+  final ValueChanged<StockIndicesMarketData> onIndexSelected;
+  final VoidCallback? onNeedGlobal;
 
   @override
   State<AllIndicesBottomSheet> createState() => _AllIndicesBottomSheetState();
 }
 
 class _AllIndicesBottomSheetState extends State<AllIndicesBottomSheet> {
-  IndicesListFilter _filter = IndicesListFilter.indian;
+  IndicesRegion _region = IndicesRegion.indian;
+  int _revealGeneration = 0;
 
   @override
   Widget build(BuildContext context) {
+    final active =
+        _region == IndicesRegion.global ? widget.globalIndices : widget.indices;
+    final items = active.map(toRankedMarketItem).toList(growable: false);
+
     return Container(
       decoration: BoxDecoration(
         color: MarketColors.drawerBg(context),
@@ -51,11 +53,10 @@ class _AllIndicesBottomSheetState extends State<AllIndicesBottomSheet> {
         ),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
           Center(
             child: Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 14),
+              margin: const EdgeInsets.only(top: 10, bottom: 8),
               width: 36,
               height: 3,
               decoration: BoxDecoration(
@@ -65,56 +66,68 @@ class _AllIndicesBottomSheetState extends State<AllIndicesBottomSheet> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   'All Indices',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 20,
                     color: MarketColors.textPrimary(context),
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: MarketColors.borderDefault(context),
-                      width: MarketColors.borderWidth(context),
-                    ),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(Icons.close, size: 16),
-                    color: MarketColors.textMuted(context),
-                    onPressed: () => Navigator.pop(context),
-                  ),
+                IconButton(
+                  tooltip: 'Close all indices',
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  color: MarketColors.textMuted(context),
+                  onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: RankedIndicesListBody(
-              filter: _filter,
-              onFilterChanged: (f) {
-                setState(() => _filter = f);
-                if (f != IndicesListFilter.indian) {
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: MarketRegionToggle(
+              value: _region,
+              onChanged: (region) {
+                setState(() {
+                  _region = region;
+                  _revealGeneration++;
+                });
+                if (region == IndicesRegion.global) {
                   widget.onNeedGlobal?.call();
                 }
               },
-              timeframe: widget.initialTimeframe,
-              indian: widget.indices,
-              global: widget.globalIndices,
-              availableIndices: widget.availableIndices,
-              selectedSymbol: widget.selectedIndexSymbol,
-              onIndexSelected: widget.onIndexSelected,
-              scrollController: widget.scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: active.isEmpty
+                  ? Center(
+                      child: Text(
+                        _region == IndicesRegion.global
+                            ? 'No global indices available'
+                            : 'No indices available',
+                        style: TextStyle(
+                          color: MarketColors.textMuted(context),
+                        ),
+                      ),
+                    )
+                  : AmRankedMarketOverview(
+                      items: items,
+                      selectedId: widget.selectedIndexSymbol,
+                      revealGeneration: _revealGeneration,
+                      scrollController: widget.scrollController,
+                      onItemSelected: (item) {
+                        final selected = active.firstWhere(
+                          (data) => data.indexSymbol == item.id,
+                        );
+                        widget.onIndexSelected(selected);
+                      },
+                    ),
             ),
           ),
         ],
