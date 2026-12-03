@@ -67,6 +67,25 @@ Paper Trading must consume the existing shared `PriceService` WebSocket stream. 
 
 Make Paper Trading and F&O open quickly, show only confirmed data, stream only visible symbols, and keep the UI consistent with the global Market theme.
 
+### Mobile Paper navigation and inactive-dashboard polling fix (2026-12-03)
+
+#### Verified root causes
+
+- On narrow screens, `PaperDeskScreen._NarrowDeskBody` places the Watchlist/Positions toggle below the content, while `_PaperWatchlistBottomClearance` applies the animated bottom offset only when Watchlist is selected. The Positions surface can therefore be covered by the global bottom navigation.
+- `UserDashboardPage` is kept mounted by `SwipeablePageView` and `AutomaticKeepAliveClientMixin`. Its 30-second movers timer is therefore still alive after navigation to Paper, causing `/v1/analysis/movers` calls while the Dashboard is not visible.
+
+#### Planned fix
+
+1. Apply one shared bottom-clearance/animation wrapper to both Watchlist and Positions surfaces. The pagination row and Watchlist/Positions toggle must move with the global navigation animation and restore when navigation hides; do not add duplicate SafeArea padding.
+2. Expose the active Market surface from the existing `MarketContent`/swipe controller to `UserDashboardPage` (reuse the existing navigation state; no second router or timer).
+3. Pause/cancel the Dashboard movers refresh timer whenever Dashboard is inactive, and perform at most one guarded refresh when it becomes active again. Keep live WebSocket ranking updates limited to the active Dashboard.
+4. Preserve initial snapshot loading, index/timeframe refresh, stale-request guards, and market-open/closed behavior. Do not change the movers API contract or Paper OMS state.
+5. Add regression tests for Watchlist and Positions with the global nav visible/hidden, Dashboard-to-Paper navigation (zero movers calls while inactive), Paper-to-Dashboard return (one refresh), and timer disposal.
+
+#### Paper widget reset behavior
+
+The Paper entry widget will navigate through the existing route and reset only the Paper UI surface to its default Watchlist/first-page/default tab. It must not delete or mutate watchlists, orders, positions, or wallet data. Direct routes, auth guards, and browser back behavior remain unchanged.
+
 ## Mandatory implementation and design-system rule
 
 Before changing or adding code:

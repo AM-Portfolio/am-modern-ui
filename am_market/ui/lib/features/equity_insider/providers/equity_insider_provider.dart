@@ -453,9 +453,15 @@ final fundamentalPeersProvider =
             for (final p in peers) {
               final sym = p.symbol?.toUpperCase();
               final qualSym = (prefix + (sym ?? '')).toUpperCase();
+              final nseSym = 'NSE:${sym ?? ''}';
+              final bseSym = 'BSE:${sym ?? ''}';
               final itemKey = dataMap.containsKey(qualSym)
                   ? qualSym
-                  : (dataMap.containsKey(sym) ? sym : null);
+                  : (dataMap.containsKey(nseSym)
+                      ? nseSym
+                      : (dataMap.containsKey(bseSym)
+                          ? bseSym
+                          : (dataMap.containsKey(sym) ? sym : null)));
               if (itemKey != null) {
                 final item =
                     dataMap[itemKey] is Map ? dataMap[itemKey] as Map : null;
