@@ -1,0 +1,28 @@
+name: Copy Play SA to am-pipelines
+
+on:
+  workflow_dispatch:
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Mirror PLAY_STORE_SERVICE_ACCOUNT_JSON
+        env:
+          PLAY_STORE_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+          GH_TOKEN: ${{ secrets.AM_GITHUB_PAT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PLAY_STORE_SERVICE_ACCOUNT_JSON}" ]; then
+            echo "::error::PLAY_STORE_SERVICE_ACCOUNT_JSON empty on am-modern-ui"
+            exit 1
+          fi
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::error::AM_GITHUB_PAT required to set secrets on am-pipelines"
+            exit 1
+          fi
+          printf '%s' "$PLAY_STORE_SERVICE_ACCOUNT_JSON" \
+            | gh secret set PLAY_STORE_SERVICE_ACCOUNT_JSON --repo AM-Portfolio/am-pipelines
+          echo "Copied PLAY_STORE_SERVICE_ACCOUNT_JSON to am-pipelines"
