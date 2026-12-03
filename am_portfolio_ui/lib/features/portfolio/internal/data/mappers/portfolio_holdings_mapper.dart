@@ -147,14 +147,11 @@ class PortfolioHoldingsMapper {
     return 0.0;
   }
 
-  static double _dayPct(EquityHoldingDto h) {
-    if (h.hasTodayGainLoss) {
-      if (h.todayGainLossPercentage != 0) return h.todayGainLossPercentage;
-      if (h.percentageChange != 0) return h.percentageChange;
-      return h.todayGainLossPercentage;
-    }
-    return h.percentageChange != 0 ? h.percentageChange : 0.0;
-  }
+  /// A supplied daily percentage wins, including an explicit 0. Only when it is
+  /// absent does the generic [EquityHoldingDto.percentageChange] stand in.
+  static double _dayPct(EquityHoldingDto h) => h.hasTodayGainLossPercentage
+      ? h.todayGainLossPercentage
+      : h.percentageChange;
 
   /// Helper to extract company name from symbol or other sources
   static String _extractCompanyName(String symbol) {

@@ -740,6 +740,10 @@ class ApiService {
               pChange: number(value['changePercent']),
               stocks: const <StockData>[],
               segment: 'NSE',
+              // Absent movement fields parse as 0.0; do not present that as a
+              // measured flat day.
+              hasChangeData:
+                  value['change'] != null || value['changePercent'] != null,
             );
           })
           .where((item) => item.hasValidPrice)

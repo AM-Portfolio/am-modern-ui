@@ -62,7 +62,7 @@ The market module supplies dynamic data; the shared widget owns layout, scaling,
 4. Each valid streaming tick updates the symbol-keyed normalized index state (`lastPrice`, `previousClose`, `change`, `changePercent`, timestamp).
 5. The ranked component recalculates order, signs, labels, and proportional bar scale from that real streaming state. Bar length transitions from the previous real value to the new real value.
 6. The existing global quote path supplies global index values; global streaming is used only where the existing backend contract supports it.
-7. The existing active-subscription builder already appends every item in `_allIndicesData`, so the panel needs no extra subscription scope, resubscribe, or parallel socket.
+7. The dashboard surface subscribes only the first twelve indices, plus chart, selection, mover, and gainer/loser symbols. Live updates for the remaining `_allIndicesData` indices need a subscription scope change and stay an open requirement until one lands. Do not add a parallel socket.
 8. `/indices/batch` remains on-demand for constituent/detail views only.
 9. The selected application timeframe supplies its own genuine comparison baseline. For `1D`, consume the enriched day movement from `live-ltp`/streaming state. For longer ranges, reuse `loadSharedHistoricalData(symbols, range)`, sort points chronologically through the existing parser, and use the first valid close in that requested range as the baseline.
 10. For non-1D ranges calculate `change = latest valid lastPrice - range baseline` and `changePercent = change / range baseline * 100`. Never reuse `live-ltp.change`, `live-ltp.changePercent`, or the `1D` previous close for a longer range.
@@ -176,7 +176,7 @@ The demo includes `current value (±change)` on the far right and keeps it visua
 
 ## Adversarial review and resolved gaps
 
-1. **Duplicate subscription risk:** adding a drawer-specific surface would be unnecessary because the existing active-subscription builder already includes all loaded indices. Resolved by reusing that path unchanged.
+1. **Subscription coverage (open):** the dashboard subscribes only the first twelve indices plus chart, selection, mover, and gainer/loser symbols, so indices beyond those have no live updates. Covering them needs a subscription scope change on the existing path. Do not add a drawer-specific surface or a parallel socket.
 2. **Competing stream risk:** a second socket/surface could replace or churn dashboard subscriptions. Resolved by making the ranked widget a pure consumer of the existing provider state.
 3. **False zero risk:** missing change data could visually look like a genuine flat market. Resolved by carrying an explicit `hasChangeData` flag: a valid previous close or genuine change fields make movement displayable; otherwise the row renders movement as unavailable rather than `0.00%`.
 4. **Data-order boundary:** the current provider remains last-arrival-wins because its payload does not maintain a comparable per-symbol sequence. This UI change does not claim or invent timestamp ordering.

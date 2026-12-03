@@ -14,8 +14,10 @@ List<AdvancedHoldingRow> mapTradeHoldingsToAdvancedRows(
 
   return items.map((h) {
     final value = _rowValue(h);
-    final hasToday =
-        h.todayProfitLoss != null || h.todayProfitLossPercentage != null;
+    // The 1D column shows the percentage, so its availability follows the
+    // percentage alone. An amount without a percentage must not render as a
+    // measured flat day, and an explicit 0% must still render as +0.00%.
+    final hasToday = h.todayProfitLossPercentage != null;
     return AdvancedHoldingRow(
       id: h.tradeId,
       symbol: h.symbol,
