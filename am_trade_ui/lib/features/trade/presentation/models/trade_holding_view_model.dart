@@ -73,6 +73,12 @@ class TradeHoldingViewModel {
     final exitInfo = entity.exitInfo;
     final instrumentInfo = entity.instrumentInfo;
     final derivativeInfo = instrumentInfo.derivativeInfo;
+    final entryQuantity = entity.entryInfo.quantity ?? 0;
+    final entryTotal = _positiveOrNull(entity.entryInfo.totalValue);
+    final averagePrice = _positiveOrNull(entity.entryInfo.price) ??
+        (entryTotal != null && entryQuantity > 0
+            ? entryTotal / entryQuantity
+            : null);
 
     // Extract broker from first execution (if available)
     String? broker;
@@ -105,7 +111,7 @@ class TradeHoldingViewModel {
       currentPrice: _positiveOrNull(entity.currentPrice) ??
           _positiveOrNull(exitInfo?.price) ??
           _positiveOrNull(entity.entryInfo.price),
-      avgPrice: _positiveOrNull(entity.entryInfo.price),
+      avgPrice: averagePrice,
       currentValue: () {
         final qty = exitInfo?.quantity ?? entity.entryInfo.quantity ?? 0;
         final px = _positiveOrNull(entity.currentPrice) ??
