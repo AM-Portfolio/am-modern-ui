@@ -21,6 +21,16 @@ Make every stock row in the active Dashboard Top Movers panel clickable. A click
 
 ## Source plan (pointer)
 
+### Follow-up fix for live Gainers and Losers
+
+The dashboard updates the percentage on the original ranked rows in `user_dashboard_page.dart` and again in `top_movers_widget_v2.dart`. When a stock crosses zero, its percentage and arrow change while its column stays the same. The second merge can also replace a selected range's return with the daily move.
+
+- On market open, rank the selected index's constituents in the client once valid quotes and baselines cover the full roster. Use previous close for 1D and the selected range's baseline for longer ranges. Batch incoming ticks, then derive both columns, displayed percentages and arrows from the same return. Sort gains descending and losses ascending, omit zero, break ties by symbol, and take five per side. A stock outside the previous ten can enter on the next update.
+- Reuse the existing provider's constituent data and quote cache where coverage is available. Check coverage and baseline freshness before enabling client ranking. While data is incomplete, use the backend snapshot for both ranking and percentage. The last traded price can still update. Refresh the snapshot at a bounded cadence while the dashboard is active, with one request in flight per selection.
+- On market close, settle both columns from the latest completed-session snapshot, retrying within the existing refresh policy if the final snapshot is pending. Keep the latest valid ranking visible in the meantime. After settlement, stop live re-ranking. An index or range switch loads its completed-session snapshot. Resume live ranking on valid quotes from the next session.
+- Implement ranking and selection guards in `user_dashboard_page.dart` or its dashboard-owned state. Make `top_movers_widget_v2.dart` render the supplied rows without merging quotes again. Extend `market_provider.dart` only if existing data access needs a narrow addition. Reuse the existing movers endpoint. Verify roster, quotes and range baselines before proposing any API change.
+- Regression checks cover sign flips in both directions, an entrant outside the old ten, zero and ties, incomplete or stale quotes, rapid index and 1D-to-1W changes, market close, after-hours selection and next open. Check desktop and mobile, including existing Equity Insider navigation. A late response for an old index, range or session cannot replace the current ranking.
+
 | Field | Value |
 |-------|--------|
 | Origin | `pasted-chatgpt` / current conversation |

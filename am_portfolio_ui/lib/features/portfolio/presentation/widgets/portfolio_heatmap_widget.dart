@@ -190,6 +190,11 @@ class _PortfolioHeatmapWidgetState
     _liveRefreshTimer?.cancel();
     _liveRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (!mounted) return;
+      final marketOpenState = ref.read(marketIsOpenProvider);
+      final marketOpen = marketOpenState is AsyncData<bool>
+          ? marketOpenState.value
+          : false;
+      if (!marketOpen) return;
       if (_selectedAssetFilter == HeatmapAssetFilter.mutualFunds) return;
       _loadHeatmapData(quiet: true);
     });
@@ -373,8 +378,23 @@ class _PortfolioHeatmapWidgetState
     }
     if (oldWidget.portfolioId != widget.portfolioId) {
       _clearDrill();
+      _syncPortfolioCubitSummary();
       _loadHeatmapData();
     }
+  }
+
+  /// TOTAL VALUE / TODAY come from PortfolioCubit — keep them on the active book.
+  void _syncPortfolioCubitSummary() {
+    try {
+      final cubit = context.read<PortfolioCubit>();
+      final id = widget.portfolioId;
+      if (id == 'all' || id.startsWith('all|')) {
+        final filterKey = ref.read(familyPortfolioFilterProvider);
+        cubit.loadAllPortfolios(persona: holdingsPersonaParam(filterKey));
+      } else {
+        cubit.loadPortfolioById(id);
+      }
+    } catch (_) {}
   }
 
   void _loadHeatmapData({bool quiet = false}) {
@@ -395,6 +415,10 @@ class _PortfolioHeatmapWidgetState
         'quiet': quiet,
       },
     );
+
+    if (!quiet) {
+      _syncPortfolioCubitSummary();
+    }
 
     final portfolioAnalyticsCubit = context.read<PortfolioAnalyticsCubit>();
     final portfolioHeatmapCubit = context.read<PortfolioHeatmapCubit>();
@@ -1109,8 +1133,14 @@ class _PortfolioHeatmapWidgetState
             ? 'TODAY'
             : 'TODAY (day)';
 
-        if (portfolioState is PortfolioLoaded) {
-          final summary = portfolioState.summary;
+        final scopeMatches = portfolioState is PortfolioLoaded &&
+            (portfolioState.portfolioId == widget.portfolioId ||
+                (widget.portfolioId == 'all' &&
+                    portfolioState.portfolioId == 'all') ||
+                (widget.portfolioId.startsWith('all|') &&
+                    portfolioState.portfolioId == 'all'));
+        if (scopeMatches) {
+          final summary = (portfolioState as PortfolioLoaded).summary;
           totalValue = StringUtils.formatCurrencyExact(summary.totalValue);
           if (summary.hasTodayChange) {
             todayChange = StringUtils.formatCurrencyExact(summary.todayChange!);

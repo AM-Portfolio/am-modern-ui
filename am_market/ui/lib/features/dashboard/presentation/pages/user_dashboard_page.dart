@@ -23,6 +23,27 @@ import 'package:am_market_common/services/api_service.dart';
 import 'package:am_market_ui/features/dashboard/presentation/widgets/selected_index_performance_matrix.dart';
 import 'package:am_market_ui/features/equity_insider/providers/equity_insider_provider.dart';
 
+({List<TopMoverStock> gainers, List<TopMoverStock> losers}) rankDashboardMovers(
+    Iterable<TopMoverStock> candidates) {
+  List<TopMoverStock> rank(bool gains) {
+    final rows = candidates.where((row) {
+      final value = row.changePercent;
+      return !row.changeUnavailable &&
+          value.isFinite &&
+          (gains ? value > 0 : value < 0);
+    }).toList()
+      ..sort((a, b) {
+        final order = a.changePercent.compareTo(b.changePercent);
+        return order == 0
+            ? a.symbol.compareTo(b.symbol)
+            : (gains ? -order : order);
+      });
+    return rows.take(5).toList();
+  }
+
+  return (gainers: rank(true), losers: rank(false));
+}
+
 /// User Dashboard page with API-driven features
 class UserDashboardPage extends ConsumerStatefulWidget {
   const UserDashboardPage({
@@ -101,6 +122,43 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   String _popoverSearchQuery = '';
 
   StreamSubscription<Map<String, dynamic>>? _livePriceSubscription;
+  Timer? _moversRefreshTimer;
+  Timer? _liveRankTimer;
+  int _moversRequestId = 0;
+  bool _moversRequestPending = false;
+  bool _showingLiveRanking = false;
+  List<TopMoverStock> _snapshotGainers = [];
+  List<TopMoverStock> _snapshotLosers = [];
+  Map<String, double> _moverRangeBaselines = {};
+  bool _moverBaselinesRequested = false;
+
+  void _onMoversMarketStatus(bool? previous, bool? isOpen) {
+    if (isOpen == null || isOpen == previous) return;
+    _moversRefreshTimer?.cancel();
+    if (isOpen) {
+      if (previous == false) {
+        _moverRangeBaselines = {};
+        _moverBaselinesRequested = false;
+      }
+      if (previous == false && !_moversRequestPending) {
+        unawaited(_loadTopMovers(background: true));
+      }
+      _moversRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        _updateLiveRanking();
+        if (!_moversRequestPending) unawaited(_loadTopMovers(background: true));
+      });
+    } else if (previous == true) {
+      _liveRankTimer?.cancel();
+      ++_moversRequestId;
+      _moversRequestPending = false;
+      // Let the last intraday movers cache entry expire before settling.
+      _moversRefreshTimer = Timer(const Duration(seconds: 31), () {
+        if (!_moversRequestPending) {
+          unawaited(_loadTopMovers(background: true, retryClose: true));
+        }
+      });
+    }
+  }
 
   /// Ensures visible chart/card history is loaded once when indices arrive.
   bool _dashboardWarmupStarted = false;
@@ -277,6 +335,8 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
 
   @override
   void dispose() {
+    _moversRefreshTimer?.cancel();
+    _liveRankTimer?.cancel();
     // REMOVED: _indicesScrollController.dispose();
     _marketProvider?.removeListener(_onMarketProviderChanged);
     _marketProvider = null;
@@ -294,6 +354,9 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   void initState() {
     super.initState();
     _apiService = ApiService();
+    ref.listenManual(marketIsOpenProvider, (previous, next) {
+      _onMoversMarketStatus(previous?.asData?.value, next.asData?.value);
+    }, fireImmediately: true);
 
     _drawerController = AnimationController(
       vsync: this,
@@ -329,7 +392,16 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   }
 
   void _applyLiveMoverUpdates(Map<String, dynamic> quotes) {
-    if (!mounted || quotes.isEmpty) return;
+    if (!mounted ||
+        quotes.isEmpty ||
+        ref.read(marketIsOpenProvider).asData?.value != true ||
+        isLoadingMovers) {
+      return;
+    }
+    if (!(_liveRankTimer?.isActive ?? false)) {
+      _liveRankTimer = Timer(const Duration(seconds: 1), _updateLiveRanking);
+    }
+    if (_showingLiveRanking) return;
 
     List<TopMoverStock> update(List<TopMoverStock> items) {
       return items.map((item) {
@@ -342,13 +414,10 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
           return parsed != null && parsed.isFinite ? parsed : null;
         }
 
-        final livePercent = number('changePercent') ?? number('pChange');
-        return item.copyWith(
-          lastPrice: number('lastPrice'),
-          change: number('change'),
-          changePercent: livePercent,
-          changeUnavailable: livePercent == null,
-        );
+        final lastPrice = number('lastPrice');
+        return lastPrice != null && lastPrice > 0
+            ? item.copyWith(lastPrice: lastPrice)
+            : item;
       }).toList();
     }
 
@@ -357,10 +426,7 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     bool changed(List<TopMoverStock> before, List<TopMoverStock> after) {
       if (before.length != after.length) return true;
       for (var i = 0; i < before.length; i++) {
-        if (before[i].lastPrice != after[i].lastPrice ||
-            before[i].change != after[i].change ||
-            before[i].changePercent != after[i].changePercent ||
-            before[i].changeUnavailable != after[i].changeUnavailable) {
+        if (before[i].lastPrice != after[i].lastPrice) {
           return true;
         }
       }
@@ -375,23 +441,123 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     }
   }
 
+  void _updateLiveRanking() {
+    final provider = _marketProvider;
+    if (!mounted ||
+        provider == null ||
+        isLoadingMovers ||
+        ref.read(marketIsOpenProvider).asData?.value != true) {
+      return;
+    }
+    final index = provider.currentIndexData;
+    if (index == null ||
+        index.indexSymbol != selectedIndexForMovers ||
+        index.stocks.isEmpty) {
+      _restoreMoverSnapshot();
+      return;
+    }
+    final cutoff = DateTime.now().subtract(const Duration(minutes: 2));
+    final isDaily = _selectedTimeframe == '1D';
+    final candidates = <String, TopMoverStock>{};
+    for (final stock in index.stocks) {
+      final symbol = stock.symbol.trim().toUpperCase();
+      final quote = provider.getPrice(symbol);
+      final quoteTime = provider.getQuoteTime(symbol);
+      final price = quote?['lastPrice'];
+      final previousClose =
+          isDaily ? (quote?['previousClose']) : _moverRangeBaselines[symbol];
+      if (symbol.isEmpty ||
+          quoteTime == null ||
+          quoteTime.isBefore(cutoff) ||
+          price is! num ||
+          !price.isFinite ||
+          price <= 0 ||
+          previousClose is! num ||
+          !previousClose.isFinite ||
+          previousClose <= 0) {
+        _restoreMoverSnapshot();
+        return;
+      }
+      final change = (price - previousClose).toDouble();
+      candidates[symbol] = TopMoverStock(
+        symbol: symbol,
+        companyName: stock.companyName ?? symbol,
+        lastPrice: price.toDouble(),
+        change: change,
+        changePercent: change / previousClose * 100,
+        volume: 0,
+      );
+    }
+    final expectedCount = RegExp(r'\b(50|100|150|200|250|500)\b')
+        .firstMatch(selectedIndexForMovers)
+        ?.group(1);
+    if ((expectedCount != null &&
+            candidates.length != int.parse(expectedCount)) ||
+        [..._snapshotGainers, ..._snapshotLosers].any(
+          (row) => !candidates.containsKey(row.symbol.trim().toUpperCase()),
+        )) {
+      _restoreMoverSnapshot();
+      return;
+    }
+    final ranked = rankDashboardMovers(candidates.values);
+    setState(() {
+      _showingLiveRanking = true;
+      topGainers = ranked.gainers;
+      topLosers = ranked.losers;
+    });
+  }
+
+  void _restoreMoverSnapshot() {
+    if (!_showingLiveRanking) return;
+    setState(() {
+      _showingLiveRanking = false;
+      topGainers = _snapshotGainers;
+      topLosers = _snapshotLosers;
+    });
+  }
+
   /// Load top gainers and losers for selected index
-  Future<void> _loadTopMovers() async {
+  Future<void> _loadTopMovers({
+    bool background = false,
+    bool retryClose = false,
+  }) async {
     if (!mounted) return;
+    final requestId = ++_moversRequestId;
+    final index = selectedIndexForMovers;
+    final range = _selectedTimeframe;
+    _moversRequestPending = true;
 
     setState(() {
-      isLoadingMovers = true;
+      if (!background) {
+        isLoadingMovers = true;
+        _showingLiveRanking = false;
+        _snapshotGainers = [];
+        _snapshotLosers = [];
+        _moverRangeBaselines = {};
+        _moverBaselinesRequested = false;
+        topGainers = [];
+        topLosers = [];
+      }
       moversError = null;
     });
+
+    if (range != '1D' &&
+        !_moverBaselinesRequested &&
+        ref.read(marketIsOpenProvider).asData?.value == true) {
+      _moverBaselinesRequested = true;
+      unawaited(_loadMoverRangeBaselines(index, range, _moverRangeBaselines));
+    }
 
     final sw = Stopwatch()..start();
     try {
       // Unified call for both gainers and losers
-      final unifiedData = await _apiService.fetchMoversUnified(
-        limit: 5,
-        indexSymbol: selectedIndexForMovers,
-        timeFrame: _selectedTimeframe,
-      );
+      final unifiedData = await _apiService
+          .fetchMoversUnified(
+            limit: 5,
+            indexSymbol: index,
+            timeFrame: range,
+          )
+          .timeout(const Duration(seconds: 15));
       sw.stop();
       ProductTelemetry.instance.widgetTiming(
         widget: 'market_top_movers',
@@ -400,7 +566,7 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
         technicalArea: 'market',
       );
 
-      if (!mounted) return;
+      if (!mounted || requestId != _moversRequestId) return;
 
       final gainers = (unifiedData['gainers'] ?? [])
           .map((e) => TopMoverStock.fromJson(e))
@@ -413,8 +579,14 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
       }
 
       setState(() {
-        topGainers = gainers;
-        topLosers = losers;
+        _snapshotGainers = gainers;
+        _snapshotLosers = losers;
+        if (!_showingLiveRanking ||
+            ref.read(marketIsOpenProvider).asData?.value != true) {
+          _showingLiveRanking = false;
+          topGainers = gainers;
+          topLosers = losers;
+        }
         isLoadingMovers = false;
         moversError = null;
       });
@@ -422,6 +594,7 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
       if (provider != null) _publishDashboardSurface(provider);
     } catch (e) {
       sw.stop();
+      if (!mounted || requestId != _moversRequestId) return;
       ProductTelemetry.instance.widgetTiming(
         widget: 'market_top_movers',
         durationMs: sw.elapsedMilliseconds,
@@ -432,10 +605,54 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
       if (!mounted) return;
       setState(() {
         isLoadingMovers = false;
-        moversError = 'Could not load top movers';
+        if (!background || (topGainers.isEmpty && topLosers.isEmpty)) {
+          moversError = 'Could not load top movers';
+        }
       });
       CommonLogger.error('Error loading top movers',
           tag: 'UserDashboardPage', error: e);
+      if (retryClose && ref.read(marketIsOpenProvider).asData?.value == false) {
+        _moversRefreshTimer = Timer(const Duration(seconds: 30), () {
+          if (_moversRequestId == requestId && !_moversRequestPending) {
+            unawaited(_loadTopMovers(background: true));
+          }
+        });
+      }
+    } finally {
+      if (requestId == _moversRequestId) _moversRequestPending = false;
+    }
+  }
+
+  Future<void> _loadMoverRangeBaselines(
+    String index,
+    String range,
+    Map<String, double> baselines,
+  ) async {
+    try {
+      final rows = await _apiService
+          .fetchIndexPerformance(
+            indexSymbol: index,
+            timeFrame: range,
+          )
+          .timeout(const Duration(seconds: 15));
+      if (!mounted ||
+          !identical(baselines, _moverRangeBaselines) ||
+          index != selectedIndexForMovers ||
+          range != _selectedTimeframe) {
+        return;
+      }
+      for (final row in rows) {
+        final symbol = row['symbol']?.toString().trim().toUpperCase();
+        final baseline = double.tryParse('${row['previousClose']}');
+        if (symbol != null &&
+            baseline != null &&
+            baseline.isFinite &&
+            baseline > 0) {
+          baselines[symbol] = baseline;
+        }
+      }
+    } on TimeoutException {
+      // Keep the ranked snapshot while the range baseline is unavailable.
     }
   }
 

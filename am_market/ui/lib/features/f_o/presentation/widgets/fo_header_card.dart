@@ -55,7 +55,8 @@ class _FoHeaderCardState extends ConsumerState<FoHeaderCard> {
 
     final chainLtp = _positiveNum(chainData?['underlyingLtp']);
     final contractLtp = _positiveNum(activeContract?['ltp']);
-    final ltp = chainLtp ?? contractLtp;
+    final useChainSpot = chainLtp != null;
+    final ltp = useChainSpot ? chainLtp : contractLtp;
 
     final chainChange = _readNum(chainData, const [
       'underlyingChange',
@@ -67,8 +68,8 @@ class _FoHeaderCardState extends ConsumerState<FoHeaderCard> {
     ]);
     final contractChange = _readNum(activeContract, const ['change']);
     final contractPChange = _readNum(activeContract, const ['pChange']);
-    final change = chainChange ?? contractChange;
-    final pChange = chainPChange ?? contractPChange;
+    final change = useChainSpot ? chainChange : contractChange;
+    final pChange = useChainSpot ? chainPChange : contractPChange;
 
     final isPositive = (change ?? 0) >= 0;
     final deltaColor = isPositive
