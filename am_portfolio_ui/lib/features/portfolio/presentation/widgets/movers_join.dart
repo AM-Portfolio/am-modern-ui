@@ -45,7 +45,27 @@ Movers buildPortfolioMovers(
 double _portfolioDayImpact(Stock s) =>
     moverDayValueChange(s) ?? (s.quantity ?? 0) * s.changeAmount;
 
+/// Attach holding qty/value for display only — preserves backend rank/order.
+Movers attachMoverHoldings(Movers movers, List<PortfolioHolding> holdings) {
+  if (holdings.isEmpty) return movers;
+  final bySymbol = <String, PortfolioHolding>{};
+  for (final h in holdings) {
+    bySymbol[normalizeMoverSymbol(h.symbol)] = h;
+  }
+  return Movers(
+    topGainers: movers.topGainers
+        .map((s) => enrichMoverStock(s, bySymbol))
+        .toList(growable: false),
+    topLosers: movers.topLosers
+        .map((s) => enrichMoverStock(s, bySymbol))
+        .toList(growable: false),
+    sessionDate: movers.sessionDate,
+    priceFreshness: movers.priceFreshness,
+  );
+}
+
 /// Enrich API mover rows with holding qty/value and re-rank by day ₹ impact.
+@Deprecated('Use attachMoverHoldings — ranking belongs on the backend')
 Movers enrichMovers(Movers movers, List<PortfolioHolding> holdings) {
   final bySymbol = <String, PortfolioHolding>{};
   for (final h in holdings) {
@@ -99,15 +119,22 @@ Stock stockFromHolding(PortfolioHolding h) {
 
 Stock enrichMoverStock(Stock mover, Map<String, PortfolioHolding> bySymbol) {
   final holding = bySymbol[normalizeMoverSymbol(mover.symbol)];
-  final qty = (holding != null && holding.quantity > 0)
-      ? holding.quantity
-      : null;
-  final invested = (holding != null && holding.investedAmount > 0)
-      ? holding.investedAmount
-      : null;
-  final avg = (holding != null && holding.avgPrice > 0)
-      ? holding.avgPrice
-      : (invested != null && qty != null && qty > 0 ? invested / qty : null);
+  // Prefer backend-provided position fields; fill gaps from holdings only.
+  final qty = (mover.quantity != null && mover.quantity! > 0)
+      ? mover.quantity
+      : ((holding != null && holding.quantity > 0) ? holding.quantity : null);
+  final invested = (mover.investedAmount != null && mover.investedAmount! > 0)
+      ? mover.investedAmount
+      : ((holding != null && holding.investedAmount > 0)
+          ? holding.investedAmount
+          : null);
+  final avg = (mover.avgPrice != null && mover.avgPrice! > 0)
+      ? mover.avgPrice
+      : ((holding != null && holding.avgPrice > 0)
+          ? holding.avgPrice
+          : (invested != null && qty != null && qty > 0
+              ? invested / qty
+              : null));
 
   final ltp = mover.lastPrice > 0
       ? mover.lastPrice
@@ -115,17 +142,20 @@ Stock enrichMoverStock(Stock mover, Map<String, PortfolioHolding> bySymbol) {
           ? holding.currentPrice
           : 0.0);
 
-  double? value;
-  if (qty != null && ltp > 0) {
+  double? value = (mover.marketValue != null && mover.marketValue! > 0)
+      ? mover.marketValue
+      : null;
+  if (value == null && qty != null && ltp > 0) {
     value = qty * ltp;
-  } else if (holding != null &&
+  } else if (value == null &&
+      holding != null &&
       holding.currentPrice > 0 &&
       holding.currentValue > 0) {
     value = holding.currentValue;
   }
 
-  double? pnl;
-  if (value != null && invested != null) {
+  double? pnl = mover.totalReturn;
+  if ((pnl == null || pnl == 0) && value != null && invested != null) {
     pnl = value - invested;
   }
 
