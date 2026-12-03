@@ -137,7 +137,10 @@ class MarketContent extends ConsumerStatefulWidget {
 
 class _MarketContentState extends ConsumerState<MarketContent> {
   late SwipeNavigationController _swipeController;
+  final GlobalKey<UserDashboardPageState> _dashboardKey =
+      GlobalKey<UserDashboardPageState>();
   late final Widget _dashboardPage = UserDashboardPage(
+    key: _dashboardKey,
     onTopMoverSelected: _openEquityInsiderForSymbol,
     onStockSelected: _openEquityInsiderForSymbol,
   );
@@ -356,10 +359,15 @@ class _MarketContentState extends ConsumerState<MarketContent> {
       items: items,
       initialIndex: _indexForSlug(widget.initialTab, items),
     );
+    _dashboardKey.currentState?.setDashboardActive(
+      _swipeController.currentItem.title == 'Dashboard',
+    );
 
     _swipeController.addListener(() {
       if (!mounted) return;
       final currentTitle = _swipeController.currentItem.title;
+      _dashboardKey.currentState
+          ?.setDashboardActive(currentTitle == 'Dashboard');
 
       final enteredFuturesOptions = currentTitle == 'Futures & Options' &&
           _lastNavigationTitle != currentTitle;

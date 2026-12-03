@@ -66,6 +66,36 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   @override
   bool get wantKeepAlive => true;
   late final ApiService _apiService;
+  bool _isDashboardActive = true;
+
+  /// The Market shell keeps this page mounted for fast tab switching. Stop
+  /// dashboard-only polling while another surface (for example Paper) is
+  /// visible; keeping the widget alive must not keep its network work alive.
+  void setDashboardActive(bool active) {
+    if (_isDashboardActive == active) return;
+    _isDashboardActive = active;
+    if (!active) {
+      _moversRefreshTimer?.cancel();
+      _moversRefreshTimer = null;
+      _liveRankTimer?.cancel();
+      _liveRankTimer = null;
+      return;
+    }
+
+    if (mounted && !_moversRequestPending) {
+      unawaited(_loadTopMovers(background: true));
+    }
+    final isOpen = ref.read(marketIsOpenProvider).asData?.value == true;
+    if (isOpen) {
+      _moversRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (!_isDashboardActive) return;
+        _updateLiveRanking();
+        if (!_moversRequestPending) {
+          unawaited(_loadTopMovers(background: true));
+        }
+      });
+    }
+  }
 
   void _onStockTap(String rawSymbol) {
     final symbol = rawSymbol.trim().toUpperCase();
@@ -133,6 +163,11 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   bool _moverBaselinesRequested = false;
 
   void _onMoversMarketStatus(bool? previous, bool? isOpen) {
+    if (!_isDashboardActive) {
+      _moversRefreshTimer?.cancel();
+      _moversRefreshTimer = null;
+      return;
+    }
     if (isOpen == null || isOpen == previous) return;
     _moversRefreshTimer?.cancel();
     if (isOpen) {
@@ -393,6 +428,7 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
 
   void _applyLiveMoverUpdates(Map<String, dynamic> quotes) {
     if (!mounted ||
+        !_isDashboardActive ||
         quotes.isEmpty ||
         ref.read(marketIsOpenProvider).asData?.value != true ||
         isLoadingMovers) {
@@ -521,7 +557,7 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     bool background = false,
     bool retryClose = false,
   }) async {
-    if (!mounted) return;
+    if (!mounted || !_isDashboardActive) return;
     final requestId = ++_moversRequestId;
     final index = selectedIndexForMovers;
     final range = _selectedTimeframe;

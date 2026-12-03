@@ -501,7 +501,10 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
         ),
         if (!widget.showDesk)
           _PaperWatchlistBottomClearance(
-            enabled: _surface == _NarrowSurface.watchlist,
+            // Both narrow surfaces sit above the global navigation. Keeping
+            // the clearance active for Positions prevents that toggle from
+            // being covered when the main nav is visible.
+            enabled: true,
             child: Material(
               color: colors.surface,
               child: SafeArea(
