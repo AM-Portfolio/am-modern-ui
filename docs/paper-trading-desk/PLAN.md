@@ -76,7 +76,7 @@ Make Paper Trading and F&O open quickly, show only confirmed data, stream only v
 
 #### Planned fix
 
-1. Apply one shared bottom-clearance/animation wrapper to both Watchlist and Positions surfaces. The pagination row and Watchlist/Positions toggle must move with the global navigation animation and restore when navigation hides; do not add duplicate SafeArea padding.
+1. Apply one shared bottom-clearance/animation wrapper to both Watchlist and Positions surfaces. The pagination row and Watchlist/Positions toggle must move with the global navigation animation and restore when navigation hides; use a visual translation for the floating nav overlay rather than an invisible spacer that leaves the controls underneath it, and do not add duplicate SafeArea padding.
 2. Expose the active Market surface from the existing `MarketContent`/swipe controller to `UserDashboardPage` (reuse the existing navigation state; no second router or timer).
 3. Pause/cancel the Dashboard movers refresh timer whenever Dashboard is inactive, and perform at most one guarded refresh when it becomes active again. Keep live WebSocket ranking updates limited to the active Dashboard.
 4. Preserve initial snapshot loading, index/timeframe refresh, stale-request guards, and market-open/closed behavior. Do not change the movers API contract or Paper OMS state.
