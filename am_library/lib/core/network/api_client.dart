@@ -41,6 +41,9 @@ class ApiClient {
   /// HTTP client for making requests
   final http.Client _client;
 
+  /// In-flight GET futures keyed by method+uri so duplicate UI fans share one call.
+  final Map<String, Future<dynamic>> _inFlightGets = {};
+
   /// Default timeout for HTTP requests (overridable per call).
   static const Duration defaultTimeout = Duration(seconds: 30);
 
@@ -277,13 +280,19 @@ class ApiClient {
     bool requireAuth = true,
     Duration? timeout,
   }) async {
+    final uri = _buildUri(endpoint, queryParams: queryParams);
+    final dedupeKey = 'GET:${uri.toString()}';
+    final existing = _inFlightGets[dedupeKey];
+    if (existing != null) {
+      final shared = await existing;
+      return parser(shared);
+    }
+
     final effectiveTimeout = timeout ?? defaultTimeout;
-    return _requestWithRetry((attempt) async {
-      Uri? uri;
+    late final Future<dynamic> rawFuture;
+    rawFuture = _requestWithRetry((attempt) async {
       final stopwatch = Stopwatch()..start();
       try {
-        uri = _buildUri(endpoint, queryParams: queryParams);
-
         final requestHeaders = await _createHeaders(
           additionalHeaders: headers,
           requireAuth: requireAuth,
@@ -310,7 +319,6 @@ class ApiClient {
             );
         stopwatch.stop();
 
-        // Record Telemetry
         ServiceRegistry.telemetry.recordApi(
           category,
           'GET',
@@ -335,11 +343,25 @@ class ApiClient {
           duration: stopwatch.elapsedMilliseconds,
         );
 
-        return _handleResponse(response, parser);
+        // Store decoded JSON (pre-parser) so coalesced callers can re-parse.
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          if (response.body.isEmpty) {
+            return null;
+          }
+          final trimmed = response.body.trimLeft();
+          if (trimmed.startsWith('<')) {
+            throw ApiException(
+              'Unexpected HTML from API (wrong base URL or gateway SPA fallback)',
+              statusCode: response.statusCode,
+            );
+          }
+          return jsonDecode(response.body);
+        }
+        return _handleResponse(response, (data) => data);
       } catch (e) {
         stopwatch.stop();
         AppLogger.error(
-          'GET request failed - Endpoint: $endpoint, Full URI: ${uri?.toString() ?? 'Failed to build URI'}',
+          'GET request failed - Endpoint: $endpoint, Full URI: ${uri.toString()}',
           tag: 'ApiClient',
           error: e,
           stackTrace: StackTrace.current,
@@ -354,6 +376,15 @@ class ApiClient {
         throw ApiException('Network error: ${e.toString()}');
       }
     }, retryOnTimeout: false);
+    _inFlightGets[dedupeKey] = rawFuture;
+    try {
+      final raw = await rawFuture;
+      return parser(raw);
+    } finally {
+      if (identical(_inFlightGets[dedupeKey], rawFuture)) {
+        _inFlightGets.remove(dedupeKey);
+      }
+    }
   }
 
   /// Make POST request
