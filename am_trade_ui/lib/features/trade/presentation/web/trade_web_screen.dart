@@ -962,9 +962,9 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
             },
           );
           if (confirm == true && mounted) {
-            final service = ref.read(portfolioServiceProvider).value;
-            if (service == null) return;
             try {
+              final service = await ref.read(portfolioServiceProvider.future);
+              if (!mounted) return;
               await service.deletePortfolio(
                 portfolio.id,
                 deleteTrades: deleteTrades,
