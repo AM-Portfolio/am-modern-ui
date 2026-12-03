@@ -413,6 +413,7 @@ Widget buildProfileRoute({
   VoidCallback? onOpenTermsOfService,
   VoidCallback? onOpenSubscription,
   VoidCallback? onOpenReferral,
+  VoidCallback? onOpenSupport,
   VoidCallback? onOpenActiveSessions,
   VoidCallback? onOpenScanWebLogin,
   bool highlightSubscription = false,
@@ -432,6 +433,7 @@ Widget buildProfileRoute({
         onOpenTermsOfService: onOpenTermsOfService,
         onOpenSubscription: onOpenSubscription,
         onOpenReferral: onOpenReferral,
+        onOpenSupport: onOpenSupport,
         onOpenActiveSessions: onOpenActiveSessions,
         onOpenScanWebLogin: onOpenScanWebLogin,
         highlightSubscription: highlightSubscription,
@@ -439,6 +441,52 @@ Widget buildProfileRoute({
         isPaidSubscription: isPaid,
         referralStatusLabel: referralLabel,
       ),
+    ),
+  );
+}
+
+Widget buildSupportHubRoute({
+  VoidCallback? onClose,
+  VoidCallback? onCreateIssue,
+  String? selectedIssueId,
+  void Function(String issueId)? onSelectIssue,
+  VoidCallback? onClearSelection,
+}) {
+  return DeferredModuleLoader(
+    load: _loadUser,
+    skeleton: const GenericModuleSkeleton(),
+    loadingMessage: 'Loading Support…',
+    builder: () => user_ui.SupportHubPage(
+      onClose: onClose,
+      onCreateIssue: onCreateIssue,
+      selectedIssueId: selectedIssueId,
+      onSelectIssue: onSelectIssue,
+      onClearSelection: onClearSelection,
+    ),
+  );
+}
+
+Widget buildSupportIssueRoute({
+  required String? issueId,
+  VoidCallback? onClose,
+  String? initialModule,
+  String? initialTitle,
+  String? initialPresetId,
+}) {
+  return DeferredModuleLoader(
+    load: _loadUser,
+    skeleton: const GenericModuleSkeleton(),
+    loadingMessage: 'Loading ticket…',
+    builder: () => user_ui.SupportIssueRoutePage(
+      // New prefill values must build a fresh form: it reads them in initState.
+      key: ValueKey(
+        'support-issue|$issueId|$initialModule|$initialTitle|$initialPresetId',
+      ),
+      issueId: issueId,
+      onClose: onClose,
+      initialModule: initialModule,
+      initialTitle: initialTitle,
+      initialPresetId: initialPresetId,
     ),
   );
 }

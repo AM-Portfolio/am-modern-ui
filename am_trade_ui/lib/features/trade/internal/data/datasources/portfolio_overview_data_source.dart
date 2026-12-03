@@ -44,7 +44,9 @@ Map<String, dynamic> normalizePortfolioSummaryJson(Map<String, dynamic> raw) {
     if (overallPct != null) json['totalGainLossPercentage'] = overallPct;
   } else if (day != null && day != 0) {
     json['totalGainLoss'] = day;
-    if (dayPct != null) json['totalGainLossPercentage'] = dayPct;
+    // Always replace: a retained overall percentage belongs to the overall
+    // metric, not to the 1D amount promoted into its place.
+    json['totalGainLossPercentage'] = dayPct;
   } else {
     if (overall != null) {
       json['totalGainLoss'] = overall;

@@ -155,8 +155,8 @@ void main() {
       expect(stocks.children!.single.displayName, 'Information Technology');
       final equity = mf.children!.firstWhere((t) => t.displayName == 'Equity');
       expect(equity.metadata?['mfBroadGroup'], 'equity');
-      // Equity bucket = Large Cap 600 + Small Cap 400 = 1000 of 1500 MF.
-      expect(equity.weightage, closeTo(1000 / 1500 * 100, 0.01));
+      // Equity bucket = Large Cap 600 + Small Cap 400 = 1000 of full-book 2000.
+      expect(equity.weightage, closeTo(1000 / 2000 * 100, 0.01));
       final largeCap =
           equity.children!.firstWhere((t) => t.displayName == 'Large Cap');
       // Nested category weight vs Equity bucket.

@@ -291,7 +291,7 @@ String _stripGatewayHtml(String raw) {
   final lower = raw.toLowerCase();
   if (lower.contains('<html') || lower.contains('bad gateway') || lower.contains('cloudflare')) {
     if (lower.contains('502') || lower.contains('bad gateway')) {
-      return 'Bad gateway (502). Dig publish path is unavailable — retry shortly.';
+      return 'Bad gateway (502). The service is temporarily unavailable — retry shortly.';
     }
     return 'Upstream returned an HTML error page instead of JSON.';
   }

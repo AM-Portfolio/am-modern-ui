@@ -12,6 +12,7 @@ import 'package:get_it/get_it.dart';
 import 'package:am_common/am_common.dart' as common;
 import 'package:am_library/am_library.dart';
 import 'package:am_subscription_ui/am_subscription_ui.dart' as am_sub;
+import 'package:am_user_ui/am_user_ui.dart' as user_ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -118,6 +119,9 @@ class _AppShellState extends State<AppShell>
         unawaited(
           am_sub.ReferralIntroHost.maybeShow(context, authState.user.id),
         );
+        unawaited(
+          user_ui.AcquisitionHost.maybeShow(context, authState.user.id),
+        );
       }
     }
   }
@@ -165,6 +169,9 @@ class _AppShellState extends State<AppShell>
                 unawaited(_syncFeatureFlagAttributes(state.user.id));
                 unawaited(
                   am_sub.ReferralIntroHost.maybeShow(context, state.user.id),
+                );
+                unawaited(
+                  user_ui.AcquisitionHost.maybeShow(context, state.user.id),
                 );
               }
             } else if (state is Unauthenticated) {

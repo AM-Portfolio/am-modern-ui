@@ -134,6 +134,7 @@ class CrossModuleSectionSequence {
     }
     if (normalized.startsWith(AppRoutes.subscription) ||
         normalized.startsWith(AppRoutes.referral) ||
+        normalized.startsWith(AppRoutes.support) ||
         normalized.startsWith(AppRoutes.profile) ||
         normalized.startsWith(AppRoutes.privacyPolicy) ||
         normalized.startsWith(AppRoutes.termsOfService)) {

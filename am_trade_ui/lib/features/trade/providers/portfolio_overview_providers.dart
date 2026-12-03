@@ -66,8 +66,14 @@ final portfolioLiveSummaryProvider =
 ///
 /// This is enforced by the `catchError` on each `portfolioLiveSummaryProvider`
 /// call and the null-safe `_mergeViewModel` function.
+///
+/// ## Progressive emission
+/// Cards that need healing can take tens of seconds (summary retry, overlays,
+/// holdings). The list is emitted as soon as the summaries are merged, then
+/// re-emitted each time one card finishes healing, so complete cards render
+/// without waiting for the slowest one.
 final enrichedTradePortfoliosProvider =
-    FutureProvider<List<TradePortfolioViewModel>>((ref) async {
+    StreamProvider<List<TradePortfolioViewModel>>((ref) async* {
   // Step 1: Realized trade portfolios (required). Timeout so the page cannot
   // sit on skeletons forever if the trade API hangs.
   final TradePortfolioList tradePortfolioList;
@@ -79,7 +85,10 @@ final enrichedTradePortfoliosProvider =
     throw Exception('Timed out loading trade portfolios');
   }
 
-  if (tradePortfolioList.portfolios.isEmpty) return [];
+  if (tradePortfolioList.portfolios.isEmpty) {
+    yield const <TradePortfolioViewModel>[];
+    return;
+  }
 
   final realized = tradePortfolioList.portfolios
       .map(TradePortfolioViewModel.fromEntity)
@@ -95,7 +104,8 @@ final enrichedTradePortfoliosProvider =
         .watch(portfolioOverviewDataSourceProvider.future)
         .timeout(const Duration(seconds: 8));
   } catch (_) {
-    return realized;
+    yield realized;
+    return;
   }
 
   // Per-id timeout only — a batch timeout used to null *all* summaries when one
@@ -113,52 +123,64 @@ final enrichedTradePortfoliosProvider =
     }),
   );
 
-  var merged = [
+  final merged = [
     for (var i = 0; i < realized.length; i++)
       mergeTradePortfolioWithLiveSummary(realized[i], summaries[i]),
   ];
 
+  // Cards that are already complete render now; healing continues below.
+  yield List<TradePortfolioViewModel>.unmodifiable(merged);
+
   // Broker demat books often have totalTrades=0 but real holdings value.
   // Also heal mail books where trades exist but live P&L/win% stayed flat.
-  if (!merged.any(needsPortfolioCardHeal)) return merged;
+  if (!merged.any(needsPortfolioCardHeal)) return;
 
-  merged = await Future.wait<TradePortfolioViewModel>(
-    merged.map((portfolio) async {
+  Future<TradePortfolioViewModel> healCard(
+    TradePortfolioViewModel portfolio,
+  ) async {
+    // Retry summary whenever value *or* Live P&L/1D is still flat.
+    try {
+      final retry = await ds
+          .getPortfolioSummary(portfolio.id)
+          .timeout(const Duration(seconds: 25));
+      portfolio = mergeTradePortfolioWithLiveSummary(portfolio, retry);
       if (!needsPortfolioCardHeal(portfolio)) return portfolio;
+    } catch (_) {
+      // fall through
+    }
 
-      // Retry summary whenever value *or* Live P&L/1D is still flat.
-      try {
-        final retry = await ds
-            .getPortfolioSummary(portfolio.id)
-            .timeout(const Duration(seconds: 25));
-        portfolio = mergeTradePortfolioWithLiveSummary(portfolio, retry);
-        if (!needsPortfolioCardHeal(portfolio)) return portfolio;
-      } catch (_) {
-        // fall through
-      }
+    // Sum 1D from portfolio holding overlays (works when trade ledger is empty).
+    try {
+      final overlays = await ds
+          .getHoldingDayOverlays(portfolio.id)
+          .timeout(const Duration(seconds: 15));
+      portfolio = healLivePnlFromHoldingOverlays(portfolio, overlays);
+      if (!needsPortfolioCardHeal(portfolio)) return portfolio;
+    } catch (_) {
+      // fall through
+    }
 
-      // Sum 1D from portfolio holding overlays (works when trade ledger is empty).
-      try {
-        final overlays = await ds
-            .getHoldingDayOverlays(portfolio.id)
-            .timeout(const Duration(seconds: 15));
-        portfolio = healLivePnlFromHoldingOverlays(portfolio, overlays);
-        if (!needsPortfolioCardHeal(portfolio)) return portfolio;
-      } catch (_) {
-        // fall through
-      }
+    try {
+      final holdings = await ref
+          .read(tradeHoldingsProvider(portfolio.id).future)
+          .timeout(const Duration(seconds: 12));
+      return healLivePnlFromTradeHoldings(portfolio, holdings);
+    } catch (_) {
+      return portfolio;
+    }
+  }
 
-      try {
-        final holdings = await ref
-            .read(tradeHoldingsProvider(portfolio.id).future)
-            .timeout(const Duration(seconds: 12));
-        return healLivePnlFromTradeHoldings(portfolio, holdings);
-      } catch (_) {
-        return portfolio;
-      }
-    }),
-  );
-  return merged;
+  // Re-emit in completion order so one slow card never holds back the rest.
+  final current = List<TradePortfolioViewModel>.of(merged);
+  final healing = <Future<(int, TradePortfolioViewModel)>>[
+    for (var i = 0; i < merged.length; i++)
+      if (needsPortfolioCardHeal(merged[i]))
+        healCard(merged[i]).then((healed) => (i, healed)),
+  ];
+  await for (final (index, healed) in Stream.fromFutures(healing)) {
+    current[index] = healed;
+    yield List<TradePortfolioViewModel>.unmodifiable(current);
+  }
 });
 
 // ============================================================================
@@ -171,9 +193,18 @@ final enrichedTradePortfoliosProvider =
 bool needsPortfolioCardHeal(TradePortfolioViewModel p) {
   if (p.totalValue <= 0) return true;
   if (p.totalGainLoss == 0) return true;
-  if ((p.winRate ?? 0) == 0 && p.totalTrades > 0) return true;
+  // A closed-trade 0% is a measurement, not a gap; only a book with no closed
+  // trades yet can still gain a live win rate.
+  if ((p.winRate ?? 0) == 0 &&
+      p.totalTrades > 0 &&
+      !_hasClosedTrades(p)) {
+    return true;
+  }
   return false;
 }
+
+bool _hasClosedTrades(TradePortfolioViewModel p) =>
+    p.winningTrades + p.losingTrades > 0;
 
 /// Merges a realized TradePortfolioViewModel with an optional live summary.
 ///
@@ -312,7 +343,13 @@ TradePortfolioViewModel healLivePnlFromHoldingOverlays(
     totalGainLoss: card.totalGainLoss == 0 && live != null ? live : null,
     totalGainLossPercentage:
         card.totalGainLoss == 0 && pct != null ? pct : null,
-    winRate: (card.winRate ?? 0) == 0 && liveWin != null ? liveWin : null,
+    // Keep a measured closed-trade win rate (including 0%); the holdings
+    // based rate is only a fallback for books with no closed trades.
+    winRate: (card.winRate ?? 0) == 0 &&
+            !_hasClosedTrades(card) &&
+            liveWin != null
+        ? liveWin
+        : null,
     holdingsCount: card.holdingsCount <= 0 && overlays.isNotEmpty
         ? overlays.length
         : null,
@@ -398,7 +435,9 @@ TradePortfolioViewModel healLivePnlFromTradeHoldings(
         : (card.totalGainLoss == 0 && dayOnly != null ? dayOnly : null),
     totalGainLossPercentage:
         card.totalGainLoss == 0 && pct != null ? pct : null,
-    winRate: (card.winRate ?? 0) == 0 && liveWinRate != null
+    winRate: (card.winRate ?? 0) == 0 &&
+            !_hasClosedTrades(card) &&
+            liveWinRate != null
         ? liveWinRate
         : null,
     holdingsCount: card.holdingsCount <= 0 && holdingRows > 0

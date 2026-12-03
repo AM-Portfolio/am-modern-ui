@@ -1,4 +1,4 @@
-library am_design_system;
+﻿library am_design_system;
 
 // ============================================================================
 // CORE LAYER - Foundation
@@ -161,6 +161,7 @@ export 'shared/widgets/charts/am_donut_sparkline.dart';
 export 'shared/widgets/charts/am_bar_sparkline.dart';
 export 'shared/widgets/tables/sortable_table.dart';
 export 'shared/widgets/tables/paginated_sortable_table.dart';
+export 'shared/widgets/tables/am_pagination_bar.dart';
 export 'shared/widgets/tables/adaptive_data_table.dart';
 export 'shared/widgets/tables/am_adaptive_table_view.dart';
 export 'shared/widgets/filters/am_filter_pills_bar.dart';
@@ -221,7 +222,7 @@ export 'shared/widgets/accounts/advanced/advanced_accounts_template.dart';
 // export 'shared/models/file_upload_models.dart';\n// export 'models/investment_card/investment_data.dart'; // Missing model
 
 // --- Movers Panel ---
-// Shared glassmorphic Top Movers panel — use AmTopMoversPanel + AmMoverItem
+// Shared glassmorphic Top Movers panel â€” use AmTopMoversPanel + AmMoverItem
 // in any module. Map your domain model to AmMoverItem, pass the lists, done.
 // See am_top_movers_panel.dart for full API docs and usage examples.
 export 'shared/widgets/movers/am_top_movers_panel.dart';

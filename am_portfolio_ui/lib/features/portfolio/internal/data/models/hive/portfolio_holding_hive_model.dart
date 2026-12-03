@@ -146,6 +146,11 @@ class PortfolioHoldingHiveModel extends HiveObject {
   @HiveField(16)
   final String assetClass;
 
+  /// Whether daily change data was known. Null on records written before this
+  /// field existed; those fall back to inferring it from non-zero values.
+  @HiveField(17)
+  final bool? hasTodayChange;
+
   PortfolioHoldingHiveModel({
     required this.id,
     required this.symbol,
@@ -164,6 +169,7 @@ class PortfolioHoldingHiveModel extends HiveObject {
     required this.portfolioWeight,
     required this.brokerHoldings,
     this.assetClass = 'EQUITY',
+    this.hasTodayChange,
   });
 
   factory PortfolioHoldingHiveModel.fromDomain(PortfolioHolding entity) {
@@ -187,6 +193,7 @@ class PortfolioHoldingHiveModel extends HiveObject {
           .map((e) => BrokerHoldingHiveModel.fromDomain(e))
           .toList(),
       assetClass: entity.assetClass,
+      hasTodayChange: entity.hasTodayChange,
     );
   }
 
@@ -205,7 +212,8 @@ class PortfolioHoldingHiveModel extends HiveObject {
       currentValue: currentValue,
       todayChange: todayChange,
       todayChangePercentage: todayChangePercentage,
-      hasTodayChange: todayChange != 0 || todayChangePercentage != 0,
+      hasTodayChange:
+          hasTodayChange ?? (todayChange != 0 || todayChangePercentage != 0),
       totalGainLoss: totalGainLoss,
       totalGainLossPercentage: totalGainLossPercentage,
       portfolioWeight: portfolioWeight,
@@ -244,13 +252,14 @@ class PortfolioHoldingHiveModelAdapter
       portfolioWeight: fields[14] as double,
       brokerHoldings: (fields[15] as List).cast<BrokerHoldingHiveModel>(),
       assetClass: (fields[16] as String?) ?? 'EQUITY',
+      hasTodayChange: fields[17] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, PortfolioHoldingHiveModel obj) {
     writer
-      ..writeByte(17)
+      ..writeByte(18)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -284,7 +293,9 @@ class PortfolioHoldingHiveModelAdapter
       ..writeByte(15)
       ..write(obj.brokerHoldings)
       ..writeByte(16)
-      ..write(obj.assetClass);
+      ..write(obj.assetClass)
+      ..writeByte(17)
+      ..write(obj.hasTodayChange);
   }
 }
 

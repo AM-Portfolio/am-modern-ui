@@ -611,12 +611,13 @@ class _PortfolioOverviewWidgetState
             holdings: xrayHoldings,
           )
         : null;
+    // ExpansionTile "unhide" is mobile-only. Web/tablet show Stress + What-If open.
+    final expandBottomIntel = !isPhone;
     final stress = showStress
         ? PortfolioStressCard(
             key: ValueKey('stress_$intelPortfolioId'),
             portfolioId: intelPortfolioId,
-            // Collapsed by default so stress POST does not compete with KPI/intel.
-            initiallyExpanded: false,
+            initiallyExpanded: expandBottomIntel,
             fillHeight: fillBottom,
           )
         : null;
@@ -624,7 +625,7 @@ class _PortfolioOverviewWidgetState
         ? PortfolioWhatIfCard(
             key: ValueKey('whatif_$intelPortfolioId'),
             portfolioId: intelPortfolioId,
-            initiallyExpanded: false,
+            initiallyExpanded: expandBottomIntel,
             fillHeight: fillBottom,
           )
         : null;

@@ -40,6 +40,19 @@ void main() {
       expect(merged.totalGainLossPercentage, closeTo(-0.32, 0.01));
     });
 
+    test('does not keep the overall percentage next to a promoted 1D amount',
+        () {
+      final json = normalizePortfolioSummaryJson({
+        'currentValue': 100000.0,
+        'totalGainLoss': 0.0,
+        'totalGainLossPercentage': 0.0,
+        'todayGainLoss': 100.0,
+        'totalAssets': 3,
+      });
+      expect(json['totalGainLoss'], 100.0);
+      expect(json['totalGainLossPercentage'], isNull);
+    });
+
     test('promotes todayGainLoss when overall fields are absent', () {
       final json = normalizePortfolioSummaryJson({
         'currentValue': 100000.0,
@@ -73,6 +86,19 @@ void main() {
         winRate: 0,
       );
       expect(needsPortfolioCardHeal(card), isTrue);
+    });
+
+    test('false when a closed-trade 0% win rate is the only flat metric', () {
+      const card = TradePortfolioViewModel(
+        id: 'losses',
+        name: 'Losses',
+        totalValue: 5000,
+        totalTrades: 3,
+        losingTrades: 3,
+        winRate: 0,
+        totalGainLoss: -300,
+      );
+      expect(needsPortfolioCardHeal(card), isFalse);
     });
 
     test('false when value and live metrics already present', () {
@@ -224,6 +250,35 @@ void main() {
       final healed = healLivePnlFromTradeHoldings(card, holdings);
       expect(healed.totalGainLoss, closeTo(-432.5, 0.01));
     });
+
+    test('keeps a measured 0% closed-trade win rate', () {
+      const card = TradePortfolioViewModel(
+        id: 'z',
+        name: 'Zerodha',
+        totalValue: 1000,
+        totalTrades: 3,
+        losingTrades: 3,
+        winRate: 0,
+        totalGainLoss: 0,
+      );
+      final holdings = TradeHoldings(
+        userId: 'u1',
+        portfolioId: 'z',
+        content: [
+          TradeDetails(
+            tradeId: 'h1',
+            portfolioId: 'z',
+            instrumentInfo: InstrumentInfo.empty(),
+            status: TradeStatuses.open,
+            tradePositionType: TradeDirections.long,
+            entryInfo: const EntryExitInfo(quantity: 1),
+            metrics: const TradeMetrics(profitLoss: 25, todayProfitLoss: 5),
+          ),
+        ],
+      );
+      final healed = healLivePnlFromTradeHoldings(card, holdings);
+      expect(healed.winRate, 0);
+    });
   });
 
   group('healLivePnlFromHoldingOverlays', () {
@@ -264,6 +319,42 @@ void main() {
         ),
       });
       expect(healed.totalGainLoss, closeTo(-10, 0.01));
+    });
+
+    test('keeps a measured 0% closed-trade win rate', () {
+      const card = TradePortfolioViewModel(
+        id: 'z',
+        name: 'Zerodha',
+        totalValue: 1000,
+        totalTrades: 3,
+        losingTrades: 3,
+        winRate: 0,
+        totalGainLoss: 0,
+      );
+      final healed = healLivePnlFromHoldingOverlays(card, {
+        'X': const PortfolioHoldingDayOverlay(
+          todayChange: 25,
+          currentValue: 1000,
+        ),
+      });
+      expect(healed.winRate, 0);
+      expect(healed.totalGainLoss, 25);
+    });
+
+    test('falls back to holdings win rate when there are no closed trades', () {
+      const card = TradePortfolioViewModel(
+        id: 'z',
+        name: 'Zerodha',
+        totalValue: 1000,
+        totalGainLoss: 0,
+      );
+      final healed = healLivePnlFromHoldingOverlays(card, {
+        'X': const PortfolioHoldingDayOverlay(
+          todayChange: 25,
+          currentValue: 1000,
+        ),
+      });
+      expect(healed.winRate, 1);
     });
   });
 

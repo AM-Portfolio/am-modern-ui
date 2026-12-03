@@ -135,4 +135,21 @@ void main() {
 
     expect(api.historyBatchCalls, 2);
   });
+
+  test('refetches history once the cached points have expired', () async {
+    final api = _CountingApiService();
+    final provider = MarketProvider(apiService: api);
+    var now = DateTime(2026, 12, 2, 10);
+    provider.debugClock = () => now;
+
+    await provider.loadSharedHistoricalData(['NIFTY 50'], '1D');
+    now = now.add(MarketProvider.historyCacheTtl('1D') -
+        const Duration(seconds: 1));
+    await provider.loadSharedHistoricalData(['NIFTY 50'], '1D');
+    expect(api.historyBatchCalls, 1, reason: 'still fresh, served from cache');
+
+    now = now.add(const Duration(seconds: 2));
+    await provider.loadSharedHistoricalData(['NIFTY 50'], '1D');
+    expect(api.historyBatchCalls, 2, reason: 'expired, fetched current points');
+  });
 }
