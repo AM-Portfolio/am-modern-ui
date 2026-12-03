@@ -20,11 +20,13 @@ List<PortfolioItem> familyFilteredPortfolioItems({
   final enriched = <PortfolioItem>[];
   for (final p in portfolios) {
     final famId = p.familyMemberId?.trim();
-    // Drop books stamped to a soft-family id that no longer exists on the hub.
-    if (famId != null &&
+    // Orphan soft-family stamp: treat as primary (money never vanishes from dropdown).
+    final orphan = famId != null &&
         famId.isNotEmpty &&
         hub != null &&
-        !memberNameById.containsKey(famId)) {
+        !memberNameById.containsKey(famId);
+    if (orphan) {
+      enriched.add(p.copyWith(familyMemberId: null, familyMemberName: null));
       continue;
     }
     final needsName = famId != null &&

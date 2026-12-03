@@ -552,6 +552,7 @@ List<HeatmapTileData> _nestAllAssetsByAssetClass(List<HeatmapTileData> tiles) {
         _isMutualFundsBucketName(tile.displayName);
 
     if (isMfBucket && children != null && children.isNotEmpty) {
+      final equityOrphans = <HeatmapTileData>[];
       for (final child in children) {
         final leaf =
             child is HeatmapTileData ? child : HeatmapTileData.fromEntity(child);
@@ -559,7 +560,47 @@ List<HeatmapTileData> _nestAllAssetsByAssetClass(List<HeatmapTileData> tiles) {
           etfOrphans.add(leaf);
         } else if (_tileIsMutualFund(leaf)) {
           schemes.add(leaf);
+        } else {
+          // Equity ticker parked under a Mutual Funds sector (e.g. INFY) — keep as stocks.
+          equityOrphans.add(leaf);
         }
+      }
+      if (equityOrphans.isNotEmpty) {
+        final equityValue =
+            equityOrphans.fold<double>(0, (s, t) => s + (t.value ?? 0));
+        final leafSectors = equityOrphans
+            .map(
+              (t) =>
+                  t.metadata?['sector']?.toString() ??
+                  t.metadata?['parentSector']?.toString(),
+            )
+            .whereType<String>()
+            .map((s) => s.trim())
+            .where(
+              (s) =>
+                  s.isNotEmpty &&
+                  s.toLowerCase() != 'mutual funds' &&
+                  s.toLowerCase() != 'mutual fund',
+            )
+            .toSet();
+        final label = leafSectors.length == 1 ? leafSectors.first : 'Equity';
+        stockSectors.add(
+          tile.copyWith(
+            name: label,
+            displayName: label,
+            children: equityOrphans,
+            value: equityValue,
+            weightage: portfolioTotal > 0
+                ? (equityValue / portfolioTotal) * 100
+                : tile.weightage,
+            performance: _valueWeightedPerformance(equityOrphans),
+            metadata: {
+              ...?tile.metadata,
+              'type': 'sector',
+              'sectorName': label,
+            },
+          ),
+        );
       }
       continue;
     }
@@ -764,6 +805,24 @@ List<HeatmapTileData> _nestAllAssetsByAssetClass(List<HeatmapTileData> tiles) {
         },
       ),
     );
+  }
+
+  // Sole Stocks root: surface NSE sectors at overview so weights match X-Ray Sector.
+  if (out.length == 1 && out.first.id == 'asset_stocks') {
+    final kids = out.first.children;
+    if (kids != null && kids.isNotEmpty) {
+      return kids
+          .map(
+            (c) => c is HeatmapTileData
+                ? c.copyWith(
+                    weightage: portfolioTotal > 0
+                        ? ((c.value ?? 0) / portfolioTotal) * 100
+                        : c.weightage,
+                  )
+                : HeatmapTileData.fromEntity(c),
+          )
+          .toList();
+    }
   }
 
   return out;
