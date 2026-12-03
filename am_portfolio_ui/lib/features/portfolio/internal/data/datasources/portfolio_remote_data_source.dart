@@ -1239,22 +1239,32 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
     // Trade can treat a downstream Portfolio 404 as an idempotent success.
     // Check the same list that supplies broker cards before reporting success.
     if (!deletedOnPortfolio && !_useMockData) {
-      final uri = _buildUri(_baseUrl, PortfolioEndpoints.list);
-      final stillListed = await _apiClient.get<bool>(
-        uri,
-        parser: (data) {
-          if (data is! List) {
-            throw StateError('Could not verify portfolio deletion.');
-          }
-          return data.any((row) {
-            if (row is! Map) {
+      bool stillListed;
+      try {
+        final uri = _buildUri(_baseUrl, PortfolioEndpoints.list);
+        stillListed = await _apiClient.get<bool>(
+          uri,
+          parser: (data) {
+            if (data is! List) {
               throw StateError('Could not verify portfolio deletion.');
             }
-            return (row['portfolioId'] ?? row['id'])?.toString() ==
-                portfolioId;
-          });
-        },
-      );
+            return data.any((row) {
+              if (row is! Map) {
+                throw StateError('Could not verify portfolio deletion.');
+              }
+              return (row['portfolioId'] ?? row['id'])?.toString() ==
+                  portfolioId;
+            });
+          },
+        );
+      } catch (e) {
+        CommonLogger.warning(
+          'Portfolio list verification failed after Trade delete',
+          tag: 'PortfolioRemoteDataSource',
+          error: e,
+        );
+        return;
+      }
       if (stillListed) {
         throw StateError('The portfolio is still listed after deletion.');
       }

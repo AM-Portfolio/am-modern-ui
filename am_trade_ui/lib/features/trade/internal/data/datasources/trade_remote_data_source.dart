@@ -346,65 +346,8 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
           final raw = equities[i];
           if (raw is! Map) continue;
           final json = Map<String, dynamic>.from(raw);
-          final symbol = (json['symbol'] as String?)?.trim() ?? '';
-          if (symbol.isEmpty) continue;
-          final qty = _asDoubleOrNull(json['quantity']) ?? 0;
-          final reportedCost = _asDoubleOrNull(json['investmentCost']) ?? 0;
-          final reportedAvg = _asDoubleOrNull(json['averageBuyingPrice']) ?? 0;
-          final currentPrice = _asDoubleOrNull(json['currentPrice']) ?? 0;
-          final currentValue = _asDoubleOrNull(json['currentValue']) ??
-              (currentPrice > 0 && qty > 0 ? currentPrice * qty : null);
-          final investment = reportedCost > 0
-              ? reportedCost
-              : (reportedAvg > 0 && qty > 0 ? reportedAvg * qty : 0.0);
-          final gainLoss = _asDoubleOrNull(json['gainLoss']) ??
-              (investment > 0 && currentValue != null
-                  ? currentValue - investment
-                  : null);
-          final gainLossPct = _asDoubleOrNull(json['gainLossPercentage']) ??
-              (investment > 0 && gainLoss != null
-                  ? gainLoss / investment * 100
-                  : null);
-          final todayGain = _asDoubleOrNull(json['todayGainLoss']);
-          final todayGainPct = _asDoubleOrNull(json['todayGainLossPercentage']) ??
-              _asDoubleOrNull(json['percentageChange']);
-          // Unknown cost must stay null — never invent avgPrice=0 from investmentCost=0.
-          final avgPrice = (investment > 0 && qty > 0) ? investment / qty : null;
-          final name = (json['name'] as String?)?.trim();
-          final isin = (json['isin'] as String?)?.trim();
-          final hasToday = json['todayGainLoss'] != null ||
-              json['todayGainLossPercentage'] != null ||
-              json['percentageChange'] != null;
-
-          list.add(TradeDetailsDto(
-            tradeId: 'demo-holding-$portfolioId-$symbol-$i',
-            portfolioId: portfolioId,
-            symbol: symbol,
-            instrumentInfo: InstrumentInfoDto(
-              symbol: symbol,
-              isin: isin?.isEmpty == true ? null : isin,
-              description: (name != null && name.isNotEmpty) ? name : symbol,
-            ),
-            status: TradeStatuses.open,
-            tradePositionType: TradeDirections.long,
-            entryInfo: EntryExitInfoDto(
-              price: avgPrice,
-              quantity: qty.round(),
-              totalValue: investment > 0 ? investment : null,
-            ),
-            currentPrice: currentPrice > 0 ? currentPrice : null,
-            metrics: TradeMetricsDto(
-              // Keep overall and 1D distinct — discovery heal sums todayProfitLoss
-              // for Live P&L/1D and profitLoss for overall when cost is known.
-              profitLoss: gainLoss,
-              profitLossPercentage: gainLossPct,
-              todayProfitLoss: hasToday ? todayGain : null,
-              todayProfitLossPercentage: hasToday ? todayGainPct : null,
-            ),
-            notes: currentValue != null && currentValue > 0
-                ? 'currentValue=$currentValue'
-                : null,
-          ));
+          final holding = mapPortfolioHolding(json, portfolioId, i);
+          if (holding != null) list.add(holding);
         }
         return TradeHoldingsDto(
           content: list,
@@ -427,6 +370,73 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
     if (value is num) return value.toDouble();
     if (value is String) return double.tryParse(value) ?? 0;
     return 0;
+  }
+
+  /// Converts a Portfolio holding into the Trade holdings representation.
+  static TradeDetailsDto? mapPortfolioHolding(
+    Map<String, dynamic> json,
+    String portfolioId,
+    int index,
+  ) {
+    final symbol = (json['symbol'] as String?)?.trim() ?? '';
+    if (symbol.isEmpty) return null;
+    final qty = _asDoubleOrNull(json['quantity']) ?? 0;
+    final reportedCost = _asDoubleOrNull(json['investmentCost']) ?? 0;
+    final reportedAvg = _asDoubleOrNull(json['averageBuyingPrice']) ?? 0;
+    final currentPrice = _asDoubleOrNull(json['currentPrice']) ?? 0;
+    final currentValue = _asDoubleOrNull(json['currentValue']) ??
+        (currentPrice > 0 && qty > 0 ? currentPrice * qty : null);
+    final investment = reportedCost > 0
+        ? reportedCost
+        : (reportedAvg > 0 && qty > 0 ? reportedAvg * qty : 0.0);
+    final gainLoss = _asDoubleOrNull(json['gainLoss']) ??
+        (investment > 0 && currentValue != null
+            ? currentValue - investment
+            : null);
+    final gainLossPct = _asDoubleOrNull(json['gainLossPercentage']) ??
+        (investment > 0 && gainLoss != null
+            ? gainLoss / investment * 100
+            : null);
+    final todayGain = _asDoubleOrNull(json['todayGainLoss']);
+    final todayGainPct = _asDoubleOrNull(json['todayGainLossPercentage']) ??
+        _asDoubleOrNull(json['percentageChange']);
+    // Unknown cost must stay null — never invent avgPrice=0 from investmentCost=0.
+    final avgPrice = (investment > 0 && qty > 0) ? investment / qty : null;
+    final name = (json['name'] as String?)?.trim();
+    final isin = (json['isin'] as String?)?.trim();
+    final hasToday = json['todayGainLoss'] != null ||
+        json['todayGainLossPercentage'] != null ||
+        json['percentageChange'] != null;
+
+    return TradeDetailsDto(
+      tradeId: 'demo-holding-$portfolioId-$symbol-$index',
+      portfolioId: portfolioId,
+      symbol: symbol,
+      instrumentInfo: InstrumentInfoDto(
+        symbol: symbol,
+        isin: isin?.isEmpty == true ? null : isin,
+        description: (name != null && name.isNotEmpty) ? name : symbol,
+      ),
+      status: TradeStatuses.open,
+      tradePositionType: TradeDirections.long,
+      entryInfo: EntryExitInfoDto(
+        price: avgPrice,
+        quantity: qty.round(),
+        totalValue: investment > 0 ? investment : null,
+      ),
+      currentPrice: currentPrice > 0 ? currentPrice : null,
+      metrics: TradeMetricsDto(
+        // Keep overall and 1D distinct — discovery heal sums todayProfitLoss
+        // for Live P&L/1D and profitLoss for overall when cost is known.
+        profitLoss: gainLoss,
+        profitLossPercentage: gainLossPct,
+        todayProfitLoss: hasToday ? todayGain : null,
+        todayProfitLossPercentage: hasToday ? todayGainPct : null,
+      ),
+      notes: currentValue != null && currentValue > 0
+          ? 'currentValue=$currentValue'
+          : null,
+    );
   }
 
   static double? _asDoubleOrNull(dynamic value) {
