@@ -56,15 +56,22 @@ class MobileUpdateDecision {
   final String installedVersion;
   final int installedBuild;
 
-  /// Optional reminders are shown when a newer build is available.
-  bool get shouldOfferUpdate =>
-      policy.mode == MobileUpdateMode.optional &&
-      policy.latestBuild > installedBuild;
+  /// Soft reminder: optional mode, inside the supported window, behind latest.
+  bool get shouldOfferUpdate {
+    if (policy.mode != MobileUpdateMode.optional) return false;
+    if (isUpdateRequired) return false;
+    return policy.latestBuild > installedBuild;
+  }
 
-  /// Required updates only block builds below the configured minimum.
-  bool get isUpdateRequired =>
-      policy.mode == MobileUpdateMode.required &&
-      policy.minSupportedBuild > installedBuild;
+  /// Force when below effective min under optional or required (Rule B).
+  bool get isUpdateRequired {
+    if (policy.mode == MobileUpdateMode.off) return false;
+    if (policy.mode != MobileUpdateMode.optional &&
+        policy.mode != MobileUpdateMode.required) {
+      return false;
+    }
+    return policy.minSupportedBuild > installedBuild;
+  }
 
   bool get shouldPrompt => shouldOfferUpdate || isUpdateRequired;
 }
