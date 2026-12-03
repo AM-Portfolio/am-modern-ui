@@ -72,7 +72,12 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
   List<SupportComment> _comments = [];
   bool _loading = false;
   bool _saving = false;
+  bool _uploading = false;
   String? _error;
+
+  /// Comment-specific failures, shown in the Comments tab.
+  String? _commentsLoadError;
+  String? _commentError;
 
   bool _titleEditing = false;
   bool _descriptionEditing = false;
@@ -91,7 +96,10 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
     _tabs.addListener(() {
       if (mounted) setState(() {});
     });
-    _module = widget.initialModule ?? 'other';
+    final initialModule = widget.initialModule;
+    _module = initialModule != null && supportModuleById(initialModule) != null
+        ? initialModule
+        : 'other';
     _presetId = widget.initialPresetId;
     if (widget.initialTitle != null && widget.initialTitle!.isNotEmpty) {
       _title.text = widget.initialTitle!;
@@ -128,11 +136,20 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
     });
     try {
       final issue = await widget.api.getIssue(widget.issueId!);
-      final comments = await widget.api.listComments(widget.issueId!);
+      if (!mounted) return;
+      // Comments load separately so a failure there keeps the ticket usable.
+      List<SupportComment> comments = const [];
+      String? commentsError;
+      try {
+        comments = await widget.api.listComments(widget.issueId!);
+      } catch (e) {
+        commentsError = e.toString();
+      }
       if (!mounted) return;
       setState(() {
         _issue = issue;
         _comments = comments;
+        _commentsLoadError = commentsError;
         _title.text = issue.title;
         _description.text = issue.description;
         _savedTitle = issue.title;
@@ -154,7 +171,23 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
     }
   }
 
+  Future<void> _reloadComments() async {
+    final id = widget.issueId;
+    if (id == null) return;
+    setState(() => _commentsLoadError = null);
+    try {
+      final comments = await widget.api.listComments(id);
+      if (!mounted) return;
+      setState(() => _comments = comments);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _commentsLoadError = e.toString());
+    }
+  }
+
   Future<void> _pickAndUpload() async {
+    if (_uploading) return;
+    setState(() => _uploading = true);
     try {
       final picker = ImagePicker();
       final file = await picker.pickImage(
@@ -171,6 +204,7 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
         metadata: {'fileContent': b64},
       );
       if (url.isEmpty) throw Exception('Upload returned empty URL');
+      if (!mounted) return;
       setState(() => _attachmentUrls = [..._attachmentUrls, url]);
       if (_isEdit && (_issue?.isEditable ?? false)) {
         await _persistAttachments();
@@ -180,6 +214,8 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Upload failed: $e')));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
     }
   }
 
@@ -318,17 +354,22 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
   Future<void> _sendComment() async {
     final body = _comment.text.trim();
     if (body.isEmpty || widget.issueId == null) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _commentError = null;
+    });
     try {
       final c = await widget.api.addComment(widget.issueId!, body);
       if (!mounted) return;
       setState(() {
         _comments = [..._comments, c];
-        _comment.clear();
+        // Only clear the draft that was sent, never a newer one.
+        if (_comment.text.trim() == body) _comment.clear();
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      // The draft stays in the field so the user can retry.
+      setState(() => _commentError = e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -807,7 +848,7 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
                 : 'Add another (${_attachmentUrls.length})',
             type: AppButtonType.secondary,
             icon: Icons.attach_file,
-            onPressed: _saving ? null : _pickAndUpload,
+            onPressed: (_saving || _uploading) ? null : _pickAndUpload,
           ),
         ],
         if (_error != null) ...[
@@ -820,7 +861,8 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
             text: 'Submit ticket',
             isLoading: _saving,
             width: double.infinity,
-            onPressed: _saving ? null : _save,
+            // Wait for an in-flight upload so its URL is part of the request.
+            onPressed: (_saving || _uploading) ? null : _save,
           ),
         ],
         if (_isEdit &&
@@ -830,7 +872,7 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
           SupportButton(
             text: 'Save changes',
             width: double.infinity,
-            onPressed: _saving ? null : _save,
+            onPressed: (_saving || _uploading) ? null : _save,
           ),
         ],
         if (_issue != null) ...[
@@ -926,6 +968,31 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
     final accent = supportAccent(context);
     return Column(
       children: [
+        if (_commentsLoadError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              0,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Couldn\u2019t load comments. $_commentsLoadError',
+                    style: TextStyle(color: c.statusError, fontSize: 12),
+                  ),
+                ),
+                SupportButton(
+                  text: 'Retry',
+                  type: AppButtonType.text,
+                  height: 36,
+                  onPressed: _reloadComments,
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: _comments.isEmpty
               ? Center(
@@ -998,6 +1065,22 @@ class _SupportIssueFormPageState extends ConsumerState<SupportIssueFormPage>
                   },
                 ),
         ),
+        if (_commentError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              0,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _commentError!,
+                style: TextStyle(color: c.statusError, fontSize: 12),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(

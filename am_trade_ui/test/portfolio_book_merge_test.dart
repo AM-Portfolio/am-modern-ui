@@ -120,6 +120,39 @@ void main() {
       expect(merged.portfolios, hasLength(1));
       expect(merged.portfolios.single.totalTrades, 89);
     });
+
+    test('canonical and legacy demo rows collapse to one row in either order',
+        () {
+      const canonical = TradePortfolioDto(
+        portfolioId: 'personal-demo-id',
+        name: 'Demo Portfolio',
+        totalTrades: 89,
+      );
+      const legacy = TradePortfolioDto(
+        portfolioId: 'shared-template-id',
+        name: 'Demo Portfolio',
+        totalTrades: 12,
+      );
+      const shell = TradePortfolioDto(
+        portfolioId: 'personal-demo-id',
+        name: 'Demo Portfolio',
+        holdingsCount: 89,
+      );
+
+      for (final rows in [
+        [canonical, legacy],
+        [legacy, canonical],
+      ]) {
+        final merged = mergePortfolioBooks(
+          TradePortfolioListDto(portfolios: rows),
+          [shell],
+        );
+
+        expect(merged.portfolios, hasLength(1));
+        expect(merged.portfolios.single.portfolioId, 'personal-demo-id');
+        expect(merged.portfolios.single.totalTrades, 89);
+      }
+    });
   });
 
   group('visible trade portfolios', () {

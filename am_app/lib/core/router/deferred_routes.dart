@@ -478,6 +478,10 @@ Widget buildSupportIssueRoute({
     skeleton: const GenericModuleSkeleton(),
     loadingMessage: 'Loading ticket…',
     builder: () => user_ui.SupportIssueRoutePage(
+      // New prefill values must build a fresh form: it reads them in initState.
+      key: ValueKey(
+        'support-issue|$issueId|$initialModule|$initialTitle|$initialPresetId',
+      ),
       issueId: issueId,
       onClose: onClose,
       initialModule: initialModule,

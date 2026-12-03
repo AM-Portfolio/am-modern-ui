@@ -19,6 +19,9 @@ const _kTicketPageSize = 10;
 /// parameter, so status filtering and paging run on this fetched batch.
 const _kFetchLimit = 100;
 
+/// Upper bound on list pages per reload, so a misbehaving total can't loop.
+const _kMaxFetchPages = 50;
+
 class SupportHubPage extends StatefulWidget {
   const SupportHubPage({
     this.onClose,
@@ -95,13 +98,32 @@ class _SupportHubPageState extends State<SupportHubPage> {
     super.dispose();
   }
 
+  /// Pages through the list until the server's total is reached, so filters
+  /// and the Open/Closed counts cover older tickets too. Each page advances by
+  /// what the server actually returned, in case it caps the page size.
+  Future<SupportIssueList> _fetchAllIssues() async {
+    final items = <SupportIssue>[];
+    var total = 0;
+    for (var page = 0; page < _kMaxFetchPages; page++) {
+      final next = await _api.listIssues(
+        limit: _kFetchLimit,
+        offset: items.length,
+      );
+      total = next.total;
+      if (next.items.isEmpty) break;
+      items.addAll(next.items);
+      if (items.length >= total) break;
+    }
+    return SupportIssueList(items: items, total: total);
+  }
+
   Future<void> _reload() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final list = await _api.listIssues(limit: _kFetchLimit);
+      final list = await _fetchAllIssues();
       if (!mounted) return;
       setState(() {
         _list = list;

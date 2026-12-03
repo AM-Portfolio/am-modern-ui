@@ -68,10 +68,13 @@ class AmRankedMarketOverview extends StatelessWidget {
           final normalized = rawMagnitude == 0
               ? 0.0
               : (rawMagnitude * 0.86).clamp(0.04, 0.86);
+          // Identity lives on the outer row so a reorder moves each row's State
+          // (and its tween) instead of recreating it. A new revealGeneration
+          // changes the key and replays the reveal on purpose.
           return SizedBox(
+            key: ValueKey('${item.id}:$revealGeneration'),
             height: rowHeight,
             child: _RankedMarketRow(
-              key: ValueKey('${item.id}:$revealGeneration'),
               item: item,
               normalizedMagnitude: normalized,
               selected: item.id == selectedId,
@@ -82,12 +85,28 @@ class AmRankedMarketOverview extends StatelessWidget {
         }
 
         if (needsScroll) {
+          final indexById = <Key, int>{
+            for (var i = 0; i < ranked.length; i++)
+              ValueKey('${ranked[i].id}:$revealGeneration'): i,
+          };
           return ListView.builder(
             controller: scrollController,
             padding: resolvedPadding,
             itemExtent: rowHeight,
             itemCount: ranked.length,
+            findChildIndexCallback: (key) => indexById[key],
             itemBuilder: (context, index) => rowAt(index),
+          );
+        }
+        // A DraggableScrollableSheet resizes only through a scrollable that
+        // owns its controller, so keep one attached even when every row fits.
+        if (scrollController != null) {
+          return ListView(
+            controller: scrollController,
+            padding: resolvedPadding,
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemExtent: rowHeight,
+            children: [for (var i = 0; i < ranked.length; i++) rowAt(i)],
           );
         }
         return Padding(
@@ -108,7 +127,6 @@ class _RankedMarketRow extends StatelessWidget {
     required this.selected,
     required this.isCompact,
     required this.onTap,
-    super.key,
   });
 
   final AmRankedMarketItem item;

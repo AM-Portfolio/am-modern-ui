@@ -11,7 +11,8 @@ import 'support_glass.dart';
 class AcquisitionHost {
   AcquisitionHost._();
 
-  static bool _inFlight = false;
+  static Future<void> _queue = Future<void>.value();
+  static final Set<String> _pendingUsers = <String>{};
 
   static const _presets = <_AcquisitionPreset>[
     _AcquisitionPreset('google', 'Google', 'Search / Ads', _BrandMark.google),
@@ -73,9 +74,21 @@ class AcquisitionHost {
     _AcquisitionPreset('other', 'Other', 'Something else', _BrandMark.other),
   ];
 
-  static Future<void> maybeShow(BuildContext context, String userId) async {
-    if (_inFlight || userId.isEmpty || !context.mounted) return;
-    _inFlight = true;
+  /// Checks run one at a time, so a pending check for one user never drops
+  /// another user's required prompt. The same user is not queued twice.
+  static Future<void> maybeShow(BuildContext context, String userId) {
+    if (userId.isEmpty || !context.mounted || !_pendingUsers.add(userId)) {
+      return Future<void>.value();
+    }
+    final run = _queue.then((_) async {
+      if (!context.mounted) return;
+      await _check(context, userId);
+    }).whenComplete(() => _pendingUsers.remove(userId));
+    _queue = run.catchError((_) {});
+    return run;
+  }
+
+  static Future<void> _check(BuildContext context, String userId) async {
     try {
       final dio = Dio(
         BaseOptions(
@@ -114,8 +127,6 @@ class AcquisitionHost {
       );
     } catch (_) {
       // Best-effort; do not block the shell.
-    } finally {
-      _inFlight = false;
     }
   }
 }
@@ -189,8 +200,9 @@ class _AcquisitionDialogState extends State<_AcquisitionDialog> {
         source: source,
         detail: source == 'other' ? detail : null,
       );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) _closeOwnRoute();
     } on DioException catch (e) {
+      if (!mounted) return;
       final msg = e.response?.data is Map
           ? (e.response!.data['detail'] ??
                     e.response!.data['message'] ??
@@ -199,9 +211,22 @@ class _AcquisitionDialogState extends State<_AcquisitionDialog> {
           : e.message;
       setState(() => _error = msg ?? 'Could not save. Try again.');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Another prompt (e.g. the referral sheet) may be on top by the time the
+  /// save finishes, so close this dialog's own route rather than the topmost.
+  void _closeOwnRoute() {
+    final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    if (route == null || route.isCurrent) {
+      navigator.pop();
+    } else if (route.isActive) {
+      navigator.removeRoute(route);
     }
   }
 

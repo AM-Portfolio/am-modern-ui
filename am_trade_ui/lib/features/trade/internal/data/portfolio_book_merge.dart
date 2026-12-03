@@ -73,10 +73,17 @@ TradePortfolioListDto mergePortfolioBooks(
   var tradeRows = trade.portfolios;
   if (shellDemo != null) {
     final personalId = shellDemo.portfolioId;
+    // Trade may already carry the canonical personal Demo row. Detect it before
+    // remapping so a legacy Demo row cannot add a second row with the same id,
+    // whichever order the two arrive in.
+    final hasCanonicalDemo = tradeRows.any(
+      (row) => _isDemoBookName(row.name) && row.portfolioId == personalId,
+    );
     final remapped = <TradePortfolioDto>[];
     final seenDemo = <String>{};
     for (final row in tradeRows) {
       if (_isDemoBookName(row.name) && row.portfolioId != personalId) {
+        if (hasCanonicalDemo) continue;
         if (!seenDemo.add(personalId)) continue;
         remapped.add(
           TradePortfolioDto(

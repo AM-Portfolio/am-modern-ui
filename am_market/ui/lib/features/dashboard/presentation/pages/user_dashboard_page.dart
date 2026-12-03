@@ -187,6 +187,10 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     };
     if (requested.isEmpty) return;
 
+    // Shared with _loadHistoricalData: whichever chart load started last owns
+    // the chart state, so an older response cannot overwrite a newer range.
+    final requestId = ++_historyRequestId;
+
     if (mounted) {
       setState(() {
         isLoadingChart = true;
@@ -201,30 +205,36 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
       selectedRange,
     );
     if (!mounted) return;
-    final chartData = <String, List<Map<String, dynamic>>>{};
-    for (final symbol in selectedIndicesForChart) {
-      var points = history[symbol];
-      if (points == null) {
-        for (final entry in history.entries) {
-          if (entry.key.toUpperCase() == symbol.toUpperCase()) {
-            points = entry.value;
-            break;
+    if (requestId == _historyRequestId) {
+      final chartData = <String, List<Map<String, dynamic>>>{};
+      for (final symbol in selectedIndicesForChart) {
+        var points = history[symbol];
+        if (points == null) {
+          for (final entry in history.entries) {
+            if (entry.key.toUpperCase() == symbol.toUpperCase()) {
+              points = entry.value;
+              break;
+            }
           }
         }
+        if (points != null && points.isNotEmpty) {
+          chartData[symbol] = points;
+        }
       }
-      if (points != null && points.isNotEmpty) {
-        chartData[symbol] = points;
-      }
+      setState(() {
+        if (chartData.isNotEmpty) historicalData = chartData;
+        isLoadingChart = false;
+        chartError = chartData.isEmpty ? 'Failed to load chart data' : null;
+      });
     }
-    setState(() {
-      if (chartData.isNotEmpty) historicalData = chartData;
-      isLoadingChart = false;
-      chartError = chartData.isEmpty ? 'Failed to load chart data' : null;
-    });
-    unawaited(provider.ensureIndexSparklines(
-      visibleCardSymbols,
-      range: selectedRange,
-    ));
+    // Sparklines belong to the active range only; a superseded range must not
+    // start its own sparkline load.
+    if (selectedRange == _selectedTimeframe) {
+      unawaited(provider.ensureIndexSparklines(
+        visibleCardSymbols,
+        range: selectedRange,
+      ));
+    }
   }
 
   void _publishDashboardSurface(MarketProvider provider) {
@@ -254,7 +264,10 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
 
   void _onGlobalTimeFrameChanged(String tf, MarketProvider provider) {
     unawaited(provider.setIndicesTimeframe(tf).then((_) {
-      if (mounted) unawaited(_loadDashboardHistory(provider, range: tf));
+      // A newer selection may have replaced this one while the baseline loaded.
+      if (mounted && tf == _selectedTimeframe) {
+        unawaited(_loadDashboardHistory(provider, range: tf));
+      }
     }));
     _loadTopMovers();
   }
