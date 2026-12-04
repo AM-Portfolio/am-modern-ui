@@ -15,8 +15,16 @@ final casAccountsProvider =
   return ds.getCasAccounts();
 });
 
+final _uuidPattern = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+);
+
 final casFoliosProvider =
     FutureProvider.autoDispose.family<List<CasMfFolioDto>, String>((ref, portfolioId) async {
+  final trimmed = portfolioId.trim();
+  if (!_uuidPattern.hasMatch(trimmed)) {
+    return const [];
+  }
   final ds = await ref.watch(portfolioRemoteDataSourceProvider.future);
-  return ds.getCasFolios(portfolioId);
+  return ds.getCasFolios(trimmed);
 });

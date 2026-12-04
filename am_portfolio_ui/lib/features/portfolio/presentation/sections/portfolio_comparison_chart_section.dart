@@ -29,6 +29,12 @@ class PortfolioComparisonChartSection extends ConsumerStatefulWidget {
 class _PortfolioComparisonChartSectionState
     extends ConsumerState<PortfolioComparisonChartSection> {
   @override
+  void initState() {
+    super.initState();
+    Future.microtask(_applyPreferredPortfolio);
+  }
+
+  @override
   void didUpdateWidget(covariant PortfolioComparisonChartSection oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.portfolioId != widget.portfolioId) {
@@ -37,6 +43,7 @@ class _PortfolioComparisonChartSectionState
   }
 
   void _applyPreferredPortfolio() {
+    if (!mounted) return;
     final resolvedUserId = widget.userId ?? _userIdFromAuth(context);
     if (resolvedUserId.isEmpty) return;
     ref
@@ -53,14 +60,6 @@ class _PortfolioComparisonChartSectionState
         child: const Center(child: Text('Sign in to view performance chart')),
       );
     }
-
-    // Keep overlay default series aligned with sidebar selection.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref
-          .read(dashboardOverlayProvider(resolvedUserId).notifier)
-          .setPreferredPortfolioId(widget.portfolioId);
-    });
 
     final overlay = ref.watch(dashboardOverlayProvider(resolvedUserId));
 

@@ -537,11 +537,16 @@ class PortfolioCubit extends Cubit<PortfolioState> {
       final summary = await summaryFuture;
 
       if (current()) {
+        final currentState = state;
+        final preservedHoldings = currentState is PortfolioLoaded &&
+                currentState.portfolioId == portfolioId
+            ? currentState.holdings
+            : const <PortfolioHolding>[];
         emit(
           PortfolioLoaded(
             portfolioId: portfolioId,
             summary: summary,
-            holdings: const [],
+            holdings: preservedHoldings,
             portfolioList: state.portfolioList,
             isHoldingsLoading: true,
           ),
@@ -1039,26 +1044,18 @@ class PortfolioCubit extends Cubit<PortfolioState> {
         List<PortfolioHolding> updatedHoldings = currentState.holdings;
 
         if (dto.equities.isNotEmpty) {
+          final byIsin = <String, SocketEquityHoldingDto>{};
+          final bySymbol = <String, SocketEquityHoldingDto>{};
+          for (final e in dto.equities) {
+            if (e.isin.isNotEmpty) byIsin[e.isin] = e;
+            if (e.symbol.isNotEmpty) bySymbol[e.symbol] = e;
+          }
           updatedHoldings = currentState.holdings
               .map((existing) {
-                final update = dto.equities.firstWhere(
-                  (e) => e.isin == existing.id || e.symbol == existing.symbol,
-                  orElse: () => SocketEquityHoldingDto(
-                    isin: '',
-                    symbol: '',
-                    name: '',
-                    quantity: 0,
-                    currentPrice: 0,
-                    currentValue: 0,
-                    investmentValue: 0,
-                    profitLoss: 0,
-                    profitLossPercentage: 0,
-                    todayProfitLoss: 0,
-                    todayProfitLossPercentage: 0,
-                  ),
-                );
-
-                if (update.isin.isNotEmpty || update.symbol.isNotEmpty) {
+                final update =
+                    byIsin[existing.id] ?? bySymbol[existing.symbol];
+                if (update != null &&
+                    (update.isin.isNotEmpty || update.symbol.isNotEmpty)) {
                   return existing.copyWith(
                     name: update.name.isNotEmpty ? update.name : existing.name,
                     currentPrice: update.currentPrice,
