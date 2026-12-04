@@ -140,6 +140,21 @@ void main() {
         'Search indices & contracts…',
       );
     });
+
+    test('paperOrders boosts Orders category first', () {
+      final copy = SearchContextRegistry.copyFor(SearchContext.paperOrders);
+      expect(copy.bannerTitle, 'Searching in Orders');
+      expect(
+        SearchContextRegistry.boost(SearchContext.paperOrders, 'Orders'),
+        greaterThan(
+          SearchContextRegistry.boost(SearchContext.paperOrders, 'Market'),
+        ),
+      );
+      expect(
+        SearchContextRegistry.hintFor(SearchContext.paperOrders),
+        'Search orders & symbols…',
+      );
+    });
   });
 
   group('SearchInventory', () {
