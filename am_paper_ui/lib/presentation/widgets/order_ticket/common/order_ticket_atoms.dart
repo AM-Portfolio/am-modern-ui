@@ -651,11 +651,12 @@ class OrderTicketCheckFieldRow extends StatelessWidget {
 class OrderTicketPriceStepper extends AmNumericStepper {
   const OrderTicketPriceStepper({
     super.key,
-    required this.controller,
-    required this.onMinus,
-    required this.onPlus,
-    this.keyboardType = const TextInputType.numberWithOptions(decimal: true),
-    this.compact = false,
+    required TextEditingController controller,
+    required VoidCallback onMinus,
+    required VoidCallback onPlus,
+    TextInputType keyboardType =
+        const TextInputType.numberWithOptions(decimal: true),
+    bool compact = false,
   }) : super(
           controller: controller,
           onMinus: onMinus,
