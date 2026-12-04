@@ -18,6 +18,7 @@ class IndexHeatmapPanel extends StatefulWidget {
     this.embedCompact = false,
     this.showPercentFilters = false,
     this.title,
+    this.mobileCompact = false,
   });
 
   final String indexSymbol;
@@ -34,6 +35,9 @@ class IndexHeatmapPanel extends StatefulWidget {
   /// Override header title; default `Heatmap: {indexSymbol}`.
   final String? title;
 
+  /// Dashboard-only mobile mode: four rows, horizontally scrollable.
+  final bool mobileCompact;
+
   @override
   State<IndexHeatmapPanel> createState() => _IndexHeatmapPanelState();
 }
@@ -42,6 +46,7 @@ class _IndexHeatmapPanelState extends State<IndexHeatmapPanel> {
   int _page = 0;
   int _requestId = 0;
   bool _loading = false;
+  bool _isExpanded = false;
   List<MapEntry<String, double>> _entries = const [];
   String? _percentFilter;
 
@@ -125,9 +130,12 @@ class _IndexHeatmapPanelState extends State<IndexHeatmapPanel> {
         if (mounted) setState(() => _page = safePage);
       });
     }
+    final compact = widget.mobileCompact &&
+        MediaQuery.sizeOf(context).width < 600 &&
+        !_isExpanded;
     final pageItems = total == 0
         ? const <MapEntry<String, double>>[]
-        : filtered.sublist(window.start, window.end);
+        : (compact ? filtered : filtered.sublist(window.start, window.end));
 
     final headerPad = widget.embedCompact
         ? const EdgeInsets.fromLTRB(10, 6, 10, 4)
@@ -160,6 +168,15 @@ class _IndexHeatmapPanelState extends State<IndexHeatmapPanel> {
                     color: MarketColors.textMuted(context),
                     fontSize: 11,
                   ),
+                ),
+              if (widget.mobileCompact &&
+                  MediaQuery.sizeOf(context).width < 600)
+                IconButton(
+                  tooltip: _isExpanded ? 'Collapse heatmap' : 'Expand heatmap',
+                  visualDensity: VisualDensity.compact,
+                  icon:
+                      Icon(_isExpanded ? Icons.unfold_less : Icons.unfold_more),
+                  onPressed: () => setState(() => _isExpanded = !_isExpanded),
                 ),
               if (_loading) ...[
                 const SizedBox(width: 10),
@@ -209,6 +226,41 @@ class _IndexHeatmapPanelState extends State<IndexHeatmapPanel> {
             padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
             child: LayoutBuilder(
               builder: (context, constraints) {
+                if (compact) {
+                  final columns = (pageItems.length / 4).ceil();
+                  final rows = _chunk(pageItems, columns);
+                  return ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context)
+                        .copyWith(scrollbars: false),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(
+                        width: (columns * 110) + ((columns - 1) * 6),
+                        child: Column(
+                          children: [
+                            for (var r = 0; r < rows.length && r < 4; r++) ...[
+                              if (r > 0) const SizedBox(height: 6),
+                              Row(children: [
+                                for (var c = 0; c < rows[r].length; c++) ...[
+                                  if (c > 0) const SizedBox(width: 6),
+                                  SizedBox(
+                                      width: 110,
+                                      child: IndexHeatmapTile(
+                                          symbol: rows[r][c].key,
+                                          value: rows[r][c].value,
+                                          onTap: widget.onSelectStock == null
+                                              ? null
+                                              : () => widget.onSelectStock!(
+                                                  rows[r][c].key))),
+                                ]
+                              ]),
+                            ]
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 final crossAxisCount =
                     (constraints.maxWidth / 110).floor().clamp(3, 10);
                 final rows = _chunk(pageItems, crossAxisCount);
@@ -229,8 +281,8 @@ class _IndexHeatmapPanelState extends State<IndexHeatmapPanel> {
                                   value: rows[r][c].value,
                                   onTap: widget.onSelectStock == null
                                       ? null
-                                      : () => widget
-                                          .onSelectStock!(rows[r][c].key),
+                                      : () =>
+                                          widget.onSelectStock!(rows[r][c].key),
                                 ),
                               ),
                             ],
@@ -243,7 +295,7 @@ class _IndexHeatmapPanelState extends State<IndexHeatmapPanel> {
               },
             ),
           ),
-        if (total > widget.pageSize)
+        if (!compact && total > widget.pageSize)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Row(

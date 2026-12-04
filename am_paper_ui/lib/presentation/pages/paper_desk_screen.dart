@@ -557,12 +557,11 @@ class _PaperWatchlistBottomClearance extends StatelessWidget {
 
     return AnimatedBuilder(
       animation: Listenable.merge([nav.animation, nav.searchOpen]),
-      child: child,
-      builder: (context, controls) => Transform.translate(
-        // The global nav is a floating overlay. Move the local controls
-        // visually above it instead of adding an invisible spacer behind it.
-        offset: Offset(0, -nav.visibleHeight),
-        child: controls!,
+      builder: (context, _) => AnimatedPadding(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(bottom: nav.visibleHeight),
+        child: child,
       ),
     );
   }
