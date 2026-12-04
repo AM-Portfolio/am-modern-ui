@@ -516,9 +516,7 @@ class OrderTicketTypeTab extends StatelessWidget {
                       child: Text(
                         badge,
                         style: TextStyle(
-                          color: selected
-                              ? colors.actionPrimaryFg
-                              : accent,
+                          color: selected ? colors.actionPrimaryFg : accent,
                           fontWeight: FontWeight.w800,
                           fontSize: 12,
                         ),
@@ -527,12 +525,10 @@ class OrderTicketTypeTab extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       label,
-                      style:
-                          Theme.of(context).textTheme.labelMedium?.copyWith(
-                                color:
-                                    selected ? accent : colors.textSecondary,
-                                fontWeight: FontWeight.w700,
-                              ),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: selected ? accent : colors.textSecondary,
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
                   ],
                 ),
@@ -574,7 +570,14 @@ class OrderTicketFieldRow extends StatelessWidget {
             if (trailing != null) trailing!,
             if (child != null) ...[
               const SizedBox(width: 8),
-              SizedBox(width: compact ? 118 : 132, child: child),
+              Flexible(
+                fit: FlexFit.loose,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      minWidth: compact ? 118 : 132, maxWidth: 168),
+                  child: child,
+                ),
+              ),
             ],
           ],
         ),
@@ -627,12 +630,15 @@ class OrderTicketCheckFieldRow extends StatelessWidget {
           opacity: checked ? 1 : 0.4,
           child: IgnorePointer(
             ignoring: !checked,
-            child: SizedBox(
-              width: 132,
-              child: OrderTicketPriceStepper(
-                controller: controller,
-                onMinus: onMinus,
-                onPlus: onPlus,
+            child: Flexible(
+              fit: FlexFit.loose,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 132, maxWidth: 168),
+                child: OrderTicketPriceStepper(
+                  controller: controller,
+                  onMinus: onMinus,
+                  onPlus: onPlus,
+                ),
               ),
             ),
           ),
@@ -642,7 +648,7 @@ class OrderTicketCheckFieldRow extends StatelessWidget {
   }
 }
 
-class OrderTicketPriceStepper extends StatelessWidget {
+class OrderTicketPriceStepper extends AmNumericStepper {
   const OrderTicketPriceStepper({
     super.key,
     required this.controller,
@@ -650,75 +656,13 @@ class OrderTicketPriceStepper extends StatelessWidget {
     required this.onPlus,
     this.keyboardType = const TextInputType.numberWithOptions(decimal: true),
     this.compact = false,
-  });
-
-  final TextEditingController controller;
-  final VoidCallback onMinus;
-  final VoidCallback onPlus;
-  final TextInputType keyboardType;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final h = compact ? 36.0 : 42.0;
-    return Container(
-      height: h,
-      decoration: BoxDecoration(
-        color: colors.scaffoldBackground,
-        borderRadius: BorderRadius.circular(compact ? 8 : 10),
-        border: Border.all(color: colors.marketBorderDefault),
-      ),
-      child: Row(
-        children: [
-          OrderTicketStepBtn(icon: Icons.remove, onTap: onMinus, height: h),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              textAlign: TextAlign.center,
-              keyboardType: keyboardType,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: compact ? 13 : null,
-                  ),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-          OrderTicketStepBtn(icon: Icons.add, onTap: onPlus, height: h),
-        ],
-      ),
-    );
-  }
-}
-
-class OrderTicketStepBtn extends StatelessWidget {
-  const OrderTicketStepBtn({
-    super.key,
-    required this.icon,
-    required this.onTap,
-    this.height = 42,
-  });
-
-  final IconData icon;
-  final VoidCallback onTap;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(
-        width: 36,
-        height: height,
-        child: Icon(icon, size: 18, color: context.colors.textSecondary),
-      ),
-    );
-  }
+  }) : super(
+          controller: controller,
+          onMinus: onMinus,
+          onPlus: onPlus,
+          keyboardType: keyboardType,
+          compact: compact,
+        );
 }
 
 class OrderTicketLegChip extends StatelessWidget {
