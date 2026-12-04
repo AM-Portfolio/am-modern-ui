@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../paper_oms_cubit.dart';
 import 'paper_order_ticket.dart';
-import '../../data/oms_models.dart';
+import '../../../data/oms_models.dart';
 
 /// Compact Buy/Sell ticket as a half-height bottom sheet (narrow / mobile).
 Future<void> showPaperOrderTicketSheet({

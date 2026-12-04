@@ -427,7 +427,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   }
 }
 
-enum _NarrowSurface { watchlist, positions }
+enum _NarrowSurface { watchlist }
 
 /// Narrow: Watchlist | Positions always reachable; desk mid-pane opens for FA/orders.
 class _NarrowDeskBody extends StatefulWidget {

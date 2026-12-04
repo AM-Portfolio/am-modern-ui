@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../paper_oms_cubit.dart';
 import '../../paper_oms_state.dart';
-import '../../data/oms_models.dart';
+import '../../../data/oms_models.dart';
 import 'mobile/paper_order_ticket_mobile.dart';
 import 'order_ticket_controller.dart';
 import 'web/paper_order_ticket_web.dart';
