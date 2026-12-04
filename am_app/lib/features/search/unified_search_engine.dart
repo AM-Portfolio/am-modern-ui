@@ -139,6 +139,7 @@ class UnifiedSearchEngine {
       final secCategory =
           (context == SearchContext.equityInsider ||
                   context == SearchContext.paper ||
+                  context == SearchContext.paperOrders ||
                   context == SearchContext.portfolio)
               ? 'STOCKS'
               : 'ALL';
@@ -181,6 +182,26 @@ class UnifiedSearchEngine {
           }
         }
 
+        var orderItems = <CommandItem>[];
+        if (query.isNotEmpty &&
+            (context == SearchContext.paperOrders ||
+                OrdersSearchBridge.isBound)) {
+          for (final hit in OrdersSearchBridge.searchLocal(query)) {
+            orderItems.add(
+              CommandItem(
+                title: hit.title,
+                subtitle: hit.subtitle,
+                icon: Icons.receipt_long_outlined,
+                category: 'Orders',
+                onSelected: () {
+                  OrdersSearchBridge.tryApply(query);
+                  OrdersSearchBridge.focusOrder?.call(hit.id);
+                },
+              ),
+            );
+          }
+        }
+
         final holdingSymbols = holdingItems
             .map((h) => h.title.trim().toUpperCase())
             .toSet();
@@ -188,6 +209,7 @@ class UnifiedSearchEngine {
           (i) => !holdingSymbols.contains(i.title.trim().toUpperCase()),
         );
         final merged = <CommandItem>[
+          ...orderItems,
           ...journalItems,
           ...holdingItems,
           ...marketDeduped,
@@ -452,17 +474,16 @@ class UnifiedSearchEngine {
     }
 
     if (context == SearchContext.equityInsider ||
-        context == SearchContext.paper) {
+        context == SearchContext.paper ||
+        context == SearchContext.paperOrders) {
       for (final sym in const ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY']) {
+        final onPaper = context == SearchContext.paper ||
+            context == SearchContext.paperOrders;
         out.add(
           CommandItem(
             title: sym,
-            subtitle: context == SearchContext.paper
-                ? 'Paper watchlist'
-                : 'Popular stock',
-            icon: context == SearchContext.paper
-                ? Icons.science_outlined
-                : Icons.insights,
+            subtitle: onPaper ? 'Paper watchlist' : 'Popular stock',
+            icon: onPaper ? Icons.science_outlined : Icons.insights,
             category: 'Market',
             onSelected: () => nav.openSecurity(sym, context),
           ),

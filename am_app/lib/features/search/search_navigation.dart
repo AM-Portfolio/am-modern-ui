@@ -33,6 +33,7 @@ class SearchNavigationHandler {
         context.go(AppRoutes.marketPath('futures-options'));
         return;
       case SearchContext.paper:
+      case SearchContext.paperOrders:
         _setPaperSymbol(sym);
         context.go(AppRoutes.marketPath('paper'));
         return;
