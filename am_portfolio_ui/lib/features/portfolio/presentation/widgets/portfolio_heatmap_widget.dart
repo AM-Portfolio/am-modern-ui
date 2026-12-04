@@ -188,7 +188,7 @@ class _PortfolioHeatmapWidgetState
 
   void _startLiveRefreshTimer() {
     _liveRefreshTimer?.cancel();
-    _liveRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+    _liveRefreshTimer = Timer.periodic(const Duration(seconds: 120), (_) {
       if (!mounted) return;
       final marketOpenState = ref.read(marketIsOpenProvider);
       final marketOpen = marketOpenState is AsyncData<bool>
@@ -438,7 +438,7 @@ class _PortfolioHeatmapWidgetState
               ? holdingsPersonaParam(filterKey)
               : null,
           assetScope: HeatmapAssetFilter.allAssets.apiAssetScope,
-          forceRefresh: quiet,
+          forceRefresh: false,
           heatmapFirst: true,
         )
         .then((_) {

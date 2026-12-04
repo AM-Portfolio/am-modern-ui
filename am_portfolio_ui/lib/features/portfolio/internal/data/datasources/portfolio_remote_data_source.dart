@@ -736,10 +736,12 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
     );
 
     try {
+      final scope = _allScope(portfolioId);
       final baseUri = _buildUri(
         _baseUrl,
-        PortfolioEndpoints.stress(portfolioId),
+        PortfolioEndpoints.stress(scope.id),
       );
+      final fullUri = _withPersona(baseUri, scope.persona);
       final body = <String, dynamic>{};
       if (custom != null) {
         body['custom'] = custom;
@@ -749,7 +751,7 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
         body['preset'] = preset;
       }
       final result = await _apiClient.post<StressResult>(
-        baseUri,
+        fullUri,
         body: body,
         parser: (data) =>
             StressResult.fromJson(Map<String, dynamic>.from(data! as Map)),
@@ -792,15 +794,16 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
     if (wire != null && wire.trim().isNotEmpty) {
       params['wire'] = wire.trim();
     }
+    final scope = _allScope(portfolioId);
     final base = _buildUri(
       _baseUrl,
-      PortfolioEndpoints.suggest(portfolioId),
+      PortfolioEndpoints.suggest(scope.id),
     );
     final qs = params.entries
         .map((e) =>
             '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
         .join('&');
-    final baseUri = '$base?$qs';
+    final baseUri = _withPersona('$base?$qs', scope.persona);
     final result = await _apiClient.get<Map<String, dynamic>>(
       baseUri,
       parser: (data) => Map<String, dynamic>.from(data! as Map),
@@ -826,12 +829,14 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
     );
 
     try {
+      final scope = _allScope(portfolioId);
       final baseUri = _buildUri(
         _baseUrl,
-        PortfolioEndpoints.whatIf(portfolioId),
+        PortfolioEndpoints.whatIf(scope.id),
       );
+      final fullUri = _withPersona(baseUri, scope.persona);
       final result = await _apiClient.post<WhatIfResult>(
-        baseUri,
+        fullUri,
         body: body,
         parser: (data) =>
             WhatIfResult.fromJson(Map<String, dynamic>.from(data! as Map)),
