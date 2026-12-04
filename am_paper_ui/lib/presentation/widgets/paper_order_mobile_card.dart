@@ -161,15 +161,32 @@ class PaperOrderMobileCard extends StatelessWidget {
     return Dismissible(
       key: ValueKey('$symbol-$orderType-$timeLabel'),
       direction: DismissDirection.horizontal,
-      background: _SwipeAction(color: colors.statusError, icon: Icons.close, label: 'Cancel', alignLeft: true),
-      secondaryBackground: _SwipeAction(color: colors.marketPositiveIndicator, icon: Icons.edit, label: 'Edit', alignLeft: false),
+      background: _SwipeAction(
+          color: colors.statusError,
+          icon: Icons.close,
+          label: 'Cancel',
+          alignLeft: true),
+      secondaryBackground: _SwipeAction(
+          color: colors.marketPositiveIndicator,
+          icon: Icons.edit,
+          label: 'Edit',
+          alignLeft: false),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
-          final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-            title: const Text('Cancel order?'),
-            content: Text('$symbol · $orderType'),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Cancel order'))],
-          ));
+          final ok = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                    title: const Text('Cancel order?'),
+                    content: Text('$symbol · $orderType'),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Keep')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Cancel order'))
+                    ],
+                  ));
           if (ok == true) onCancel?.call();
           return false;
         }
@@ -182,7 +199,11 @@ class PaperOrderMobileCard extends StatelessWidget {
 }
 
 class _SwipeAction extends StatelessWidget {
-  const _SwipeAction({required this.color, required this.icon, required this.label, required this.alignLeft});
+  const _SwipeAction(
+      {required this.color,
+      required this.icon,
+      required this.label,
+      required this.alignLeft});
   final Color color;
   final IconData icon;
   final String label;
@@ -192,8 +213,15 @@ class _SwipeAction extends StatelessWidget {
         color: color,
         alignment: alignLeft ? Alignment.centerLeft : Alignment.centerRight,
         padding: const EdgeInsets.symmetric(horizontal: 22),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: Colors.white), const SizedBox(width: 8), Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))]),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: Colors.white),
+          const SizedBox(width: 8),
+          Text(label,
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w700))
+        ]),
       );
+}
 
 class _Glyph extends StatelessWidget {
   const _Glyph({required this.side, required this.color});
