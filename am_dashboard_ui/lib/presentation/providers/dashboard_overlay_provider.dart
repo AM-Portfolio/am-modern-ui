@@ -39,7 +39,10 @@ class DashboardOverlayNotifier extends Notifier<OverlayChartState> {
     if (_preferredPortfolioId == next) return;
     _preferredPortfolioId = next;
     _selectionTouched = false;
-    reload();
+    // Skip redundant reload before initial microtask reload executes.
+    if (_generation > 0) {
+      reload();
+    }
   }
 
   @override

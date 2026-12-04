@@ -273,211 +273,232 @@ class _PortfolioOverviewWidgetState
           );
         }
 
-        // ── Loaded State ──
-        if (state is PortfolioLoaded) {
-          if (state.portfolioId != portfolioId) {
-            return _buildOverviewSkeleton(context);
-          }
+        // ── Progressive Independent Layout (each widget renders on first arrival) ──
+        final remoteDs =
+            ref.watch(portfolioRemoteDataSourceProvider).asData?.value;
+        if (remoteDs == null) {
+          return _buildOverviewSkeleton(context);
+        }
+        final PortfolioLoaded? initialLoaded =
+            state is PortfolioLoaded && state.portfolioId == portfolioId
+                ? state
+                : null;
 
-          return BlocProvider<PortfolioIntradayCubit>(
-            create: (_) => PortfolioIntradayCubit(
-              ref.read(portfolioRemoteDataSourceProvider).requireValue,
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                final isPhone = width < 600;
-                final isTablet = width >= 600 && width < 1100;
-                final isWeb = width >= 1100;
+        return BlocProvider<PortfolioIntradayCubit>(
+          create: (_) => PortfolioIntradayCubit(remoteDs),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final isPhone = width < 600;
+              final isTablet = width >= 600 && width < 1100;
+              final isWeb = width >= 1100;
 
-                final isAggregate =
-                    portfolioId == 'all' ||
-                    (portfolioId?.startsWith('all|') ?? false);
-                final masterOn = ref.watch(
-                  portfolioIntelligenceOverviewEnabledProvider,
-                );
-                final showHealth = ref.watch(
-                  portfolioIntelHealthEnabledProvider,
-                );
-                final showRisk = ref.watch(portfolioIntelRiskEnabledProvider);
-                final showXray = ref.watch(portfolioIntelXrayEnabledProvider);
-                final showStress = ref.watch(
-                  portfolioIntelStressEnabledProvider,
-                );
-                final showWhatIf = ref.watch(
-                  portfolioIntelWhatIfEnabledProvider,
-                );
-                final showAllocation = isAggregate || (!masterOn || !showXray);
-                final scopedIntelId = intelPortfolioId ?? portfolioId!;
+              final isAggregate =
+                  portfolioId == 'all' || portfolioId.startsWith('all|');
+              final masterOn = ref.watch(
+                portfolioIntelligenceOverviewEnabledProvider,
+              );
+              final showHealth = ref.watch(
+                portfolioIntelHealthEnabledProvider,
+              );
+              final showRisk = ref.watch(portfolioIntelRiskEnabledProvider);
+              final showXray = ref.watch(portfolioIntelXrayEnabledProvider);
+              final showStress = ref.watch(
+                portfolioIntelStressEnabledProvider,
+              );
+              final showWhatIf = ref.watch(
+                portfolioIntelWhatIfEnabledProvider,
+              );
+              final showAllocation = isAggregate || (!masterOn || !showXray);
+              final scopedIntelId = intelPortfolioId ?? portfolioId;
 
-                return Stack(
-                  children: [
-                    // ── Ambient glow orb: green (bottom-left) ──
-                    Positioned(
-                      left: -80,
-                      bottom: -60,
-                      child: IgnorePointer(
-                        child: Container(
-                          width: 350,
-                          height: 350,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0x1700B894)
-                                    : const Color(0x3500B894),
-                                Colors.transparent,
-                              ],
-                            ),
+              return Stack(
+                children: [
+                  // ── Ambient glow orb: green (bottom-left) ──
+                  Positioned(
+                    left: -80,
+                    bottom: -60,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 350,
+                        height: 350,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0x1700B894)
+                                  : const Color(0x3500B894),
+                              Colors.transparent,
+                            ],
                           ),
                         ),
                       ),
                     ),
-                    // ── Ambient glow orb: purple (top-right) ──
-                    Positioned(
-                      right: -60,
-                      top: -40,
-                      child: IgnorePointer(
-                        child: Container(
-                          width: 300,
-                          height: 300,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0x1A6C5DD3)
-                                    : const Color(0x356C5DD3),
-                                Colors.transparent,
-                              ],
-                            ),
+                  ),
+                  // ── Ambient glow orb: purple (top-right) ──
+                  Positioned(
+                    right: -60,
+                    top: -40,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 300,
+                        height: 300,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0x1A6C5DD3)
+                                  : const Color(0x356C5DD3),
+                              Colors.transparent,
+                            ],
                           ),
                         ),
                       ),
                     ),
+                  ),
 
-                    // ── Main scrollable content ──
-                    SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Live summary metrics only — intel stack stays stable across ticks.
+                  // ── Main scrollable content ──
+                  SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Live summary metrics only — intel stack stays independent and mounts immediately.
+                        BlocBuilder<PortfolioCubit, PortfolioState>(
+                          buildWhen: (previous, current) {
+                            if (previous is PortfolioLoaded &&
+                                current is PortfolioLoaded) {
+                              return previous.portfolioId !=
+                                      current.portfolioId ||
+                                  previous.summary != current.summary ||
+                                  previous.holdings != current.holdings ||
+                                  previous.isHoldingsLoading !=
+                                      current.isHoldingsLoading;
+                            }
+                            return previous.runtimeType != current.runtimeType;
+                          },
+                          builder: (context, metricState) {
+                            final PortfolioLoaded? loaded =
+                                metricState is PortfolioLoaded &&
+                                        metricState.portfolioId == portfolioId
+                                    ? metricState
+                                    : initialLoaded;
+                            if (loaded == null) {
+                              return _buildMetricStripSkeleton(
+                                context,
+                                isPhone: isPhone,
+                                isTablet: isTablet,
+                              );
+                            }
+                            // Mobile: As of lives under Paper in the sticky row.
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (!isPhone)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: Text(
+                                      loaded.summary.priceLabel,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.65),
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                    ),
+                                  ),
+                                OverviewMetricStrip(
+                                  summary: loaded.summary,
+                                  holdings: loaded.holdings,
+                                  isPhone: isPhone,
+                                  isHoldingsLoading: loaded.isHoldingsLoading,
+                                  compact: isPhone || isTablet,
+                                  glowBorder: !isPhone,
+                                  animate: !isPhone,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        SizedBox(height: isPhone ? 12 : 20),
+
+                        if (widget.showBottomCards) ...[
+                          if (masterOn)
+                            ..._buildIntelBody(
+                              portfolioId: portfolioId,
+                              intelPortfolioId: scopedIntelId,
+                              selectedTimeFrame: selectedTimeFrame,
+                              width: width,
+                              isPhone: isPhone,
+                              isTablet: isTablet,
+                              isWeb: isWeb,
+                              isAggregate: isAggregate,
+                              showHealth: showHealth,
+                              showRisk: showRisk,
+                              showXray: showXray,
+                              showStress: showStress,
+                              showWhatIf: showWhatIf,
+                              showAllocation: showAllocation,
+                              bookTotalValueInr:
+                                  initialLoaded?.summary.totalValue,
+                            )
+                          else
+                            ..._buildLegacyBody(
+                              portfolioId: portfolioId,
+                              selectedTimeFrame: selectedTimeFrame,
+                              isPhone: isPhone,
+                              isCompact: !isWeb,
+                            ),
+                        ],
+                        if (widget.showBottomCards) ...[
+                          const SizedBox(height: 20),
                           BlocBuilder<PortfolioCubit, PortfolioState>(
                             buildWhen: (previous, current) {
+                              final prevId = previous is PortfolioLoaded
+                                  ? previous.portfolioId
+                                  : null;
+                              final currId = current is PortfolioLoaded
+                                  ? current.portfolioId
+                                  : null;
+                              if (prevId != currId) return true;
                               if (previous is PortfolioLoaded &&
                                   current is PortfolioLoaded) {
-                                return previous.portfolioId !=
-                                        current.portfolioId ||
-                                    previous.summary != current.summary ||
-                                    previous.holdings != current.holdings ||
-                                    previous.isHoldingsLoading !=
-                                        current.isHoldingsLoading;
+                                return _holdingsIdentity(previous) !=
+                                    _holdingsIdentity(current);
                               }
-                              return previous.runtimeType !=
-                                  current.runtimeType;
+                              return false;
                             },
-                            builder: (context, metricState) {
-                              // Never paint another book's summary onto this
-                              // dropdown selection.
-                              final outerLoaded = state;
-                              final PortfolioLoaded? loaded =
-                                  metricState is PortfolioLoaded &&
-                                          metricState.portfolioId == portfolioId
-                                      ? metricState
-                                      : (outerLoaded.portfolioId == portfolioId
-                                          ? outerLoaded
-                                          : null);
-                              if (loaded == null) {
-                                return const SizedBox(height: 88);
-                              }
-                              // Mobile: As of lives under Paper in the sticky row.
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (!isPhone)
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 10),
-                                      child: Text(
-                                        loaded.summary.priceLabel,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurface
-                                                  .withValues(alpha: 0.65),
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                      ),
-                                    ),
-                                  OverviewMetricStrip(
-                                    summary: loaded.summary,
-                                    holdings: loaded.holdings,
-                                    isPhone: isPhone,
-                                    isHoldingsLoading: loaded.isHoldingsLoading,
-                                    compact: isPhone || isTablet,
-                                    glowBorder: !isPhone,
-                                    animate: !isPhone,
-                                  ),
-                                ],
+                            builder: (context, newsState) {
+                              final holdings =
+                                  newsState is PortfolioLoaded &&
+                                          newsState.portfolioId == portfolioId
+                                      ? newsState.holdings
+                                      : (initialLoaded?.holdings ??
+                                          const <PortfolioHolding>[]);
+                              return HoldingsNewsSection(
+                                symbols:
+                                    holdings.map((h) => h.symbol).toList(),
+                                surface: NewsUiSurface.portfolioOverview,
                               );
                             },
                           ),
-                          SizedBox(height: isPhone ? 12 : 20),
-
-                          if (widget.showBottomCards) ...[
-                            if (masterOn)
-                              ..._buildIntelBody(
-                                portfolioId: portfolioId,
-                                intelPortfolioId: scopedIntelId,
-                                selectedTimeFrame: selectedTimeFrame,
-                                width: width,
-                                isPhone: isPhone,
-                                isTablet: isTablet,
-                                isWeb: isWeb,
-                                isAggregate: isAggregate,
-                                showHealth: showHealth,
-                                showRisk: showRisk,
-                                showXray: showXray,
-                                showStress: showStress,
-                                showWhatIf: showWhatIf,
-                                showAllocation: showAllocation,
-                                bookTotalValueInr: state.summary.totalValue,
-                              )
-                            else
-                              ..._buildLegacyBody(
-                                portfolioId: portfolioId,
-                                selectedTimeFrame: selectedTimeFrame,
-                                isPhone: isPhone,
-                                isCompact: !isWeb,
-                              ),
-                          ],
-                          if (widget.showBottomCards) ...[
-                            const SizedBox(height: 20),
-                            HoldingsNewsSection(
-                              symbols: state.holdings
-                                  .map((h) => h.symbol)
-                                  .toList(),
-                              surface: NewsUiSurface.portfolioOverview,
-                            ),
-                          ],
-                          const SizedBox(height: 20),
                         ],
-                      ),
+                        const SizedBox(height: 20),
+                      ],
                     ),
-                  ],
-                );
-              },
-            ),
-          );
-        }
-
-        // ── Loading / Skeleton State ──
-        return _buildOverviewSkeleton(context);
+                  ),
+                ],
+              );
+            },
+          ),
+        );
       },
     );
   }
@@ -755,6 +776,42 @@ class _PortfolioOverviewWidgetState
       return SizedBox(height: forceHeight, child: row);
     }
     return row;
+  }
+
+  Widget _buildMetricStripSkeleton(
+    BuildContext context, {
+    required bool isPhone,
+    required bool isTablet,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseColor = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.05);
+    final highlightColor = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.white.withValues(alpha: 0.7);
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: isPhone ? 2 : 4,
+      childAspectRatio: isPhone ? 1.45 : (isTablet ? 1.7 : 2.0),
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      children: List.generate(4, (index) {
+        return Container(
+          decoration: BoxDecoration(
+            color: baseColor,
+            borderRadius: BorderRadius.circular(18),
+          ),
+        )
+            .animate(onPlay: (controller) => controller.repeat())
+            .shimmer(
+              duration: 1200.ms,
+              delay: (100 * index).ms,
+              color: highlightColor,
+            );
+      }),
+    );
   }
 
   Widget _buildOverviewSkeleton(BuildContext context) {

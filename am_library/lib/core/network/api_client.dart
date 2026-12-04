@@ -44,6 +44,16 @@ class ApiClient {
   /// In-flight GET futures keyed by method+uri so duplicate UI fans share one call.
   final Map<String, Future<dynamic>> _inFlightGets = {};
 
+  /// In-flight read-only analytical POST futures so parallel widgets share one request.
+  final Map<String, Future<dynamic>> _inFlightPosts = {};
+
+  static bool _isReadOnlyAnalyticalPost(Uri uri) {
+    final p = uri.path;
+    return p.contains('/v1/analytics/') ||
+        p.endsWith('/fundamentals') ||
+        p.endsWith('/batch-search');
+  }
+
   /// Default timeout for HTTP requests (overridable per call).
   static const Duration defaultTimeout = Duration(seconds: 30);
 
@@ -396,14 +406,26 @@ class ApiClient {
     body,
     bool requireAuth = true,
     Duration? timeout,
+    bool? dedupeInFlight,
   }) async {
-    final effectiveTimeout = timeout ?? defaultTimeout;
-    return _requestWithRetry((attempt) async {
-      final stopwatch = Stopwatch()..start();
-      late Uri uri; // Declare uri outside try block for catch block access
-      try {
-        uri = _buildUri(endpoint, queryParams: queryParams);
+    final uri = _buildUri(endpoint, queryParams: queryParams);
+    final shouldDedupe = dedupeInFlight ?? _isReadOnlyAnalyticalPost(uri);
+    final String? dedupeKey = shouldDedupe
+        ? 'POST:${uri.toString()}:${body != null ? jsonEncode(body) : ''}'
+        : null;
+    if (dedupeKey != null) {
+      final existing = _inFlightPosts[dedupeKey];
+      if (existing != null) {
+        final shared = await existing;
+        return parser(shared);
+      }
+    }
 
+    final effectiveTimeout = timeout ?? defaultTimeout;
+    late final Future<dynamic> rawFuture;
+    rawFuture = _requestWithRetry((attempt) async {
+      final stopwatch = Stopwatch()..start();
+      try {
         final requestHeaders = await _createHeaders(
           additionalHeaders: headers,
           requireAuth: requireAuth,
@@ -461,7 +483,22 @@ class ApiClient {
           duration: stopwatch.elapsedMilliseconds,
         );
 
-        return _handleResponse(response, parser);
+        if (dedupeKey != null &&
+            response.statusCode >= 200 &&
+            response.statusCode < 300) {
+          if (response.body.isEmpty) {
+            return null;
+          }
+          final trimmed = response.body.trimLeft();
+          if (trimmed.startsWith('<')) {
+            throw ApiException(
+              'Unexpected HTML from API (wrong base URL or gateway SPA fallback)',
+              statusCode: response.statusCode,
+            );
+          }
+          return jsonDecode(response.body);
+        }
+        return _handleResponse(response, dedupeKey != null ? (d) => d : parser);
       } catch (e) {
         stopwatch.stop();
         AppLogger.error(
@@ -480,6 +517,19 @@ class ApiClient {
         throw ApiException('Network error: ${e.toString()}');
       }
     }, retryOnTimeout: false);
+
+    if (dedupeKey == null) {
+      return await rawFuture as T;
+    }
+    _inFlightPosts[dedupeKey] = rawFuture;
+    try {
+      final raw = await rawFuture;
+      return parser(raw);
+    } finally {
+      if (identical(_inFlightPosts[dedupeKey], rawFuture)) {
+        _inFlightPosts.remove(dedupeKey);
+      }
+    }
   }
 
   /// Make PUT request
