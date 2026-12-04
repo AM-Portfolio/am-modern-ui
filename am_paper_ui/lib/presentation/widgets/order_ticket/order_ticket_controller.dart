@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../data/paper_market_client.dart';
 import '../../../data/quote_models.dart';
 import '../../paper_oms_cubit.dart';
+import '../../../data/oms_models.dart';
 
 class OrderTicketController extends ChangeNotifier {
   static const _favoritePrefKey = 'paper_order_type_favorite';
@@ -40,6 +41,7 @@ class OrderTicketController extends ChangeNotifier {
   String _lastSyncedSymbol = '';
   bool _disposed = false;
   bool _favoriteLoaded = false;
+  OmsOrder? editOrder;
 
   String get ctaLabel {
     final isBuy = side == 'BUY';
@@ -78,6 +80,18 @@ class OrderTicketController extends ChangeNotifier {
     }
   }
 
+  void initEdit({required OmsOrder order, required bool compact}) {
+    editOrder = order;
+    _lastSyncedSymbol = order.symbol.toUpperCase();
+    side = order.side;
+    displayName = order.symbol;
+    orderType = order.orderType;
+    qty.text = order.quantity;
+    limit.text = order.limitPrice ?? '';
+    bookProfitsOpen = !compact;
+    loadQuote(order.symbol);
+  }
+
   Future<void> loadFavorite(BuildContext context) async {
     if (_favoriteLoaded || _disposed) return;
     _favoriteLoaded = true;
@@ -88,7 +102,12 @@ class OrderTicketController extends ChangeNotifier {
     } catch (_) {}
     if (!context.mounted || _disposed) return;
     try {
-      final remote = context.read<PaperOmsCubit>().state.orderTypeFavorite.trim().toUpperCase();
+      final remote = context
+          .read<PaperOmsCubit>()
+          .state
+          .orderTypeFavorite
+          .trim()
+          .toUpperCase();
       if (remote.isNotEmpty) fav = remote;
     } catch (_) {}
     if (_disposed) return;
@@ -314,6 +333,15 @@ class OrderTicketController extends ChangeNotifier {
         }
       }
 
+      if (editOrder != null) {
+        final order = await context.read<PaperOmsCubit>().editOrder(
+              order: editOrder!,
+              limitPrice: needsLimit ? limit.text.trim() : null,
+              quantity: qty.text.trim(),
+            );
+        if (order != null) onOrderPlaced?.call();
+        return;
+      }
       final order = await context.read<PaperOmsCubit>().placeOrder(
             symbol: sym,
             side: side,
@@ -323,7 +351,8 @@ class OrderTicketController extends ChangeNotifier {
             targetPrice: targetPrice,
             stopLoss: stopLoss,
             trailJump: orderType == 'TRAIL' ? trail.text.trim() : null,
-            entryType: orderType == 'SUPER' ? (useLimit ? 'LIMIT' : 'MARKET') : null,
+            entryType:
+                orderType == 'SUPER' ? (useLimit ? 'LIMIT' : 'MARKET') : null,
             triggerPrice: showTrigger && trigger.text.trim().isNotEmpty
                 ? trigger.text.trim()
                 : null,
