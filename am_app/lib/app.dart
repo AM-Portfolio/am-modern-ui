@@ -17,6 +17,7 @@ import 'core/router/app_router.dart';
 import 'core/router/app_routes.dart';
 import 'core/router/auth_refresh_listenable.dart';
 import 'core/router/product_telemetry_observer.dart';
+import 'features/app_update/presentation/mobile_update_gate.dart';
 
 /// Main Application Widget
 class AMApp extends ConsumerStatefulWidget {
@@ -167,8 +168,10 @@ class _AMAppState extends ConsumerState<AMApp> {
                   BrowserZoomPlatform.setPageBackground(
                     '#${pageBackground.toARGB32().toRadixString(16).substring(2)}',
                   );
-                  return BrowserZoomHost(
-                    child: child ?? const SizedBox.shrink(),
+                  return MobileUpdateGate(
+                    child: BrowserZoomHost(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   );
                 },
                 localizationsDelegates: const [

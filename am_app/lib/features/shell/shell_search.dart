@@ -269,6 +269,9 @@ mixin ShellSearchOps on State<AppShell> {
     if (path.contains('/journal') && common.JournalSearchBridge.isBound) {
       common.JournalSearchBridge.tryApply(query);
     }
+    if (common.OrdersSearchBridge.isBound) {
+      common.OrdersSearchBridge.tryApply(query);
+    }
 
     ProviderContainer? container;
     try {

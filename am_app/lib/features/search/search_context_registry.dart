@@ -60,6 +60,16 @@ class SearchContextRegistry {
             'Action': 40,
           },
         );
+      case SearchContext.paperOrders:
+        return const SearchContextCopy(
+          bannerTitle: 'Searching in Orders',
+          bannerSubtitle: "Today's paper orders first.",
+          categoryBoost: {
+            'Orders': 100,
+            'Market': 50,
+            'Action': 40,
+          },
+        );
       case SearchContext.chart:
         return const SearchContextCopy(
           bannerTitle: 'Searching in Chart',
@@ -112,6 +122,8 @@ class SearchContextRegistry {
         return 'Search indices & contracts…';
       case SearchContext.paper:
         return 'Search stocks for paper…';
+      case SearchContext.paperOrders:
+        return 'Search orders & symbols…';
       case SearchContext.chart:
         return 'Search chart symbols…';
       case SearchContext.portfolio:
