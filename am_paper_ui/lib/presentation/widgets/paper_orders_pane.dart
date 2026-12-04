@@ -548,8 +548,8 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                 const SizedBox(height: 12),
                 if (o.isWorking)
                   ListTile(
-                    leading: Icon(Icons.cancel_outlined,
-                        color: colors.statusError),
+                    leading:
+                        Icon(Icons.cancel_outlined, color: colors.statusError),
                     title: const Text('Cancel'),
                     enabled: !busy,
                     onTap: busy
@@ -679,6 +679,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
       metaStatus: r.displayStatus,
       timeLabel: r.timeLabelShort,
       onTap: () => _showActionsSheet(context, state, r.order),
+      enableSwipe: MediaQuery.sizeOf(context).width < 720 && r.order.isWorking,
+      onCancel: () => context.read<PaperOmsCubit>().cancel(r.order.orderId),
+      onEdit: () => widget.onReorder?.call(r.order),
     );
   }
 

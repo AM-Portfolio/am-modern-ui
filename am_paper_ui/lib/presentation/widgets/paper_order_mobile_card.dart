@@ -16,6 +16,9 @@ class PaperOrderMobileCard extends StatelessWidget {
     required this.metaStatus,
     required this.timeLabel,
     this.onTap,
+    this.enableSwipe = false,
+    this.onCancel,
+    this.onEdit,
   });
 
   final String side;
@@ -32,6 +35,9 @@ class PaperOrderMobileCard extends StatelessWidget {
   final String metaStatus;
   final String timeLabel;
   final VoidCallback? onTap;
+  final bool enableSwipe;
+  final VoidCallback? onCancel;
+  final VoidCallback? onEdit;
 
   Color _sideColor(BuildContext context) {
     final colors = context.colors;
@@ -49,7 +55,7 @@ class PaperOrderMobileCard extends StatelessWidget {
     final sideColor = _sideColor(context);
     final accent = ModuleColors.market;
 
-    return Material(
+    final card = Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -151,8 +157,43 @@ class PaperOrderMobileCard extends StatelessWidget {
         ),
       ),
     );
+    if (!enableSwipe) return card;
+    return Dismissible(
+      key: ValueKey('$symbol-$orderType-$timeLabel'),
+      direction: DismissDirection.horizontal,
+      background: _SwipeAction(color: colors.statusError, icon: Icons.close, label: 'Cancel', alignLeft: true),
+      secondaryBackground: _SwipeAction(color: colors.marketPositiveIndicator, icon: Icons.edit, label: 'Edit', alignLeft: false),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+            title: const Text('Cancel order?'),
+            content: Text('$symbol · $orderType'),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Cancel order'))],
+          ));
+          if (ok == true) onCancel?.call();
+          return false;
+        }
+        onEdit?.call();
+        return false;
+      },
+      child: card,
+    );
   }
 }
+
+class _SwipeAction extends StatelessWidget {
+  const _SwipeAction({required this.color, required this.icon, required this.label, required this.alignLeft});
+  final Color color;
+  final IconData icon;
+  final String label;
+  final bool alignLeft;
+  @override
+  Widget build(BuildContext context) => Container(
+        color: color,
+        alignment: alignLeft ? Alignment.centerLeft : Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: Colors.white), const SizedBox(width: 8), Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))]),
+      );
 
 class _Glyph extends StatelessWidget {
   const _Glyph({required this.side, required this.color});
