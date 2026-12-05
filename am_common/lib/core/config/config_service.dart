@@ -400,7 +400,7 @@ class ConfigService {
           baseUrl: tradesUrl,
           portfolioListResource: '/v1/portfolio-summary/by-owner',
           portfolioSummaryResource: '/v1/portfolio-summary',
-          holdingsResource: '/v1/trades/details/portfolio',
+          holdingsResource: '/v2/trades/details/portfolio',
           tradeDetailsResource: '/v1/trades/details',
           calendarMonthResource: '/v1/trades/calendar/month',
           calendarDayResource: '/v1/trades/calendar/day',

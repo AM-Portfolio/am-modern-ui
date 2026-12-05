@@ -21,12 +21,15 @@ class AdvancedHoldingRow {
     this.currentValue = 0,
     this.totalGainLoss = 0,
     this.totalGainLossPercentage = 0,
+    bool? hasProfitLoss,
+    bool? hasProfitLossPercentage,
     this.todayChange = 0,
     this.todayChangePercentage = 0,
     this.hasTodayChange = false,
     this.portfolioWeight = 0,
     this.groupWeight,
-  });
+  })  : _hasProfitLoss = hasProfitLoss,
+        _hasProfitLossPercentage = hasProfitLossPercentage;
 
   final String id;
   final String symbol;
@@ -35,6 +38,7 @@ class AdvancedHoldingRow {
   final String? industry;
   final String? exchange;
   final String? brokerLabel;
+
   /// EQUITY / BONDS / CASH / … — chip when non-equity class rows.
   final String? assetClass;
   final double quantity;
@@ -44,8 +48,11 @@ class AdvancedHoldingRow {
   final double currentValue;
   final double totalGainLoss;
   final double totalGainLossPercentage;
+  final bool? _hasProfitLoss;
+  final bool? _hasProfitLossPercentage;
   final double todayChange;
   final double todayChangePercentage;
+
   /// False when previousClose / 1D was omitted — UI must show — not +0.00%.
   final bool hasTodayChange;
   final double portfolioWeight;
@@ -69,6 +76,8 @@ class AdvancedHoldingRow {
         currentValue: currentValue,
         totalGainLoss: totalGainLoss,
         totalGainLossPercentage: totalGainLossPercentage,
+        hasProfitLoss: _hasProfitLoss,
+        hasProfitLossPercentage: _hasProfitLossPercentage,
         todayChange: todayChange,
         todayChangePercentage: todayChangePercentage,
         hasTodayChange: hasTodayChange,
@@ -78,6 +87,10 @@ class AdvancedHoldingRow {
 
   /// Mail/statement imports often have no invested amount or average price.
   bool get hasCostBasis => investedAmount > 0 || avgPrice > 0;
+
+  // Callers with nullable metrics can supply availability independently of cost.
+  bool get hasProfitLoss => _hasProfitLoss ?? hasCostBasis;
+  bool get hasProfitLossPercentage => _hasProfitLossPercentage ?? hasCostBasis;
 
   bool get isProfit => totalGainLoss >= 0;
 
@@ -125,8 +138,7 @@ class AdvancedHoldingRow {
 
   String get displayQuantity => _qty.format(quantity);
 
-  String get displayAvgPrice =>
-      hasCostBasis ? _inr.format(avgPrice) : '—';
+  String get displayAvgPrice => hasCostBasis ? _inr.format(avgPrice) : '—';
 
   String get displayCurrentPrice => _inr.format(currentPrice);
 
@@ -136,13 +148,13 @@ class AdvancedHoldingRow {
       hasCostBasis ? _inr.format(investedAmount) : '—';
 
   String get displayProfitLoss {
-    if (!hasCostBasis) return '—';
+    if (!hasProfitLoss) return '—';
     final prefix = totalGainLoss >= 0 ? '+' : '';
     return '$prefix${_inr.format(totalGainLoss)}';
   }
 
   String get displayProfitLossPercentage {
-    if (!hasCostBasis) return '—';
+    if (!hasProfitLossPercentage) return '—';
     final prefix = totalGainLossPercentage >= 0 ? '+' : '';
     return '$prefix${totalGainLossPercentage.toStringAsFixed(2)}%';
   }

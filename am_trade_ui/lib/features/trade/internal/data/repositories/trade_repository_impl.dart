@@ -45,6 +45,7 @@ class TradeRepositoryImpl implements TradeRepository {
   // Cache for the latest data
   TradePortfolioList? _cachedPortfolioList;
   final Map<String, TradeHoldings> _cachedHoldingsByPortfolio = {};
+  final Map<String, Future<TradeHoldings>> _inFlightHoldings = {};
   TradeSummary? _cachedSummary;
   TradeCalendar? _cachedCalendar;
   FavoriteFilterList? _cachedFilterList;
@@ -95,7 +96,22 @@ class TradeRepositoryImpl implements TradeRepository {
   }
 
   @override
-  Future<TradeHoldings> getTradeHoldings(String portfolioId) async {
+  Future<TradeHoldings> getTradeHoldings(String portfolioId) {
+    final existing = _inFlightHoldings[portfolioId];
+    if (existing != null) {
+      return existing;
+    }
+    final future = _fetchTradeHoldings(portfolioId);
+    _inFlightHoldings[portfolioId] = future;
+    future.whenComplete(() {
+      if (identical(_inFlightHoldings[portfolioId], future)) {
+        _inFlightHoldings.remove(portfolioId);
+      }
+    });
+    return future;
+  }
+
+  Future<TradeHoldings> _fetchTradeHoldings(String portfolioId) async {
     AppLogger.methodEntry(
       'getTradeHoldings',
       tag: 'TradeRepository',

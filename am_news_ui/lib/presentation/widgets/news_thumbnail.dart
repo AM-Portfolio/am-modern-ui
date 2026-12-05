@@ -39,8 +39,10 @@ class NewsThumbnail extends StatelessWidget {
           alignment: Alignment.center,
           gaplessPlayback: true,
           filterQuality: FilterQuality.medium,
-          // Prefer bytes for ClipRRect; fall back to HTML <img> on web CDN failures.
-          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+          // This CDN serves images to browsers without allowing cross-origin reads.
+          webHtmlElementStrategy: Uri.parse(src).host == 'assets.upstox.com'
+              ? WebHtmlElementStrategy.prefer
+              : WebHtmlElementStrategy.fallback,
           loadingBuilder: (context, child, progress) {
             if (progress == null) return child;
             return placeholder;

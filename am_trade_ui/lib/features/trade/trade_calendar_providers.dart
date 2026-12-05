@@ -24,17 +24,12 @@ final tradeCalendarCubitProvider = FutureProvider.family<TradeCalendarCubit, Str
     getCalendarLatestActivity,
   );
 
-  // Industry-standard reactive pattern: Listen to the trades stream for this portfolio.
-  // Whenever the trade details are updated (via add/edit/delete or WebSockets),
-  // this listener will automatically refresh the calendar data to stay perfectly in sync.
-  ref.listen(watchTradesByPortfolioProvider(portfolioId), (previous, next) {
-    // Only refresh if we have valid new data and the lists are referentially different
-    if (next.hasValue && previous?.value != next.value) {
-      // Only refresh if the calendar is already loaded to prevent unwanted API calls
-      // on calendar init
-      if (cubit.isLoaded) {
-        cubit.refresh(portfolioId: portfolioId, forceReload: true);
-      }
+  // Refresh only when an actual trade mutation is signaled (avoids eagerly
+  // fetching /v1/trades/details/portfolio on calendar open and re-fetching custom range).
+  ref.listen(tradePortfolioMutationTickProvider(portfolioId), (previous, next) {
+    if (next.hasValue && previous?.value != next.value && cubit.isLoaded) {
+      cubit.invalidateLatestActivity(portfolioId);
+      cubit.refresh(portfolioId: portfolioId, forceReload: true);
     }
   });
 

@@ -351,20 +351,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
 
     if (portfolios.isEmpty && !showFamily) return const SizedBox.shrink();
 
-    var currentId = _currentPortfolioId;
-    if (currentId != null &&
-        currentId != 'all' &&
-        !portfolios.any((p) => p.id == currentId)) {
-      final fallback = portfolios.isNotEmpty ? portfolios.first : null;
-      currentId = fallback?.id;
-      if (fallback != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _onPortfolioSelected(fallback.id, fallback.name);
-        });
-      }
-    }
-
+    final currentId = _currentPortfolioId;
     final currentName = portfolios
             .where((p) => p.id == currentId)
             .map((p) => p.name)

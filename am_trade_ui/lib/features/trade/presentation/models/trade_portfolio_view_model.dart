@@ -15,6 +15,7 @@ class TradePortfolioViewModel {
     this.isPaper = false,
     this.familyMemberId,
     this.familyMemberName,
+    this.isLiveSummaryLoading = false,
     // Trade metrics
     this.totalTrades = 0,
     this.netProfitLoss,
@@ -61,6 +62,7 @@ class TradePortfolioViewModel {
   final bool isPaper;
   final String? familyMemberId;
   final String? familyMemberName;
+  final bool isLiveSummaryLoading;
 
   // Trade metrics
   final int totalTrades;
@@ -73,9 +75,13 @@ class TradePortfolioViewModel {
 
   /// Computed properties for UI
   String get displayName => name;
-  String get displayValue => '₹${totalValue.toStringAsFixed(2)}';
-  String get displayGainLoss => '₹${totalGainLoss.toStringAsFixed(2)}';
-  String get displayGainLossPercentage => '${totalGainLossPercentage.toStringAsFixed(2)}%';
+  String get displayValue =>
+      isLiveSummaryLoading ? '…' : '₹${totalValue.toStringAsFixed(2)}';
+  String get displayGainLoss =>
+      isLiveSummaryLoading ? '…' : '₹${totalGainLoss.toStringAsFixed(2)}';
+  String get displayGainLossPercentage => isLiveSummaryLoading
+      ? '…'
+      : '${totalGainLossPercentage.toStringAsFixed(2)}%';
   String get displayHoldingsCount => '$holdingsCount holdings';
   bool get isProfit => totalGainLoss >= 0;
 
@@ -104,7 +110,9 @@ class TradePortfolioViewModel {
   String get displayNetProfitLossPercentage => hasClosedTradeSignal
       ? '${(netProfitLossPercentage ?? 0.0).toStringAsFixed(2)}%'
       : '—';
-  String get displayWinRate => '${((winRate ?? 0.0) * 100).toStringAsFixed(1)}%';
+  String get displayWinRate => isLiveSummaryLoading && !hasClosedTradeSignal
+      ? '…'
+      : '${((winRate ?? 0.0) * 100).toStringAsFixed(1)}%';
   String get displayOpenPositions => '$openPositions';
   String get displayWinLossRecord => '$winningTrades W / $losingTrades L';
   bool get isTradeProfit => (netProfitLoss ?? 0.0) >= 0;
@@ -131,6 +139,7 @@ class TradePortfolioViewModel {
     bool? isPaper,
     String? familyMemberId,
     String? familyMemberName,
+    bool? isLiveSummaryLoading,
   }) =>
       TradePortfolioViewModel(
         id: id,
@@ -153,6 +162,7 @@ class TradePortfolioViewModel {
         isPaper: isPaper ?? this.isPaper,
         familyMemberId: familyMemberId ?? this.familyMemberId,
         familyMemberName: familyMemberName ?? this.familyMemberName,
+        isLiveSummaryLoading: isLiveSummaryLoading ?? this.isLiveSummaryLoading,
       );
 }
 

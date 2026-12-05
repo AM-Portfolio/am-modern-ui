@@ -219,7 +219,7 @@ class TradePortfolioMobileCard extends StatelessWidget {
                     ],
                   ),
                   Text(
-                    '${isPositive ? '+' : ''}${portfolio.displayGainLoss}',
+                    '${isPositive && !portfolio.isLiveSummaryLoading ? '+' : ''}${portfolio.displayGainLoss}',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,

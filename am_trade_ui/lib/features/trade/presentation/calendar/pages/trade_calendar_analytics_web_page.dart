@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:am_auth_ui/am_auth_ui.dart';
 import 'package:am_design_system/am_design_system.dart';
 import '../../converters/year_calendar_converter.dart';
 import '../../../trade_calendar_providers.dart';
@@ -56,6 +57,7 @@ class _TradeCalendarAnalyticsWebPageState extends ConsumerState<TradeCalendarAna
   int _focusMonth = DateTime.now().month;
   var _didResolveInitial = false;
   var _initializationStarted = false;
+  int _initializationGeneration = 0;
 
   @override
   void initState() {
@@ -91,22 +93,29 @@ class _TradeCalendarAnalyticsWebPageState extends ConsumerState<TradeCalendarAna
 
   /// Initialize trade calendar on the user's latest trade year/month.
   Future<void> _initializeTradeCalendar() async {
-    if (_initializationStarted) return;
+    if (!mounted || _initializationStarted) return;
     _initializationStarted = true;
+    final generation = ++_initializationGeneration;
+    final portfolioId = widget.portfolioId;
+    final auth = context.read<AuthCubit?>()?.state;
 
     try {
-      final portfolioId = widget.portfolioId;
       final cubit = await ref.read(tradeCalendarCubitProvider(portfolioId).future);
+      if (!mounted || generation != _initializationGeneration) return;
 
-      final target = await cubit.resolveLatestOpenTarget(portfolioId: widget.portfolioId);
-      if (!mounted) return;
+      final target = await cubit.resolveLatestOpenTarget(
+        portfolioId: portfolioId,
+        userId: auth is Authenticated ? auth.user.id : null,
+      );
+      if (!mounted || generation != _initializationGeneration) return;
       setState(() {
         _selectedYear = target.year;
         _focusMonth = target.month;
         _didResolveInitial = true;
       });
-      await cubit.navigateToYearly(portfolioId: widget.portfolioId, year: target.year);
+      await cubit.navigateToYearly(portfolioId: portfolioId, year: target.year);
     } catch (_) {
+      if (!mounted || generation != _initializationGeneration) return;
       _initializationStarted = false;
       rethrow;
     }

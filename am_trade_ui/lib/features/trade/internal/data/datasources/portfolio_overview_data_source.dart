@@ -30,8 +30,7 @@ Map<String, dynamic> normalizePortfolioSummaryJson(Map<String, dynamic> raw) {
   final day = _jsonNum(json['todayGainLoss']) ?? _jsonNum(json['todayChange']);
   final dayPct = _jsonNum(json['todayGainLossPercentage']) ??
       _jsonNum(json['todayChangePercentage']);
-  final overall =
-      _jsonNum(json['totalGainLoss']) ?? _jsonNum(json['gainLoss']);
+  final overall = _jsonNum(json['totalGainLoss']) ?? _jsonNum(json['gainLoss']);
   final overallPct = _jsonNum(json['totalGainLossPercentage']) ??
       _jsonNum(json['gainLossPercentage']);
 
@@ -81,7 +80,7 @@ abstract class PortfolioOverviewDataSource {
 
 /// Concrete implementation that calls the am-portfolio REST API.
 class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
-  const PortfolioOverviewDataSourceImpl({
+  PortfolioOverviewDataSourceImpl({
     required ApiClient apiClient,
     required PortfolioApiConfig portfolioConfig,
   })  : _apiClient = apiClient,
@@ -89,10 +88,14 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
 
   final ApiClient _apiClient;
   final PortfolioApiConfig _portfolioConfig;
+  // Summary healing and card overlays read the same rows in quick succession.
+  final _recentHoldings =
+      <String, ({DateTime loadedAt, List<Map<String, dynamic>> rows})>{};
 
   String _buildUri(String baseUrl, String resource) {
-    final cleanBase =
-        baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    final cleanBase = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
     final cleanResource = resource.startsWith('/') ? resource : '/$resource';
     return '$cleanBase$cleanResource';
   }
@@ -277,15 +280,11 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
     // mask a real session move on cost-incomplete demat books).
     final livePnl = (hasOverall && overallPnl != 0)
         ? overallPnl
-        : (hasToday
-            ? todayChange
-            : (hasOverall ? overallPnl : null));
-    final livePct = livePnl != null && totalValue > 0
-        ? (livePnl / totalValue) * 100
-        : null;
-    final todayPct = hasToday && totalValue > 0
-        ? (todayChange / totalValue) * 100
-        : null;
+        : (hasToday ? todayChange : (hasOverall ? overallPnl : null));
+    final livePct =
+        livePnl != null && totalValue > 0 ? (livePnl / totalValue) * 100 : null;
+    final todayPct =
+        hasToday && totalValue > 0 ? (todayChange / totalValue) * 100 : null;
 
     return PortfolioSummaryResponseDto(
       totalValue: totalValue,
@@ -298,12 +297,17 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
     );
   }
 
-  static bool _hasNonZero(double? value) =>
-      value != null && value != 0;
+  static bool _hasNonZero(double? value) => value != null && value != 0;
 
   Future<List<Map<String, dynamic>>> _fetchEquityHoldings(
     String portfolioId,
   ) async {
+    final cached = _recentHoldings[portfolioId];
+    if (cached != null &&
+        DateTime.now().difference(cached.loadedAt) <
+            const Duration(seconds: 3)) {
+      return cached.rows;
+    }
     final holdingsResource = _portfolioConfig.holdingsResource;
     final fullUri =
         '${_buildUri(_portfolioConfig.baseUrl, holdingsResource)}?portfolioId=$portfolioId';
@@ -322,6 +326,15 @@ class PortfolioOverviewDataSourceImpl implements PortfolioOverviewDataSource {
             .toList();
       },
     );
+    final now = DateTime.now();
+    _recentHoldings.removeWhere(
+      (_, entry) =>
+          now.difference(entry.loadedAt) >= const Duration(seconds: 3),
+    );
+    if (_recentHoldings.length >= 50) {
+      _recentHoldings.remove(_recentHoldings.keys.first);
+    }
+    _recentHoldings[portfolioId] = (loadedAt: now, rows: parsed);
     return parsed;
   }
 

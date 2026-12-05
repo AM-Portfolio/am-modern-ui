@@ -30,7 +30,7 @@ import 'weekly_review_page.dart';
 class JournalWebPage extends ConsumerStatefulWidget {
   const JournalWebPage({
     this.portfolioId,
-    this.initialTab = 'entries',
+    this.initialTab,
     this.initialFocusEntryId,
     this.onOpenAnalysis,
     this.onInitialTabApplied,
@@ -40,7 +40,7 @@ class JournalWebPage extends ConsumerStatefulWidget {
   final String? portfolioId;
 
   /// `entries` | `playbooks` | `insights` | `weekly`
-  final String initialTab;
+  final String? initialTab;
 
   /// When set (e.g. Holdings → Journal), select this entry on Entries tab.
   final String? initialFocusEntryId;
@@ -63,6 +63,7 @@ _JournalTab _journalTabFromSlug(String slug) => switch (slug.toLowerCase()) {
 class _JournalWebPageState extends ConsumerState<JournalWebPage> {
   List<JournalEntry> _entries = const [];
   late _JournalTab _tab;
+  bool _scopeReady = false;
 
   bool get _weeklyReviewEnabled =>
       ref.watch(journalWeeklyReviewEnabledProvider);
@@ -74,7 +75,9 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
         if (_weeklyReviewEnabled) _JournalTab.weekly,
       ];
 
-  /// Weekly stays in the enum for IndexedStack; fall back when flag is off.
+  final Set<_JournalTab> _visitedTabs = {};
+
+  /// Fall back to Entries when the Weekly Review flag is off.
   _JournalTab get _activeTab =>
       (_tab == _JournalTab.weekly && !_weeklyReviewEnabled)
           ? _JournalTab.entries
@@ -98,7 +101,7 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
     super.initState();
     _tab = widget.initialFocusEntryId != null
         ? _JournalTab.entries
-        : _journalTabFromSlug(widget.initialTab);
+        : _journalTabFromSlug(widget.initialTab ?? 'entries');
     _focusEntryId = widget.initialFocusEntryId;
     final now = DateTime.now();
     _dateRange = DateTimeRange(
@@ -108,9 +111,9 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
     );
     AppLogger.info('Initializing Journal Web Page', tag: 'JournalWebPage');
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
       widget.onInitialTabApplied?.call();
       final journalCubit = await ref.read(journalCubitProvider.future);
-      final notebookCubit = await ref.read(notebookCubitProvider.future);
       if (!mounted) return;
       journalCubit.setPortfolioId(widget.portfolioId, reload: false);
       journalCubit.setFilters(
@@ -119,7 +122,13 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
         reload: false,
       );
       journalCubit.loadJournalEntries();
-      notebookCubit.loadNotebook();
+      setState(() => _scopeReady = true);
+      final notebookCubit = await ref.read(notebookCubitProvider.future);
+      if (!mounted) return;
+      if (notebookCubit.state is NotebookInitial ||
+          notebookCubit.state is NotebookError) {
+        notebookCubit.loadNotebook();
+      }
       JournalSearchBridge.bind(
         applySearchQuery: (q) {
           if (!mounted) return;
@@ -154,9 +163,17 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
         _tab = _JournalTab.entries;
         _focusEntryId = widget.initialFocusEntryId;
       });
+    } else if (widget.initialTab != null &&
+        widget.initialTab != oldWidget.initialTab) {
+      _tab = _journalTabFromSlug(widget.initialTab!);
     }
-    if (widget.initialTab != oldWidget.initialTab) {
-      setState(() => _tab = _journalTabFromSlug(widget.initialTab));
+    if ((widget.initialTab != null &&
+            widget.initialTab != oldWidget.initialTab) ||
+        (widget.initialFocusEntryId != null &&
+            widget.initialFocusEntryId != oldWidget.initialFocusEntryId)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onInitialTabApplied?.call();
+      });
     }
   }
 
@@ -203,7 +220,8 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
     var start = DateTime(DateTime.now().year - 10, 1, 1);
     var end = DateTime.now().add(const Duration(days: 2));
     for (final e in created) {
-      final day = DateTime(e.entryDate.year, e.entryDate.month, e.entryDate.day);
+      final day =
+          DateTime(e.entryDate.year, e.entryDate.month, e.entryDate.day);
       if (day.isBefore(start)) start = day;
       final dayEnd = day.add(const Duration(days: 1));
       if (dayEnd.isAfter(end)) end = dayEnd;
@@ -384,142 +402,157 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
                   ? notebookState.tags
                   : _notebookTags;
               return Scaffold(
-              backgroundColor: colors.surface,
-              body: Column(
-                children: [
-                  _buildHeader(context, journalCubit),
-                  Expanded(
-                    child: BlocConsumer<JournalCubit, JournalState>(
-                      listener: (context, state) {
-                        state.maybeWhen(
-                          loaded: (entries, summary, adherence, status, folder,
-                              tags, q, setup) {
-                            setState(() => _entries = entries);
-                            _publishJournalSearchIndex(entries);
-                          },
-                          orElse: () {},
-                        );
-                      },
-                      builder: (context, state) {
-                        final loadedEntries = state.maybeWhen(
-                          loaded: (e, summary, adherence, status, folder, tags,
-                                  q, setup) =>
-                              e,
-                          orElse: () => _entries,
-                        );
-                        final loadError = state.maybeWhen(
-                          error: (message) => message,
-                          orElse: () => null,
-                        );
-                        final activeTab = _activeTab;
-                        final isInitialLoading = state.maybeWhen(
-                              loading: () => true,
-                              orElse: () => false,
-                            ) &&
-                            loadedEntries.isEmpty &&
-                            activeTab == _JournalTab.entries;
-
-                        if (isInitialLoading) {
-                          return Center(
-                            child: CircularProgressIndicator(
-                              color: ModuleColors.trade,
-                            ),
+                backgroundColor: colors.surface,
+                body: Column(
+                  children: [
+                    _buildHeader(context, journalCubit),
+                    Expanded(
+                      child: BlocConsumer<JournalCubit, JournalState>(
+                        listener: (context, state) {
+                          state.maybeWhen(
+                            loaded: (entries, summary, adherence, status,
+                                folder, tags, q, setup) {
+                              setState(() => _entries = entries);
+                              _publishJournalSearchIndex(entries);
+                            },
+                            orElse: () {},
                           );
-                        }
+                        },
+                        builder: (context, state) {
+                          final loadedEntries = state.maybeWhen(
+                            loaded: (e, summary, adherence, status, folder,
+                                    tags, q, setup) =>
+                                e,
+                            orElse: () => _entries,
+                          );
+                          final loadError = state.maybeWhen(
+                            error: (message) => message,
+                            orElse: () => null,
+                          );
+                          final activeTab = _activeTab;
+                          final isInitialLoading = state.maybeWhen(
+                                loading: () => true,
+                                orElse: () => false,
+                              ) &&
+                              loadedEntries.isEmpty &&
+                              activeTab == _JournalTab.entries;
 
-                        if (loadError != null &&
-                            loadedEntries.isEmpty &&
-                            activeTab == _JournalTab.entries) {
-                          return Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(AppSpacing.lg),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'Could not load journal entries',
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  const SizedBox(height: AppSpacing.sm),
-                                  Text(
-                                    loadError,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  const SizedBox(height: AppSpacing.md),
-                                  AppButton(
-                                    text: 'Retry',
-                                    type: AppButtonType.primary,
-                                    onPressed: () =>
-                                        journalCubit.loadJournalEntries(),
-                                  ),
-                                ],
+                          if (!_scopeReady || isInitialLoading) {
+                            return Center(
+                              child: CircularProgressIndicator(
+                                color: ModuleColors.trade,
                               ),
-                            ),
-                          );
-                        }
+                            );
+                          }
 
-                        final filtered = _applyLocalFilters(
-                          loadedEntries,
-                          notebookFolders: folders,
-                        );
-
-                        // Filters live in the entries rail (not a full-width strip).
-                        return IndexedStack(
-                          index: activeTab.index,
-                          children: [
-                            _buildEntries(
-                              journalCubit,
-                              notebookCubit,
-                              filtered,
-                              folders: folders,
-                              tags: tags,
-                              loadedEntries: loadedEntries,
-                            ),
-                            TemplateBrowserPage(
-                              key: _playbooksKey,
-                              embedded: true,
-                              onTemplateSelected: (template) async {
-                                if (!mounted) return;
-                                setState(() {
-                                  _pendingPlaybook =
-                                      journalTemplateToSelection(template);
-                                  _tab = _JournalTab.entries;
-                                });
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Opening Log Day with "${template.name}"',
+                          if (loadError != null &&
+                              loadedEntries.isEmpty &&
+                              activeTab == _JournalTab.entries) {
+                            return Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.lg),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Could not load journal entries',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                      textAlign: TextAlign.center,
                                     ),
-                                    backgroundColor: ModuleColors.trade,
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                              },
-                            ),
-                            JournalInsightsPage(
-                              key: _insightsKey,
-                              journalCubit: journalCubit,
-                              startDate: _dateRange?.start,
-                              endDate: _dateRange?.end,
-                              onReviewTrades: () => setState(
-                                () => _tab = _JournalTab.entries,
+                                    const SizedBox(height: AppSpacing.sm),
+                                    Text(
+                                      loadError,
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: AppSpacing.md),
+                                    AppButton(
+                                      text: 'Retry',
+                                      type: AppButtonType.primary,
+                                      onPressed: () =>
+                                          journalCubit.loadJournalEntries(),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            WeeklyReviewPage(
-                              journalCubit: journalCubit,
-                            ),
-                          ],
-                        );
-                      },
+                            );
+                          }
+
+                          final filtered = _applyLocalFilters(
+                            loadedEntries,
+                            notebookFolders: folders,
+                          );
+
+                          _visitedTabs.add(activeTab);
+                          // Filters live in the entries rail (not a full-width strip).
+                          return IndexedStack(
+                            index: activeTab.index,
+                            children: [
+                              if (_visitedTabs.contains(_JournalTab.entries))
+                                _buildEntries(
+                                  journalCubit,
+                                  notebookCubit,
+                                  filtered,
+                                  folders: folders,
+                                  tags: tags,
+                                  loadedEntries: loadedEntries,
+                                )
+                              else
+                                const SizedBox.shrink(),
+                              if (_visitedTabs.contains(_JournalTab.playbooks))
+                                TemplateBrowserPage(
+                                  key: _playbooksKey,
+                                  embedded: true,
+                                  onTemplateSelected: (template) async {
+                                    if (!mounted) return;
+                                    setState(() {
+                                      _pendingPlaybook =
+                                          journalTemplateToSelection(template);
+                                      _tab = _JournalTab.entries;
+                                    });
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Opening Log Day with "${template.name}"',
+                                        ),
+                                        backgroundColor: ModuleColors.trade,
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  },
+                                )
+                              else
+                                const SizedBox.shrink(),
+                              if (_visitedTabs.contains(_JournalTab.insights))
+                                JournalInsightsPage(
+                                  key: _insightsKey,
+                                  journalCubit: journalCubit,
+                                  startDate: _dateRange?.start,
+                                  endDate: _dateRange?.end,
+                                  onReviewTrades: () => setState(
+                                    () => _tab = _JournalTab.entries,
+                                  ),
+                                )
+                              else
+                                const SizedBox.shrink(),
+                              if (_weeklyReviewEnabled &&
+                                  _visitedTabs.contains(_JournalTab.weekly))
+                                WeeklyReviewPage(
+                                  journalCubit: journalCubit,
+                                )
+                              else
+                                const SizedBox.shrink(),
+                            ],
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            );
+                  ],
+                ),
+              );
             },
           ),
         ),
@@ -622,90 +655,90 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-              Material(
-                color: colors.cardSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadii.card,
-                  side: BorderSide(
-                    color: colors.border.withValues(alpha: 0.45),
-                  ),
-                ),
-                child: InkWell(
-                  onTap: () => _pickDateRange(cubit),
-                  borderRadius: AppRadii.card,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.calendar_today_outlined,
-                          size: 16,
-                          color: ModuleColors.trade,
+                    Material(
+                      color: colors.cardSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.card,
+                        side: BorderSide(
+                          color: colors.border.withValues(alpha: 0.45),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          rangeLabel,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary,
+                      ),
+                      child: InkWell(
+                        onTap: () => _pickDateRange(cubit),
+                        borderRadius: AppRadii.card,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: 10,
                           ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: 16,
+                                color: ModuleColors.trade,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                rangeLabel,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    PopupMenuButton<_HeaderMenuAction>(
+                      tooltip: 'More',
+                      color: colors.cardSurface,
+                      surfaceTintColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.card,
+                        side: BorderSide(
+                          color: colors.border.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      icon: Icon(
+                        Icons.more_horiz_rounded,
+                        color: colors.textSecondary,
+                      ),
+                      onSelected: (action) async {
+                        switch (action) {
+                          case _HeaderMenuAction.import:
+                            await _import(cubit);
+                          case _HeaderMenuAction.export:
+                            await _exportCsv(cubit);
+                          case _HeaderMenuAction.openAnalysis:
+                            widget.onOpenAnalysis?.call();
+                          case _HeaderMenuAction.addFolder:
+                            await _addFolder();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: _HeaderMenuAction.import,
+                          child: Text('Import'),
+                        ),
+                        const PopupMenuItem(
+                          value: _HeaderMenuAction.export,
+                          child: Text('Export CSV'),
+                        ),
+                        if (widget.onOpenAnalysis != null)
+                          const PopupMenuItem(
+                            value: _HeaderMenuAction.openAnalysis,
+                            child: Text('Open Analysis'),
+                          ),
+                        const PopupMenuItem(
+                          value: _HeaderMenuAction.addFolder,
+                          child: Text('Add folder'),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              PopupMenuButton<_HeaderMenuAction>(
-                tooltip: 'More',
-                color: colors.cardSurface,
-                surfaceTintColor: Colors.transparent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadii.card,
-                  side: BorderSide(
-                    color: colors.border.withValues(alpha: 0.45),
-                  ),
-                ),
-                icon: Icon(
-                  Icons.more_horiz_rounded,
-                  color: colors.textSecondary,
-                ),
-                onSelected: (action) async {
-                  switch (action) {
-                    case _HeaderMenuAction.import:
-                      await _import(cubit);
-                    case _HeaderMenuAction.export:
-                      await _exportCsv(cubit);
-                    case _HeaderMenuAction.openAnalysis:
-                      widget.onOpenAnalysis?.call();
-                    case _HeaderMenuAction.addFolder:
-                      await _addFolder();
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: _HeaderMenuAction.import,
-                    child: Text('Import'),
-                  ),
-                  const PopupMenuItem(
-                    value: _HeaderMenuAction.export,
-                    child: Text('Export CSV'),
-                  ),
-                  if (widget.onOpenAnalysis != null)
-                    const PopupMenuItem(
-                      value: _HeaderMenuAction.openAnalysis,
-                      child: Text('Open Analysis'),
-                    ),
-                  const PopupMenuItem(
-                    value: _HeaderMenuAction.addFolder,
-                    child: Text('Add folder'),
-                  ),
-                ],
-              ),
                   ],
                 ),
               ),
@@ -733,8 +766,7 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
         title: name,
         metadata: {
           if (color != null)
-            'color':
-                '#${color.toARGB32().toRadixString(16).padLeft(8, '0')}',
+            'color': '#${color.toARGB32().toRadixString(16).padLeft(8, '0')}',
         },
       ),
     );
