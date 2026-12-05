@@ -999,7 +999,22 @@ class _MarketContentState extends ConsumerState<MarketContent> {
         title: 'Dashboard',
         subtitle: 'Overview',
         icon: Icons.home_rounded,
-        page: wrap(_dashboardPage),
+        page: wrap(Builder(
+          builder: (context) => AnimatedBuilder(
+            animation: _swipeController,
+            child: _dashboardPage,
+            builder: (context, child) {
+              final index = _swipeController.currentIndex;
+              final items = _swipeController.items;
+              return TickerMode(
+                enabled: index >= 0 &&
+                    index < items.length &&
+                    items[index].title == 'Dashboard',
+                child: child!,
+              );
+            },
+          ),
+        )),
         accentColor: accentColor,
       ),
       if (paperDesk != null)
