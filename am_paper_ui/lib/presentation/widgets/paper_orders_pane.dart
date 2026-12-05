@@ -146,9 +146,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
     final colors = context.colors;
     final totalPages = (totalItems / _pageSize).ceil().clamp(1, 0x7fffffff);
     final page = _page.clamp(0, totalPages - 1);
-    final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: colors.textSecondary,
-        );
+    final labelStyle = Theme.of(
+      context,
+    ).textTheme.labelSmall?.copyWith(color: colors.textSecondary);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
       child: Row(
@@ -209,15 +209,15 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
   List<_OrderRow> _todayRows(PaperOmsState state) {
     final timeFmt = DateFormat('HH:mm:ss');
     final shortFmt = DateFormat('h:mm a');
-    final today = state.orders.where((o) {
-      if (!o.isCreatedToday) return false;
-      return o.isFilled || o.isWorking || o.isRejected || o.isCancelled;
-    }).toList()
-      ..sort((a, b) {
-        final ac = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bc = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        return bc.compareTo(ac);
-      });
+    final today =
+        state.orders.where((o) {
+          if (!o.isCreatedToday) return false;
+          return o.isFilled || o.isWorking || o.isRejected || o.isCancelled;
+        }).toList()..sort((a, b) {
+          final ac = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final bc = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          return bc.compareTo(ac);
+        });
 
     return [
       for (final o in today)
@@ -307,10 +307,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
       ),
       child: Text(
         side,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: c,
-              fontWeight: FontWeight.w700,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.labelSmall?.copyWith(color: c, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -335,9 +334,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           Text(
             displayStatus,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: c,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: c,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -351,10 +350,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           child: Text(
             symbol,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
         const SizedBox(width: 6),
@@ -367,9 +365,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           child: Text(
             'NSE',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.colors.textSecondary,
-                  fontSize: 10,
-                ),
+              color: context.colors.textSecondary,
+              fontSize: 10,
+            ),
           ),
         ),
         const SizedBox(width: 4),
@@ -382,9 +380,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           child: Text(
             'CNC',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.colors.textSecondary,
-                  fontSize: 10,
-                ),
+              color: context.colors.textSecondary,
+              fontSize: 10,
+            ),
           ),
         ),
       ],
@@ -418,19 +416,21 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
               Container(
                 width: 6,
                 height: 6,
-                decoration:
-                    BoxDecoration(color: countColor, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: countColor,
+                  shape: BoxShape.circle,
+                ),
               ),
               const SizedBox(width: 6),
             ],
             Text(
               '$label $count',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected
-                        ? Colors.white
-                        : (countColor ?? colors.textSecondary),
-                  ),
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? Colors.white
+                    : (countColor ?? colors.textSecondary),
+              ),
             ),
           ],
         ),
@@ -443,8 +443,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
     final busy = state.submitting;
     if (o.isWorking) {
       return TextButton(
-        onPressed:
-            busy ? null : () => context.read<PaperOmsCubit>().cancel(o.orderId),
+        onPressed: busy
+            ? null
+            : () => context.read<PaperOmsCubit>().cancel(o.orderId),
         style: TextButton.styleFrom(
           foregroundColor: context.colors.statusError,
           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -479,8 +480,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
             child: const Text('Details'),
           ),
           TextButton(
-            onPressed:
-                widget.onReorder == null ? null : () => widget.onReorder!(o),
+            onPressed: widget.onReorder == null
+                ? null
+                : () => widget.onReorder!(o),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               minimumSize: Size.zero,
@@ -534,22 +536,24 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
               children: [
                 Text(
                   '${o.symbol.toUpperCase()} · ${o.side.toUpperCase()}',
-                  style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    ctx,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${o.orderType.toUpperCase()} · ${_statusBadgeFor(o)}',
-                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                  style: Theme.of(
+                    ctx,
+                  ).textTheme.bodySmall?.copyWith(color: colors.textSecondary),
                 ),
                 const SizedBox(height: 12),
                 if (o.isWorking)
                   ListTile(
-                    leading: Icon(Icons.cancel_outlined,
-                        color: colors.statusError),
+                    leading: Icon(
+                      Icons.cancel_outlined,
+                      color: colors.statusError,
+                    ),
                     title: const Text('Cancel'),
                     enabled: !busy,
                     onTap: busy
@@ -607,7 +611,10 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
   }
 
   Widget _buildTable(
-      BuildContext context, PaperOmsState state, List<_OrderRow> items) {
+    BuildContext context,
+    PaperOmsState state,
+    List<_OrderRow> items,
+  ) {
     final fmt = NumberFormat('#,##0.00');
     return PaginatedSortableTable<_OrderRow>(
       items: items,
@@ -679,7 +686,41 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
       metaStatus: r.displayStatus,
       timeLabel: r.timeLabelShort,
       onTap: () => _showActionsSheet(context, state, r.order),
+      onSwipeLeft: r.order.isWorking
+          ? () => _confirmCancel(context, state, r.order)
+          : null,
+      onSwipeRight: () => _showActionsSheet(context, state, r.order),
     );
+  }
+
+  Future<void> _confirmCancel(
+    BuildContext context,
+    PaperOmsState state,
+    OmsOrder order,
+  ) async {
+    if (state.submitting || !order.isWorking) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel order?'),
+        content: Text(
+          '${order.symbol} ${order.side} limit order will be cancelled.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cancel order'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await context.read<PaperOmsCubit>().cancel(order.orderId);
+    }
   }
 
   Widget _typeDropdown(BuildContext context) {
@@ -700,10 +741,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 10),
         items: [
           for (final t in _typeOptions)
-            t.toSimpleDropdownItem(
-              text: t == 'ALL' ? 'Type' : t,
-              fontSize: 12,
-            ),
+            t.toSimpleDropdownItem(text: t == 'ALL' ? 'Type' : t, fontSize: 12),
         ],
         onChanged: (v) {
           if (v == null) return;
@@ -782,8 +820,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
         _syncSearchIndex(all);
         final pending = all.where((r) => r.order.isWorking).length;
         final filled = all.where((r) => r.order.isFilled).length;
-        final failed =
-            all.where((r) => r.order.isRejected || r.order.isCancelled).length;
+        final failed = all
+            .where((r) => r.order.isRejected || r.order.isCancelled)
+            .length;
         final filtered = _applyFilters(all);
         final pageItems = _pageSlice(filtered);
 
@@ -801,7 +840,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                     onPressed: state.submitting
                         ? null
                         : () =>
-                            context.read<PaperOmsCubit>().cancelAllPending(),
+                              context.read<PaperOmsCubit>().cancelAllPending(),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -816,10 +855,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                   pending,
                   filled,
                   failed,
-                )) ...[
-                  chip,
-                  const SizedBox(width: 8),
-                ],
+                )) ...[chip, const SizedBox(width: 8)],
                 _typeDropdown(context),
                 if (_symbolQuery.isNotEmpty) ...[
                   const SizedBox(width: 8),
@@ -846,21 +882,21 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : state.ordersError != null
-                  ? Text(
-                      state.ordersError!,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: colors.statusError,
-                          ),
-                    )
-                  : Text(
-                      filtered.isEmpty && all.isNotEmpty
-                          ? 'No orders match filters.'
-                          : 'No orders today.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                    ),
+              ? Text(
+                  state.ordersError!,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: colors.statusError),
+                )
+              : Text(
+                  filtered.isEmpty && all.isNotEmpty
+                      ? 'No orders match filters.'
+                      : 'No orders today.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
+                ),
         );
 
         if (isMobile) {
