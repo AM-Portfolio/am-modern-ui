@@ -130,8 +130,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         widget.initialView != _selectedView) {
       setState(() => _selectedView = widget.initialView);
     }
-    if (widget.selectedPortfolioId != oldWidget.selectedPortfolioId &&
-        widget.selectedPortfolioId != null) {
+    if (widget.selectedPortfolioId != oldWidget.selectedPortfolioId) {
       _currentPortfolioId = widget.selectedPortfolioId;
       _currentPortfolioName = widget.selectedPortfolioName;
     }
@@ -314,6 +313,11 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
 
   Widget _buildFamilyAwareMobilePicker(List<TradePortfolioViewModel> source) {
     final hub = ref.watch(accountsHubProvider).asData?.value;
+    final familyByPortfolioId = <String, String?>{
+      for (final portfolio in hub?.portfolios ?? const [])
+        if ((portfolio.portfolioId?.trim().isNotEmpty ?? false))
+          portfolio.portfolioId!.trim(): portfolio.familyMemberId,
+    };
     final members = <({String id, String name})>[
       for (final m in hub?.familyMembers ?? const [])
         if ((m.id?.trim().isNotEmpty ?? false))
@@ -328,26 +332,8 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
       members.map((m) => (id: m.id, name: m.name)),
     );
     final filterKey = ref.watch(familyPortfolioFilterProvider);
-    final memberNameById = {for (final m in members) m.id: m.name};
-    final enriched = <TradePortfolioViewModel>[];
-    for (final p in source) {
-      final famId = p.familyMemberId?.trim();
-      final needsName = famId != null &&
-          famId.isNotEmpty &&
-          (p.familyMemberName == null || p.familyMemberName!.trim().isEmpty);
-      enriched.add(
-        needsName ? p.copyWith(familyMemberName: memberNameById[famId]) : p,
-      );
-    }
-    final portfolios = applyFamilyPortfolioFilter<TradePortfolioViewModel>(
-      items: enriched,
-      filterKey: filterKey,
-      showFamilyUi: showFamily,
-      familyMemberIdOf: (p) => p.familyMemberId,
-      familyMemberNameOf: (p) => p.familyMemberName,
-      baseNameOf: (p) => p.name,
-      copyWithName: (p, labeled) => p.copyWith(name: labeled),
-    );
+    final portfolios =
+        _filterTradePortfolios(source, members, filterKey, familyByPortfolioId);
 
     if (portfolios.isEmpty && !showFamily) return const SizedBox.shrink();
 
@@ -370,28 +356,54 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
       members: members,
       onFamilySelected: (key) {
         ref.read(familyPortfolioFilterProvider.notifier).select(key);
-        final next = applyFamilyPortfolioFilter<TradePortfolioViewModel>(
-          items: enriched,
-          filterKey: key,
-          showFamilyUi: showFamily,
-          familyMemberIdOf: (p) => p.familyMemberId,
-          familyMemberNameOf: (p) => p.familyMemberName,
-          baseNameOf: (p) => p.name,
-          copyWithName: (p, labeled) => p.copyWith(name: labeled),
-        );
         final id = _currentPortfolioId;
-        final stillValid =
-            id == null || id == 'all' || next.any((p) => p.id == id);
-        if (!stillValid && next.isNotEmpty) {
-          _onPortfolioSelected(next.first.id, next.first.name);
+        final staysInFamily = id == null ||
+            id == 'all' ||
+            matchesFamilyPortfolioFilter(
+              familyMemberId: portfolios
+                  .where((portfolio) => portfolio.id == id)
+                  .map((portfolio) => portfolio.familyMemberId)
+                  .firstOrNull,
+              filterKey: key,
+            );
+        if (!staysInFamily) {
+          _onPortfolioSelected(
+              'all',
+              allPortfoliosLabel(
+                filterKey: key,
+                memberName: members
+                    .where((member) => member.id == key)
+                    .map((member) => member.name)
+                    .firstOrNull,
+              ));
         }
       },
       layout: FamilyAwarePortfolioPickerLayout.row,
       compact: true,
       currentPortfolioId: currentId,
-      currentPortfolioName: currentName,
+      currentPortfolioName: currentId == 'all'
+          ? allPortfoliosLabel(
+              filterKey: filterKey,
+              memberName: members
+                  .where((member) => member.id == filterKey)
+                  .map((member) => member.name)
+                  .firstOrNull,
+            )
+          : currentName,
       portfolios: portfolios,
-      onPortfolioSelected: _onPortfolioSelected,
+      onPortfolioSelected: (id, name) {
+        if (id == 'all') {
+          setState(() {
+            _currentPortfolioId = 'all';
+            _currentPortfolioName = name;
+            _selectedView = MobileTradeViewType.portfolios;
+          });
+          widget.onPortfolioChanged?.call('all', name);
+          widget.onTabChanged?.call(MobileTradeViewType.portfolios.index);
+          return;
+        }
+        _onPortfolioSelected(id, name);
+      },
       idExtractor: (p) => p.id,
       nameExtractor: (p) => p.name,
       accentColor: ModuleColors.trade,
@@ -409,7 +421,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         return _buildPortfoliosView();
 
       case MobileTradeViewType.holdings:
-        if (_currentPortfolioId == null) {
+        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.holdings);
         }
         final paper =
@@ -428,7 +440,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         return holdings;
 
       case MobileTradeViewType.calendar:
-        if (_currentPortfolioId == null) {
+        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.calendar);
         }
         return TradeCalendarAnalyticsMobilePage(
@@ -443,7 +455,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         );
 
       case MobileTradeViewType.analysis:
-        if (_currentPortfolioId == null) {
+        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.analysis);
         }
         return TradeAnalysisPage(
@@ -452,7 +464,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         );
 
       case MobileTradeViewType.addTrade:
-        if (_currentPortfolioId == null) {
+        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.addTrade);
         }
         final tradeControllerCubitAsync =
@@ -510,8 +522,31 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
             data: (portfolios) {
               final omsCubit = ref.watch(omsCubitProvider).asData?.value;
               final paper = omsCubit?.state.paperWallet;
+              final hub = ref.watch(accountsHubProvider).asData?.value;
+              final filterKey = ref.watch(familyPortfolioFilterProvider);
+              final members = <({String id, String name})>[
+                for (final member in hub?.familyMembers ?? const [])
+                  if ((member.id?.trim().isNotEmpty ?? false))
+                    (
+                      id: member.id!.trim(),
+                      name: (member.name?.trim().isNotEmpty ?? false)
+                          ? member.name!.trim()
+                          : member.id!.trim(),
+                    ),
+              ];
+              final familyByPortfolioId = <String, String?>{
+                for (final item in hub?.portfolios ?? const [])
+                  if ((item.portfolioId?.trim().isNotEmpty ?? false))
+                    item.portfolioId!.trim(): item.familyMemberId,
+              };
+              final visiblePortfolios = _filterTradePortfolios(
+                mergePaperWallet(portfolios, paper),
+                members,
+                filterKey,
+                familyByPortfolioId,
+              );
               return TradePortfolioDiscoveryTemplate(
-                portfolios: mergePaperWallet(portfolios, paper),
+                portfolios: visiblePortfolios,
                 isLoading: false,
                 hasPaperWallet: paper != null,
                 onPortfolioSelected: (portfolio) {
@@ -533,6 +568,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                       if (service == null) {
                         throw Exception('Portfolio service not ready');
                       }
+
                       final request = PortfolioUpdateRequestDto(
                         name: name,
                         description: desc,
@@ -630,7 +666,8 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                   );
                   if (confirm == true && mounted) {
                     try {
-                      final service = await ref.read(portfolioServiceProvider.future);
+                      final service =
+                          await ref.read(portfolioServiceProvider.future);
                       if (!mounted) return;
                       await service.deletePortfolio(
                         portfolio.id,
@@ -681,6 +718,40 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
           );
         },
       );
+
+  List<TradePortfolioViewModel> _filterTradePortfolios(
+    List<TradePortfolioViewModel> source,
+    List<({String id, String name})> members,
+    String filterKey,
+    Map<String, String?> familyByPortfolioId,
+  ) {
+    final memberNames = {for (final member in members) member.id: member.name};
+    final enriched = source.map((portfolio) {
+      final candidateId =
+          (portfolio.familyMemberId ?? familyByPortfolioId[portfolio.id])
+              ?.trim();
+      final valid = candidateId != null && memberNames.containsKey(candidateId);
+      return portfolio.copyWith(
+        clearFamilyMember: !valid,
+        familyMemberId: valid ? candidateId : null,
+        familyMemberName: valid
+            ? ((portfolio.familyMemberName?.trim().isNotEmpty ?? false)
+                ? portfolio.familyMemberName!.trim()
+                : memberNames[candidateId])
+            : null,
+      );
+    }).toList();
+    return applyFamilyPortfolioFilter<TradePortfolioViewModel>(
+      items: enriched,
+      filterKey: filterKey,
+      showFamilyUi: members.isNotEmpty,
+      familyMemberIdOf: (portfolio) => portfolio.familyMemberId,
+      familyMemberNameOf: (portfolio) => portfolio.familyMemberName,
+      baseNameOf: (portfolio) => portfolio.name,
+      copyWithName: (portfolio, name) => portfolio.copyWith(name: name),
+      alwaysKeep: (portfolio) => portfolio.id == 'all',
+    );
+  }
 
   /// Build prompt to select a portfolio
   Widget _buildSelectPortfolioPrompt(MobileTradeViewType viewType) => Center(
