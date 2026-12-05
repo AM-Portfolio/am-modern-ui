@@ -269,6 +269,18 @@ String omsRejectMessage(String? code) {
       return 'Live broker orders are not enabled.';
     case 'VALIDATION':
       return 'Check price / quantity fields.';
+    case 'INVALID_EDIT':
+      return 'This order edit is invalid.';
+    case 'INVALID_PRICE':
+      return 'Enter a valid positive limit price.';
+    case 'INVALID_QUANTITY':
+      return 'Enter a valid whole-number quantity.';
+    case 'ORDER_NOT_EDITABLE':
+      return 'This order can no longer be edited.';
+    case 'CONFLICT':
+      return 'The order changed. Refresh and try again.';
+    case 'IDEMPOTENCY_CONFLICT':
+      return 'This edit request was already used with different values.';
     case 'JOURNAL_UNAVAILABLE':
       return 'Trade journal unavailable — try again shortly.';
     case 'SERVICE_UNAVAILABLE':

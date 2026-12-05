@@ -15,6 +15,7 @@ class PaperOrderMobileCard extends StatelessWidget {
     required this.statusColor,
     required this.metaStatus,
     required this.timeLabel,
+    required this.orderId,
     this.onTap,
     this.enableSwipe = false,
     this.onCancel,
@@ -34,6 +35,7 @@ class PaperOrderMobileCard extends StatelessWidget {
   /// Raw display status for the meta line (OPEN / FILLED / …).
   final String metaStatus;
   final String timeLabel;
+  final String orderId;
   final VoidCallback? onTap;
   final bool enableSwipe;
   final VoidCallback? onCancel;
@@ -159,7 +161,7 @@ class PaperOrderMobileCard extends StatelessWidget {
     );
     if (!enableSwipe) return card;
     return Dismissible(
-      key: ValueKey('$symbol-$orderType-$timeLabel'),
+      key: ValueKey(orderId),
       direction: DismissDirection.horizontal,
       background: _SwipeAction(
           color: colors.statusError,

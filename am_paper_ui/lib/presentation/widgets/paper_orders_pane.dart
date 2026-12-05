@@ -679,6 +679,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
       statusColor: _badgeColor(context, r.statusBadge),
       metaStatus: r.displayStatus,
       timeLabel: r.timeLabelShort,
+      orderId: r.order.orderId,
       onTap: () => _showActionsSheet(context, state, r.order),
       enableSwipe: MediaQuery.sizeOf(context).width < 720 && r.order.isWorking,
       onCancel: () => context.read<PaperOmsCubit>().cancel(r.order.orderId),

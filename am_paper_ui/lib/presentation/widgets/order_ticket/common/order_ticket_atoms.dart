@@ -626,12 +626,12 @@ class OrderTicketCheckFieldRow extends StatelessWidget {
                 ),
           ),
         ),
-        Opacity(
-          opacity: checked ? 1 : 0.4,
-          child: IgnorePointer(
-            ignoring: !checked,
-            child: Flexible(
-              fit: FlexFit.loose,
+        Flexible(
+          fit: FlexFit.loose,
+          child: Opacity(
+            opacity: checked ? 1 : 0.4,
+            child: IgnorePointer(
+              ignoring: !checked,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 132, maxWidth: 168),
                 child: OrderTicketPriceStepper(

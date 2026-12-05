@@ -88,6 +88,11 @@ class OrderTicketController extends ChangeNotifier {
     orderType = order.orderType;
     qty.text = order.quantity;
     limit.text = order.limitPrice ?? '';
+    if (order.orderType == 'SUPER') {
+      useLimit =
+          order.limitPrice != null && order.limitPrice!.trim().isNotEmpty;
+      entryType = useLimit ? 'LIMIT' : 'MARKET';
+    }
     bookProfitsOpen = !compact;
     loadQuote(order.symbol);
   }

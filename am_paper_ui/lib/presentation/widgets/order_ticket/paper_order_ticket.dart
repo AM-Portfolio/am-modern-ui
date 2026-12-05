@@ -71,7 +71,9 @@ class _PaperOrderTicketState extends State<PaperOrderTicket> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _controller.loadFavorite(context);
+      if (widget.editOrder == null) {
+        _controller.loadFavorite(context);
+      }
     });
   }
 

@@ -596,7 +596,7 @@ class ApiClient {
     }, retryOnTimeout: false);
   }
 
-  /// Make DELETE request
+  /// Make PATCH request
   Future<T> patch<T>(
     String endpoint, {
     required T Function(dynamic data) parser,
@@ -607,13 +607,14 @@ class ApiClient {
     Duration? timeout,
   }) async {
     final effectiveTimeout = timeout ?? defaultTimeout;
-    return _requestWithRetry((_) async {
+    return _requestWithRetry((attempt) async {
       final uri = _buildUri(endpoint, queryParams: queryParams);
       final requestHeaders = await _createHeaders(
         additionalHeaders: headers,
         requireAuth: requireAuth,
       );
       try {
+        final stopwatch = Stopwatch()..start();
         final response = await _client
             .patch(
               uri,
@@ -621,6 +622,22 @@ class ApiClient {
               body: body != null ? jsonEncode(body) : null,
             )
             .timeout(effectiveTimeout);
+        stopwatch.stop();
+        ServiceRegistry.telemetry.recordApi(
+          category,
+          'PATCH',
+          uri.path,
+          response.statusCode,
+          duration: stopwatch.elapsed,
+          extra: {'full_url': uri.toString(), 'attempt': attempt},
+        );
+        ProductTelemetry.instance.apiTiming(
+          method: 'PATCH',
+          path: uri.path,
+          status: response.statusCode,
+          durationMs: stopwatch.elapsedMilliseconds,
+          category: category,
+        );
         return _handleResponse(response, parser);
       } catch (e) {
         if (e is ApiException) rethrow;
