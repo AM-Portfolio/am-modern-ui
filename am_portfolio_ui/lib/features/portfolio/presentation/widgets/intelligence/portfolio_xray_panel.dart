@@ -15,7 +15,6 @@ import '../../../internal/domain/entities/portfolio_intelligence.dart';
 import '../../../internal/data/dtos/accounts_hub_dto.dart';
 import '../../../providers/accounts_hub_provider.dart';
 import '../../../providers/portfolio_intelligence_providers.dart';
-import '../../../providers/portfolio_providers.dart';
 import '../../cubit/portfolio_analytics_cubit.dart';
 import '../../cubit/portfolio_analytics_state.dart';
 import '../../cubit/portfolio_cubit.dart';
@@ -23,8 +22,8 @@ import '../../cubit/portfolio_state.dart';
 import 'intelligence_currency.dart';
 import 'intelligence_donut.dart';
 import 'intelligence_glass_card.dart';
-import 'xray_class_add_sheet.dart';
 import 'xray_display_name.dart';
+import 'xray_holdings_overlay_sheet.dart';
 
 export 'xray_display_name.dart' show xrayDisplayName;
 
@@ -706,6 +705,9 @@ class _PortfolioXrayPanelState extends ConsumerState<PortfolioXrayPanel>
         final active = _activeIndex(weights);
 
         final body = _XrayBody(
+          portfolioId: widget.portfolioId,
+          // ignore: deprecated_member_use_from_same_package
+          hasHoldingsOverride: widget.holdingsOverride != null,
           weights: weights,
           tab: _tab,
           expandedId: _expandedId,
@@ -780,6 +782,7 @@ class _PortfolioXrayPanelState extends ConsumerState<PortfolioXrayPanel>
 
 class _XrayBody extends StatelessWidget {
   const _XrayBody({
+    required this.portfolioId,
     required this.weights,
     required this.tab,
     required this.expandedId,
@@ -804,6 +807,7 @@ class _XrayBody extends StatelessWidget {
     required this.onDonutSide,
     required this.showTabsInBody,
     required this.tabs,
+    this.hasHoldingsOverride = false,
     this.fillHeight = true,
     this.sideBySide = false,
     this.mobileShowList = false,
@@ -811,6 +815,8 @@ class _XrayBody extends StatelessWidget {
     this.accentColor,
   });
 
+  final String portfolioId;
+  final bool hasHoldingsOverride;
   final List<XrayWeight> weights;
   final int tab;
   final String? expandedId;
@@ -884,6 +890,18 @@ class _XrayBody extends StatelessWidget {
             expanded: expandedId == w.name,
             onSelect: () => onSelect(w.name),
             onExpand: () => onExpand(w.name),
+            onOpenMore: () => showXrayHoldingsDrilldown(
+              context: context,
+              portfolioId: portfolioId,
+              weight: w,
+              tab: tab,
+              color: color,
+              groupPct: w.weightPct,
+              initialHoldings: resolved.holdings,
+              hasHoldingsOverride: hasHoldingsOverride,
+              accentColor: accentColor,
+              filterLiveHoldings: (all) => _holdingsFromList(all, w).holdings,
+            ),
             holdings: resolved.holdings,
             emptyMessage: resolved.emptyMessage,
             groupPct: w.weightPct,
@@ -1103,10 +1121,15 @@ class _XrayBody extends StatelessWidget {
 
   ({List<PortfolioHolding> holdings, String emptyMessage}) _holdingsFor(
     XrayWeight weight,
+  ) =>
+      _holdingsFromList(holdings, weight);
+
+  ({List<PortfolioHolding> holdings, String emptyMessage}) _holdingsFromList(
+    List<PortfolioHolding>? all,
+    XrayWeight weight,
   ) {
     const noHoldings = 'No holdings for this group';
     const capUnavailable = 'Cap breakdown unavailable';
-    final all = holdings;
     if (all == null || all.isEmpty) {
       return (holdings: const [], emptyMessage: noHoldings);
     }
@@ -1344,6 +1367,7 @@ class _WeightBar extends StatelessWidget {
     required this.expanded,
     required this.onSelect,
     required this.onExpand,
+    required this.onOpenMore,
     required this.holdings,
     required this.groupPct,
     this.emptyMessage = 'No holdings for this group',
@@ -1357,28 +1381,10 @@ class _WeightBar extends StatelessWidget {
   final bool expanded;
   final VoidCallback onSelect;
   final VoidCallback onExpand;
+  final VoidCallback onOpenMore;
   final List<PortfolioHolding> holdings;
   final double groupPct;
   final String emptyMessage;
-
-  void _openMore(BuildContext context) {
-    final label = xrayDisplayName(weight.name);
-    showIntelligenceSheet(
-      context: context,
-      title: label,
-      subtitle:
-          '${holdings.length} holdings · ${weight.weightPct.toStringAsFixed(1)}% · ${formatIntelligenceCompactInr(weight.valueInr)}',
-      body: SizedBox(
-        height: 420,
-        child: _HoldingsTable(
-          holdings: holdings,
-          groupPct: groupPct,
-          color: color,
-          scrollable: true,
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1515,7 +1521,7 @@ class _WeightBar extends StatelessWidget {
                     const SizedBox(height: 8),
                     IntelligenceTextLink(
                       label: '+${holdings.length - 5} more',
-                      onPressed: () => _openMore(context),
+                      onPressed: onOpenMore,
                     ),
                   ],
                 ],

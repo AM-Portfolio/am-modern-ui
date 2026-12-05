@@ -1,4 +1,4 @@
-﻿library am_design_system;
+library am_design_system;
 
 // ============================================================================
 // CORE LAYER - Foundation
@@ -90,6 +90,7 @@ export 'shared/widgets/navigation/sync_quick_actions_control.dart';
 export 'shared/widgets/navigation/swipeable_page_view.dart';
 export 'shared/widgets/navigation/sidebar_selector.dart';
 export 'shared/widgets/scaffold/unified_sidebar_scaffold.dart';
+export 'shared/widgets/scaffold/scoped_content_overlay.dart';
 
 // --- Layouts ---
 export 'shared/widgets/layouts/am_adaptive_layout.dart';
