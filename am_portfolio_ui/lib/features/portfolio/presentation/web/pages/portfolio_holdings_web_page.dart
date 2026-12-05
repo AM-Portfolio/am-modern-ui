@@ -9,7 +9,6 @@ import '../../../internal/domain/entities/portfolio_holding.dart';
 import '../../../providers/portfolio_providers.dart';
 import '../mappers/advanced_holding_row_mapper.dart';
 import '../widgets/cas_asset_class_filter.dart';
-import '../widgets/cas_folio_panel.dart';
 import '../widgets/nps_status_banner.dart';
 
 /// Portfolio Holdings tab — advanced DS template + portfolio holdings API.
@@ -124,7 +123,6 @@ class _PortfolioHoldingsWebPageState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const NpsStatusBanner(),
-            CasFolioPanel(portfolioId: activePortfolioId),
             Expanded(
               child: AdvancedHoldingsTemplate(
                 holdings: rows,
