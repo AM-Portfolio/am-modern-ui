@@ -2,6 +2,7 @@ import 'package:am_portfolio_ui/features/portfolio/internal/domain/entities/port
 import 'package:am_trade_ui/features/trade/internal/data/dtos/trade_portfolio_dto.dart';
 import 'package:am_trade_ui/features/trade/internal/data/portfolio_book_merge.dart';
 import 'package:am_trade_ui/features/trade/presentation/models/visible_trade_portfolios.dart';
+import 'package:am_trade_ui/features/trade/presentation/models/trade_portfolio_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -40,12 +41,27 @@ void main() {
         {'portfolioId': 'all', 'portfolioName': 'All Portfolios'},
       ]);
 
-      expect(books.map((book) => book.portfolioId), ['broker-1', 'email-1', 'paper-1']);
+      expect(books.map((book) => book.portfolioId),
+          ['broker-1', 'email-1', 'paper-1']);
       expect(books.map((book) => book.name), [
         'MCP-UC-A-Broker',
         'MCP-UC-B-Email',
         'Paper OMS test',
       ]);
+    });
+
+    test('portfolio service books preserve family ownership', () {
+      final books = parsePortfolioServiceBooks([
+        {
+          'portfolioId': 'family-book',
+          'portfolioName': 'Dhan',
+          'familyMemberId': 'member-1',
+          'familyMemberName': 'Sam Member',
+        },
+      ]);
+
+      expect(books.single.familyMemberId, 'member-1');
+      expect(books.single.familyMemberName, 'Sam Member');
     });
 
     test('trade metrics win when the same id is on both lists', () {
@@ -156,7 +172,8 @@ void main() {
   });
 
   group('visible trade portfolios', () {
-    test('shell paper book and the open url stay visible before trade rows', () {
+    test('shell paper book and the open url stay visible before trade rows',
+        () {
       final visible = mergeVisibleTradePortfolios(
         trade: const [],
         shell: const [
@@ -178,6 +195,22 @@ void main() {
         'broker-1',
       ]);
       expect(visible.first.name, 'Paper');
+    });
+
+    test('trade family ownership overrides missing shell metadata', () {
+      final visible = mergeVisibleTradePortfolios(
+        trade: const [
+          TradePortfolioViewModel(
+            id: 'family-book',
+            name: 'Dhan',
+            familyMemberId: 'member-1',
+            familyMemberName: 'Sam Member',
+          ),
+        ],
+      );
+
+      expect(visible.single.familyMemberId, 'member-1');
+      expect(visible.single.familyMemberName, 'Sam Member');
     });
   });
 }

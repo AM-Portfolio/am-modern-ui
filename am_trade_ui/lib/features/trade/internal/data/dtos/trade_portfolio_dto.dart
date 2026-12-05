@@ -10,6 +10,8 @@ class TradePortfolioDto {
     required this.portfolioId,
     this.name,
     this.ownerId,
+    this.familyMemberId,
+    this.familyMemberName,
     this.totalValue,
     this.totalGainLoss,
     this.totalGainLossPercentage,
@@ -31,16 +33,18 @@ class TradePortfolioDto {
       final metrics = json['metrics'] as Map<String, dynamic>;
       // Copy json to avoid modifying the original unmodifiable map
       final modifiedJson = Map<String, dynamic>.from(json);
-      
+
       modifiedJson['totalTrades'] ??= metrics['totalTrades'];
       modifiedJson['netProfitLoss'] ??= metrics['netProfitLoss'];
-      modifiedJson['netProfitLossPercentage'] ??= metrics['netProfitLossPercentage'];
+      modifiedJson['netProfitLossPercentage'] ??=
+          metrics['netProfitLossPercentage'];
       modifiedJson['winRate'] ??= metrics['winRate'];
       modifiedJson['winningTrades'] ??= metrics['winningTrades'];
       modifiedJson['losingTrades'] ??= metrics['losingTrades'];
       modifiedJson['openPositions'] ??= metrics['openPositions'];
-      
-      modifiedJson['totalValue'] ??= json['currentCapital'] ?? metrics['totalValue'];
+
+      modifiedJson['totalValue'] ??=
+          json['currentCapital'] ?? metrics['totalValue'];
       // Do NOT seed Live P&L from realized netProfitLoss — that made open-only
       // mail books look like Live ₹0 before am-portfolio / holdings heal runs.
       modifiedJson['totalGainLoss'] ??=
@@ -48,7 +52,7 @@ class TradePortfolioDto {
       modifiedJson['totalGainLossPercentage'] ??=
           metrics['totalGainLossPercentage'] ??
               metrics['unrealizedProfitLossPercentage'];
-      
+
       return _$TradePortfolioDtoFromJson(modifiedJson);
     }
     return _$TradePortfolioDtoFromJson(json);
@@ -57,6 +61,8 @@ class TradePortfolioDto {
   final String portfolioId;
   final String? name;
   final String? ownerId;
+  final String? familyMemberId;
+  final String? familyMemberName;
   final double? totalValue;
   final double? totalGainLoss;
   final double? totalGainLossPercentage;
@@ -81,7 +87,8 @@ class TradePortfolioDto {
 class TradePortfolioListDto {
   const TradePortfolioListDto({required this.portfolios, this.totalCount});
 
-  factory TradePortfolioListDto.fromJson(Map<String, dynamic> json) => _$TradePortfolioListDtoFromJson(json);
+  factory TradePortfolioListDto.fromJson(Map<String, dynamic> json) =>
+      _$TradePortfolioListDtoFromJson(json);
 
   final List<TradePortfolioDto> portfolios;
   final int? totalCount;

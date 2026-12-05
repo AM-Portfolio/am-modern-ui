@@ -10,14 +10,12 @@ bool _isDemoBookName(String? name) {
 /// Trade `GET /v1/portfolio-summary/by-owner` hides PAPER books unless asked.
 String withIncludePaper(String uri) {
   final parsed = Uri.parse(uri);
-  return parsed
-      .replace(
-        queryParameters: {
-          ...parsed.queryParameters,
-          'includePaper': 'true',
-        },
-      )
-      .toString();
+  return parsed.replace(
+    queryParameters: {
+      ...parsed.queryParameters,
+      'includePaper': 'true',
+    },
+  ).toString();
 }
 
 /// Books from portfolio `GET /v1/portfolios/list` (broker, email, paper).
@@ -46,6 +44,8 @@ List<TradePortfolioDto> parsePortfolioServiceBooks(dynamic data) {
         portfolioId: id,
         name: name,
         ownerId: map['ownerId']?.toString(),
+        familyMemberId: map['familyMemberId']?.toString(),
+        familyMemberName: map['familyMemberName']?.toString(),
         description: map['description']?.toString(),
       ),
     );
@@ -90,10 +90,13 @@ TradePortfolioListDto mergePortfolioBooks(
             portfolioId: personalId,
             name: row.name ?? _demoDisplayName,
             ownerId: row.ownerId ?? shellDemo.ownerId,
+            familyMemberId: row.familyMemberId ?? shellDemo.familyMemberId,
+            familyMemberName:
+                row.familyMemberName ?? shellDemo.familyMemberName,
             totalValue: row.totalValue ?? shellDemo.totalValue,
             totalGainLoss: row.totalGainLoss ?? shellDemo.totalGainLoss,
-            totalGainLossPercentage:
-                row.totalGainLossPercentage ?? shellDemo.totalGainLossPercentage,
+            totalGainLossPercentage: row.totalGainLossPercentage ??
+                shellDemo.totalGainLossPercentage,
             holdingsCount: row.holdingsCount ?? shellDemo.holdingsCount,
             description: row.description ?? shellDemo.description,
             lastUpdated: row.lastUpdated ?? shellDemo.lastUpdated,
