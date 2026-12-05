@@ -385,29 +385,35 @@ extension _ManualBasketCreatorPageLayouts on _ManualBasketCreatorPageState {
   // ---------------------------------------------------------------------------
   Widget _buildDesktopTableHeader(BuildContext context, ThemeData theme) {
     Widget cell(String label, int flex,
-            {TextAlign align = TextAlign.left}) =>
-        Expanded(
-          flex: flex,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                  color: context.textSecondary,
-                  fontWeight: FontWeight.bold),
-              textAlign: align,
-            ),
-          ),
-        );
+        {TextAlign align = TextAlign.left, String? tooltip}) {
+      final content = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+              color: context.textSecondary,
+              fontWeight: FontWeight.bold),
+          textAlign: align,
+        ),
+      );
+      return Expanded(
+        flex: flex,
+        child: tooltip != null
+            ? Tooltip(message: tooltip, child: content)
+            : content,
+      );
+    }
 
     return Container(
       height: 48,
       color: context.backgroundColor,
       child: Row(children: [
         cell('Asset', 22),
-        Tooltip(
-          message: 'Allocation % = value from your holdings in this basket ÷ budget',
-          child: cell('Allocation\n(Target | of budget)', 10),
+        cell(
+          'Allocation\n(Target | of budget)',
+          10,
+          tooltip:
+              'Allocation % = value from your holdings in this basket ÷ budget',
         ),
         cell('Your Holding\n(Units | Value)', 16),
         cell('In Basket\n(Units)', 16),
