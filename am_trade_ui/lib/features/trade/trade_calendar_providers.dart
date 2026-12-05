@@ -33,6 +33,7 @@ final tradeCalendarCubitProvider = FutureProvider.family<TradeCalendarCubit, Str
       // Only refresh if the calendar is already loaded to prevent unwanted API calls
       // on calendar init
       if (cubit.isLoaded) {
+        cubit.invalidateLatestActivity(portfolioId);
         cubit.refresh(portfolioId: portfolioId, forceReload: true);
       }
     }

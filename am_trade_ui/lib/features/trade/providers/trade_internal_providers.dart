@@ -191,6 +191,15 @@ final tradeHoldingsStreamProvider =
     // Never block the spinner on am-portfolio — show Trade rows first.
     yield base;
 
+    // Flat 0.0 from collapsed quotes is not a real day signal.
+    final needsOverlay = base.holdings.any(
+      (h) =>
+          h.todayProfitLoss == null ||
+          h.todayProfitLossPercentage == null ||
+          (h.todayProfitLoss == 0 && h.todayProfitLossPercentage == 0),
+    );
+    if (!needsOverlay) continue;
+
     try {
       final overviewDs = await ref
           .read(portfolioOverviewDataSourceProvider.future)
@@ -199,15 +208,6 @@ final tradeHoldingsStreamProvider =
           .getHoldingDayOverlays(portfolioId)
           .timeout(const Duration(seconds: 4), onTimeout: () => const {});
       if (overlays.isEmpty) continue;
-
-      // Flat 0.0 from collapsed quotes is not a real day signal — still overlay.
-      final needsOverlay = base.holdings.any(
-        (h) =>
-            h.todayProfitLoss == null ||
-            h.todayProfitLossPercentage == null ||
-            (h.todayProfitLoss == 0 && h.todayProfitLossPercentage == 0),
-      );
-      if (!needsOverlay) continue;
 
       yield TradeHoldingsViewModel(
         portfolioId: base.portfolioId,

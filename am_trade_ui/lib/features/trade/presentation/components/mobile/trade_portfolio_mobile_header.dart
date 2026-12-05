@@ -14,6 +14,7 @@ class TradePortfolioMobileHeader extends StatelessWidget {
     required this.avgWinRate,
     super.key,
     this.onRefresh,
+    this.liveSummaryPending = false,
   });
 
   final int portfolioCount;
@@ -24,6 +25,7 @@ class TradePortfolioMobileHeader extends StatelessWidget {
   final double totalUnrealizedPnL;
   final double avgWinRate;
   final VoidCallback? onRefresh;
+  final bool liveSummaryPending;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +62,7 @@ class TradePortfolioMobileHeader extends StatelessWidget {
               child: _buildMetricColumn(
                 icon: Icons.account_balance_wallet_rounded,
                 label: 'Value',
-                value: '₹${_formatNum(totalValue)}',
+                value: liveSummaryPending ? '…' : '₹${_formatNum(totalValue)}',
                 color: context.statusInfo,
                 muted: muted,
               ),
@@ -83,8 +85,9 @@ class TradePortfolioMobileHeader extends StatelessWidget {
                     ? Icons.show_chart_rounded
                     : Icons.trending_down_rounded,
                 label: 'Live P&L',
-                value:
-                    '${totalUnrealizedPnL >= 0 ? '+' : ''}₹${_formatNum(totalUnrealizedPnL)}',
+                value: liveSummaryPending
+                    ? '…'
+                    : '${totalUnrealizedPnL >= 0 ? '+' : ''}₹${_formatNum(totalUnrealizedPnL)}',
                 color: liveColor,
                 muted: muted,
               ),

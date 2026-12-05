@@ -446,7 +446,10 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
 
   /// Resolve latest trade year/month without loading calendar data.
   /// Falls back to wall-clock now when the portfolio has no trades or the call fails.
-  Future<CalendarOpenTarget> resolveLatestOpenTarget({required String portfolioId}) async {
+  Future<CalendarOpenTarget> resolveLatestOpenTarget({
+    required String portfolioId,
+    String? userId,
+  }) async {
     AppLogger.methodEntry('resolveLatestOpenTarget', tag: 'TradeCalendarCubit', params: {
       'portfolioId': portfolioId,
     });
@@ -456,7 +459,7 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
     var month = now.month;
 
     try {
-      final latest = await _getCalendarLatestActivity(portfolioId);
+      final latest = await _getCalendarLatestActivity(portfolioId, userId: userId);
       if (latest != null) {
         if (latest.year > now.year) {
           year = now.year;
@@ -476,6 +479,10 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
     }
 
     return CalendarOpenTarget(year: year, month: month);
+  }
+
+  void invalidateLatestActivity(String portfolioId) {
+    _getCalendarLatestActivity.invalidate(portfolioId);
   }
 
   /// Resolve latest trade year/month, open yearly view there, and return the target.

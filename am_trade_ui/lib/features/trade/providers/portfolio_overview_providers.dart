@@ -6,7 +6,6 @@ import '../internal/data/datasources/portfolio_overview_data_source.dart';
 import '../internal/data/dtos/portfolio_summary_response_dto.dart';
 import '../internal/domain/entities/trade_controller_entities.dart';
 import '../internal/domain/entities/trade_holding.dart';
-import '../internal/domain/entities/trade_portfolio.dart';
 import '../presentation/models/trade_portfolio_view_model.dart';
 import 'portfolio_bridge_providers.dart';
 import 'trade_internal_providers.dart';
@@ -39,149 +38,100 @@ final portfolioLiveSummaryProvider =
   return dataSource.getPortfolioSummary(portfolioId);
 });
 
-/// The enriched portfolio list — stitches together:
-///   - Realized metrics (Win Rate, Net P&L) from am-trade-management
-///   - Live Unrealized metrics (Portfolio Value, Live Gain/Loss) from am-portfolio
-///
-/// ## Data Flow
-/// ```
-/// am-trade-management  ──────────────────────────────────►  Realized: winRate, netProfitLoss
-///                                                              (correct at 0 when no closed trades)
-///
-/// am-portfolio  ─────────────────────────────────────────►  Unrealized: totalValue, totalGainLoss
-///                                                              (live, ticking every ~30s)
-///                                          │
-///                                          ▼
-///                              enrichedTradePortfoliosProvider
-///                                (merges both into TradePortfolioViewModel)
-///                                          │
-///                                          ▼
-///                              TradePortfolioDiscoveryTemplate
-/// ```
-///
-/// ## Failure Isolation
-/// If am-portfolio is down, the Trade dashboard still renders fully using
-/// only realized data. The Live Gain/Loss will show ₹0.00, but the card
-/// will not crash, not show an error screen, and not block navigation.
-///
-/// This is enforced by the `catchError` on each `portfolioLiveSummaryProvider`
-/// call and the null-safe `_mergeViewModel` function.
-///
-/// ## Progressive emission
-/// Cards that need healing can take tens of seconds (summary retry, overlays,
-/// holdings). The list is emitted as soon as the summaries are merged, then
-/// re-emitted each time one card finishes healing, so complete cards render
-/// without waiting for the slowest one.
+/// Shows realized portfolio data as soon as it arrives and enriches each card
+/// independently with live summary data.
 final enrichedTradePortfoliosProvider =
     StreamProvider<List<TradePortfolioViewModel>>((ref) async* {
-  // Step 1: Realized trade portfolios (required). Timeout so the page cannot
-  // sit on skeletons forever if the trade API hangs.
-  final TradePortfolioList tradePortfolioList;
-  try {
-    tradePortfolioList = await ref
-        .watch(tradePortfoliosProvider.future)
-        .timeout(const Duration(seconds: 20));
-  } on TimeoutException {
-    throw Exception('Timed out loading trade portfolios');
-  }
+  final tradePortfolioList = await ref
+      .watch(tradePortfoliosProvider.future)
+      .timeout(
+        const Duration(seconds: 20),
+        onTimeout: () => throw Exception('Timed out loading trade portfolios'),
+      );
+  if (!ref.mounted) return;
 
-  if (tradePortfolioList.portfolios.isEmpty) {
-    yield const <TradePortfolioViewModel>[];
+  final realized = TradePortfolioViewModel.fromEntityList(
+    tradePortfolioList.portfolios,
+  );
+  if (realized.isEmpty) {
+    yield const [];
     return;
   }
 
-  final realized = tradePortfolioList.portfolios
-      .map(TradePortfolioViewModel.fromEntity)
-      .toList();
+  final cards = [
+    for (final card in realized) card.copyWith(isLiveSummaryLoading: true),
+  ];
+  yield List.unmodifiable(cards);
+  if (!ref.mounted) return;
 
-  // Step 2: Live am-portfolio summaries — fail open, never block the landing.
-  // Call the data source directly (with timeouts) instead of watching
-  // portfolioLiveSummaryProvider.future per id, which can leave this provider
-  // in AsyncLoading indefinitely when any child hangs.
-  PortfolioOverviewDataSource? dataSource;
+  final PortfolioOverviewDataSource dataSource;
   try {
     dataSource = await ref
         .watch(portfolioOverviewDataSourceProvider.future)
         .timeout(const Duration(seconds: 8));
   } catch (_) {
-    yield realized;
+    if (ref.mounted) yield realized;
     return;
   }
+  if (!ref.mounted) return;
 
-  // Per-id timeout only — a batch timeout used to null *all* summaries when one
-  // slow portfolio exceeded the budget (Zerodha stayed ₹0 while Demo kept ledger value).
-  final ds = dataSource!;
-  final summaries = await Future.wait<PortfolioSummaryResponseDto?>(
-    tradePortfolioList.portfolios.map((portfolio) async {
-      try {
-        return await ds
-            .getPortfolioSummary(portfolio.id)
-            .timeout(const Duration(seconds: 20));
-      } catch (_) {
-        return null;
-      }
-    }),
-  );
-
-  final merged = [
+  final updates = Stream.fromFutures([
     for (var i = 0; i < realized.length; i++)
-      mergeTradePortfolioWithLiveSummary(realized[i], summaries[i]),
-  ];
+      _loadLivePortfolio(ref, dataSource, realized[i])
+          .then((card) => (index: i, card: card)),
+  ]);
 
-  // Cards that are already complete render now; healing continues below.
-  yield List<TradePortfolioViewModel>.unmodifiable(merged);
-
-  // Broker demat books often have totalTrades=0 but real holdings value.
-  // Also heal mail books where trades exist but live P&L/win% stayed flat.
-  if (!merged.any(needsPortfolioCardHeal)) return;
-
-  Future<TradePortfolioViewModel> healCard(
-    TradePortfolioViewModel portfolio,
-  ) async {
-    // Retry summary whenever value *or* Live P&L/1D is still flat.
-    try {
-      final retry = await ds
-          .getPortfolioSummary(portfolio.id)
-          .timeout(const Duration(seconds: 25));
-      portfolio = mergeTradePortfolioWithLiveSummary(portfolio, retry);
-      if (!needsPortfolioCardHeal(portfolio)) return portfolio;
-    } catch (_) {
-      // fall through
-    }
-
-    // Sum 1D from portfolio holding overlays (works when trade ledger is empty).
-    try {
-      final overlays = await ds
-          .getHoldingDayOverlays(portfolio.id)
-          .timeout(const Duration(seconds: 15));
-      portfolio = healLivePnlFromHoldingOverlays(portfolio, overlays);
-      if (!needsPortfolioCardHeal(portfolio)) return portfolio;
-    } catch (_) {
-      // fall through
-    }
-
-    try {
-      final holdings = await ref
-          .read(tradeHoldingsProvider(portfolio.id).future)
-          .timeout(const Duration(seconds: 12));
-      return healLivePnlFromTradeHoldings(portfolio, holdings);
-    } catch (_) {
-      return portfolio;
-    }
-  }
-
-  // Re-emit in completion order so one slow card never holds back the rest.
-  final current = List<TradePortfolioViewModel>.of(merged);
-  final healing = <Future<(int, TradePortfolioViewModel)>>[
-    for (var i = 0; i < merged.length; i++)
-      if (needsPortfolioCardHeal(merged[i]))
-        healCard(merged[i]).then((healed) => (i, healed)),
-  ];
-  await for (final (index, healed) in Stream.fromFutures(healing)) {
-    current[index] = healed;
-    yield List<TradePortfolioViewModel>.unmodifiable(current);
+  await for (final update in updates) {
+    if (!ref.mounted) return;
+    cards[update.index] = update.card;
+    yield List.unmodifiable(cards);
   }
 });
+
+Future<TradePortfolioViewModel> _loadLivePortfolio(
+  Ref ref,
+  PortfolioOverviewDataSource dataSource,
+  TradePortfolioViewModel card,
+) async {
+  try {
+    final summary = await dataSource
+        .getPortfolioSummary(card.id)
+        .timeout(const Duration(seconds: 20));
+    card = mergeTradePortfolioWithLiveSummary(card, summary);
+  } catch (_) {
+    // Keep the Trade summary if the live summary is unavailable.
+  }
+  if (!ref.mounted || !needsPortfolioCardHeal(card)) return card;
+
+  try {
+    final summary = await dataSource
+        .getPortfolioSummary(card.id)
+        .timeout(const Duration(seconds: 25));
+    card = mergeTradePortfolioWithLiveSummary(card, summary);
+  } catch (_) {
+    // Try the holding overlays next.
+  }
+  if (!ref.mounted || !needsPortfolioCardHeal(card)) return card;
+
+  try {
+    final overlays = await dataSource
+        .getHoldingDayOverlays(card.id)
+        .timeout(const Duration(seconds: 15));
+    card = healLivePnlFromHoldingOverlays(card, overlays);
+  } catch (_) {
+    // Try Trade holdings next.
+  }
+  if (!ref.mounted || !needsPortfolioCardHeal(card)) return card;
+
+  try {
+    final holdings = await ref
+        .read(tradeHoldingsProvider(card.id).future)
+        .timeout(const Duration(seconds: 12));
+    return healLivePnlFromTradeHoldings(card, holdings);
+  } catch (_) {
+    return card;
+  }
+}
 
 // ============================================================================
 // Merge Logic (pure function — no side effects, easy to unit test)
