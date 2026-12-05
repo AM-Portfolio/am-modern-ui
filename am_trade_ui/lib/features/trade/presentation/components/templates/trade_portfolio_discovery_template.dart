@@ -98,6 +98,10 @@ class _TradePortfolioDiscoveryTemplateState
     }
 
     final filteredPortfolios = _getFilteredPortfolios();
+    final lastPage = filteredPortfolios.isEmpty
+        ? 0
+        : (filteredPortfolios.length - 1) ~/ _itemsPerPage;
+    _currentPage = _currentPage.clamp(0, lastPage);
 
     return Column(
       children: [
@@ -120,7 +124,8 @@ class _TradePortfolioDiscoveryTemplateState
           p.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           (p.description?.toLowerCase().contains(_searchQuery.toLowerCase()) ??
               false);
-      final matchesFilter = !_showOnlyProfit || p.isProfit;
+      final matchesFilter =
+          !_showOnlyProfit || (!p.isLiveSummaryLoading && p.isProfit);
       return matchesSearch && matchesFilter;
     }).toList();
 
@@ -194,6 +199,7 @@ class _TradePortfolioDiscoveryTemplateState
 
   // ─── HEADER ────────────────────────────────────────────────────────────────
   Widget _buildHeaderSection(BuildContext context) {
+    final liveSummaryPending = widget.portfolios.any((p) => p.isLiveSummaryLoading);
     final totalValue =
         widget.portfolios.fold<double>(0.0, (sum, p) => sum + p.totalValue);
     final profitableCount = widget.portfolios.where((p) => p.isProfit).length;
@@ -227,6 +233,7 @@ class _TradePortfolioDiscoveryTemplateState
             totalTrades: totalTrades,
             totalNetProfitLoss: totalNetProfitLoss,
             totalUnrealizedPnL: totalUnrealizedPnL,
+            liveSummaryPending: liveSummaryPending,
             avgWinRate: avgWinRate,
             onRefresh: widget.onRefresh,
           );
@@ -323,7 +330,7 @@ class _TradePortfolioDiscoveryTemplateState
                   children: [
                     _metricCard(
                       title: 'Total Value',
-                      value: '₹${_formatNum(totalValue)}',
+                      value: liveSummaryPending ? '…' : '₹${_formatNum(totalValue)}',
                       subtitle: 'Across portfolios',
                       accent: ModuleColors.trade,
                       icon: Icons.account_balance_wallet_rounded,
@@ -331,7 +338,9 @@ class _TradePortfolioDiscoveryTemplateState
                     const SizedBox(width: 8),
                     _metricCard(
                       title: 'Profitable',
-                      value: '$profitableCount/${widget.portfolios.length}',
+                      value: liveSummaryPending
+                          ? '…'
+                          : '$profitableCount/${widget.portfolios.length}',
                       subtitle: 'Portfolios in profit',
                       accent: context.statusSuccess,
                       chrome: ModuleColors.trade,
@@ -371,8 +380,9 @@ class _TradePortfolioDiscoveryTemplateState
                     const SizedBox(width: 8),
                     _metricCard(
                       title: 'Live P&L',
-                      value:
-                          '${totalUnrealizedPnL >= 0 ? '+' : ''}₹${_formatNum(totalUnrealizedPnL)}',
+                      value: liveSummaryPending
+                          ? '…'
+                          : '${totalUnrealizedPnL >= 0 ? '+' : ''}₹${_formatNum(totalUnrealizedPnL)}',
                       subtitle: 'Open positions',
                       accent: totalUnrealizedPnL >= 0
                           ? context.statusSuccess
@@ -661,7 +671,7 @@ class _TradePortfolioDiscoveryTemplateState
           // Show 3 rows of cards per page
           itemsPerPage = crossAxisCount * 3;
 
-          final startIndex = _currentPage * itemsPerPage;
+          final startIndex = (_currentPage * itemsPerPage).clamp(0, portfolios.length);
           final endIndex =
               (startIndex + itemsPerPage).clamp(0, portfolios.length);
           final paginatedPortfolios = portfolios.sublist(startIndex, endIndex);
@@ -1274,7 +1284,7 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '${isProfit ? '+' : ''}${p.displayGainLoss}',
+                          '${isProfit && !p.isLiveSummaryLoading ? '+' : ''}${p.displayGainLoss}',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,

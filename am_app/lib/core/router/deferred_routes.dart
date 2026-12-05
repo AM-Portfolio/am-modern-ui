@@ -234,15 +234,11 @@ Widget buildTradeDiscoveryRoute({
     load: _loadTrade,
     skeleton: const TradeModuleSkeleton(),
     loadingMessage: 'Loading Trade…',
-    builder: () => portfolio_shell.GlobalPortfolioWrapper(
-      streamingTab: 'Trade',
+    builder: () => trade_ui.TradeResponsiveLayout(
+      initialTab: 'portfolios',
+      onTabChanged: onTabChanged,
       onPortfolioChanged: onPortfolioChanged,
-      child: trade_ui.TradeResponsiveLayout(
-        initialTab: 'portfolios',
-        onTabChanged: onTabChanged,
-        onPortfolioChanged: onPortfolioChanged,
-        onQuickAdd: onQuickAdd,
-      ),
+      onQuickAdd: onQuickAdd,
     ),
   );
 }
@@ -258,16 +254,12 @@ Widget buildTradePortfolioRoute({
     load: _loadTrade,
     skeleton: const TradeModuleSkeleton(),
     loadingMessage: 'Loading Trade…',
-    builder: () => portfolio_shell.GlobalPortfolioWrapper(
-      streamingTab: 'Trade',
+    builder: () => trade_ui.TradeResponsiveLayout(
+      initialPortfolioId: portfolioId,
+      initialTab: tab,
+      onTabChanged: onTabChanged,
       onPortfolioChanged: onPortfolioChanged,
-      child: trade_ui.TradeResponsiveLayout(
-        initialPortfolioId: portfolioId,
-        initialTab: tab,
-        onTabChanged: onTabChanged,
-        onPortfolioChanged: onPortfolioChanged,
-        onQuickAdd: onQuickAdd,
-      ),
+      onQuickAdd: onQuickAdd,
     ),
   );
 }
@@ -282,15 +274,11 @@ Widget buildTradeLegacyTabRoute({
     load: _loadTrade,
     skeleton: const TradeModuleSkeleton(),
     loadingMessage: 'Loading Trade…',
-    builder: () => portfolio_shell.GlobalPortfolioWrapper(
-      streamingTab: 'Trade',
+    builder: () => trade_ui.TradeResponsiveLayout(
+      initialTab: tab,
+      onTabChanged: onTabChanged,
       onPortfolioChanged: onPortfolioChanged,
-      child: trade_ui.TradeResponsiveLayout(
-        initialTab: tab,
-        onTabChanged: onTabChanged,
-        onPortfolioChanged: onPortfolioChanged,
-        onQuickAdd: onQuickAdd,
-      ),
+      onQuickAdd: onQuickAdd,
     ),
   );
 }

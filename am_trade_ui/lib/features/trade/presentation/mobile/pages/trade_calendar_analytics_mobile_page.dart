@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:am_auth_ui/am_auth_ui.dart';
 import 'package:am_design_system/am_design_system.dart';
 import '../../converters/year_calendar_converter.dart';
 import '../../../trade_calendar_providers.dart';
@@ -24,6 +25,7 @@ class _TradeCalendarAnalyticsMobilePageState extends ConsumerState<TradeCalendar
   int _selectedYear = DateTime.now().year;
   int _focusMonth = DateTime.now().month;
   bool _didResolveInitial = false;
+  int _initializationGeneration = 0;
 
   @override
   void initState() {
@@ -34,19 +36,40 @@ class _TradeCalendarAnalyticsMobilePageState extends ConsumerState<TradeCalendar
     });
   }
 
-  /// Initialize trade calendar on the user's latest trade year/month.
-  void _initializeTradeCalendar() async {
-    final portfolioId = widget.portfolioId;
-    final cubit = await ref.read(tradeCalendarCubitProvider(portfolioId).future);
+  @override
+  void didUpdateWidget(TradeCalendarAnalyticsMobilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.portfolioId == oldWidget.portfolioId) return;
+    _didResolveInitial = false;
+    _initializeTradeCalendar();
+  }
 
-    final target = await cubit.resolveLatestOpenTarget(portfolioId: widget.portfolioId);
+  /// Initialize trade calendar on the user's latest trade year/month.
+  Future<void> _initializeTradeCalendar() async {
     if (!mounted) return;
+    final generation = ++_initializationGeneration;
+    final portfolioId = widget.portfolioId;
+    final auth = context.read<AuthCubit?>()?.state;
+    final TradeCalendarCubit cubit;
+    try {
+      cubit = await ref.read(tradeCalendarCubitProvider(portfolioId).future);
+    } catch (_) {
+      // The provider error is already displayed by build.
+      return;
+    }
+    if (!mounted || generation != _initializationGeneration) return;
+
+    final target = await cubit.resolveLatestOpenTarget(
+      portfolioId: portfolioId,
+      userId: auth is Authenticated ? auth.user.id : null,
+    );
+    if (!mounted || generation != _initializationGeneration) return;
     setState(() {
       _selectedYear = target.year;
       _focusMonth = target.month;
       _didResolveInitial = true;
     });
-    await cubit.navigateToYearly(portfolioId: widget.portfolioId, year: target.year);
+    await cubit.navigateToYearly(portfolioId: portfolioId, year: target.year);
   }
 
   @override

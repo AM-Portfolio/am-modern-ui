@@ -34,6 +34,8 @@ List<AdvancedHoldingRow> mapTradeHoldingsToAdvancedRows(
       currentValue: value,
       totalGainLoss: h.profitLoss ?? 0,
       totalGainLossPercentage: h.profitLossPercentage ?? 0,
+      hasProfitLoss: h.profitLoss != null,
+      hasProfitLossPercentage: h.profitLossPercentage != null,
       todayChange: h.todayProfitLoss ?? 0,
       todayChangePercentage: h.todayProfitLossPercentage ?? 0,
       hasTodayChange: hasToday,

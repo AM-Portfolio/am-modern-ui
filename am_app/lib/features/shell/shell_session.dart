@@ -37,9 +37,20 @@ mixin ShellSessionOps on State<AppShell> {
     if (authState is! Authenticated) return;
     _portfolioSeeded = true;
 
+    if (ShareUrlBuilder.portfolioIdFromLocation(
+          GoRouterState.of(context).matchedLocation,
+        ) !=
+        null) return;
+
     final session =
         await common.SessionPersistenceService.instance.load(authState.user.id);
     if (session?.portfolioId == null || !mounted) return;
+
+    // Navigation may have selected a concrete portfolio while storage loaded.
+    if (ShareUrlBuilder.portfolioIdFromLocation(
+          GoRouterState.of(context).matchedLocation,
+        ) !=
+        null) return;
 
     final portfolioId = session!.portfolioId!;
     if (_isDevMockPortfolioId(portfolioId)) return;
@@ -71,7 +82,7 @@ mixin ShellSessionOps on State<AppShell> {
         await common.SessionPersistenceService.instance.load(userId);
     if (session == null || !mounted) return;
 
-    if (ShareUrlBuilder.isExplicitDeepLink(current)) return;
+    if (GoRouterState.of(context).matchedLocation != current) return;
 
     var savedPath = AppRoutes.pathForNavTitle(session.globalNav);
     if (savedPath == null) return;

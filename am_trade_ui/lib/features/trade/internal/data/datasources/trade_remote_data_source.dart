@@ -1,6 +1,5 @@
-import 'package:am_library/am_library.dart';
-import 'package:am_common/core/config/config_service.dart';
-import 'package:am_common/core/config/app_config.dart';
+import 'dart:math' as math;
+
 import 'package:am_common/am_common.dart';
 import '../dtos/calendar_latest_activity_dto.dart';
 import '../dtos/trade_calendar_dto.dart';
@@ -25,7 +24,8 @@ abstract class TradeRemoteDataSource {
   Future<TradePortfolioSummaryDto> getTradeSummary(String portfolioId);
 
   /// Latest trade activity for calendar default open; null when 204 / no trades.
-  Future<CalendarLatestActivityDto?> getCalendarLatestActivity(String portfolioId);
+  Future<CalendarLatestActivityDto?> getCalendarLatestActivity(
+      String portfolioId);
 
   /// Get trade calendar by month from remote API
   Future<TradeCalendarDto> getTradeCalendarByMonth(
@@ -82,30 +82,28 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
   final ApiClient _apiClient;
   final TradeApiConfig _tradeConfig;
   final PortfolioApiConfig? _portfolioConfig;
+
   /// Only when config says so — never inject mock-pf-001 against dig/prod just because kDebugMode.
   final bool _useMockData;
 
   /// Broker and email books live on the portfolio list, not the trade summary.
   /// A failed portfolio call leaves the trade rows in place.
-  Future<TradePortfolioListDto> _mergePortfolioServiceBooks(
-    TradePortfolioListDto trade,
-  ) async {
+  Future<List<TradePortfolioDto>> _loadPortfolioServiceBooks() async {
     final portfolio = _portfolioConfig;
-    if (portfolio == null || portfolio.baseUrl.isEmpty) return trade;
+    if (portfolio == null || portfolio.baseUrl.isEmpty) return const [];
     try {
       final uri = _buildUri(portfolio.baseUrl, '/v1/portfolios/list');
-      final books = await _apiClient.get<List<TradePortfolioDto>>(
+      return await _apiClient.get<List<TradePortfolioDto>>(
         uri,
         parser: parsePortfolioServiceBooks,
       );
-      return mergePortfolioBooks(trade, books);
     } catch (e) {
       AppLogger.warning(
         'Portfolio list unavailable; trade books only',
         tag: 'TradeRemoteDataSource',
         error: e,
       );
-      return trade;
+      return const [];
     }
   }
 
@@ -155,6 +153,7 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
     AppLogger.methodEntry('getTradePortfolios',
         tag: 'TradeRemoteDataSource', params: {});
 
+    final books = _loadPortfolioServiceBooks();
     try {
       // Trade API: GET /v1/portfolio-summary/by-owner — owner from JWT (UserContext).
       // includePaper keeps PAPER books (Paper OMS test) so Calendar and Analysis
@@ -196,7 +195,7 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
         },
       );
 
-      final merged = await _mergePortfolioServiceBooks(response);
+      final merged = mergePortfolioBooks(response, await books);
 
       AppLogger.info('Trade portfolios fetched successfully from API',
           tag: 'TradeRemoteDataSource');
@@ -211,6 +210,14 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
         error: e,
         stackTrace: StackTrace.current,
       );
+
+      final availableBooks = await books;
+      if (availableBooks.isNotEmpty) {
+        return mergePortfolioBooks(
+          const TradePortfolioListDto(portfolios: []),
+          availableBooks,
+        );
+      }
 
       if (_useMockData) {
         try {
@@ -237,33 +244,57 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
     );
 
     try {
-      // Trade API Spec: GET /v1/trades/details/portfolio/{portfolioId} returns List<TradeDetails>
       final baseUri =
           _buildUri(_tradeConfig.baseUrl, _tradeConfig.holdingsResource);
-      final fullUri = '$baseUri/$portfolioId';
+      final uri = '$baseUri/${Uri.encodeComponent(portfolioId)}';
+      const pageSize = 250;
+      const maxConcurrentPages = 4;
+      Future<TradeHoldingsDto> loadPage(int page) =>
+          _apiClient.get<TradeHoldingsDto>(
+            uri,
+            queryParams: {'page': '$page', 'size': '$pageSize'},
+            parser: (data) =>
+                TradeHoldingsDto.fromJson(data as Map<String, dynamic>),
+          );
 
-      final response = await _apiClient.get<TradeHoldingsDto>(
-        fullUri,
-        parser: (data) {
-          if (data is List) {
-            final list = data
-                .map((item) =>
-                    TradeDetailsDto.fromJson(item as Map<String, dynamic>))
-                .toList();
-            return TradeHoldingsDto(
-                content: list,
-                totalElements: list.length,
-                totalPages: 1,
-                last: true,
-                first: true,
-                size: list.isNotEmpty ? list.length : 50,
-                numberOfElements: list.length,
-                empty: list.isEmpty,
-                pageable: const PageableDto(
-                    pageNumber: 0, pageSize: 50, paged: false, unpaged: true));
+      final firstPage = await loadPage(0);
+      final allTrades = [...firstPage.content];
+      // Holdings aggregates and trade search both require the complete set.
+      // Fetch remaining pages in bounded parallel chunks instead of sequentially.
+      if (!firstPage.last && firstPage.number + 1 < firstPage.totalPages) {
+        var lastSeenPage = firstPage.number;
+        final remaining = [
+          for (var p = firstPage.number + 1; p < firstPage.totalPages; p++) p,
+        ];
+        for (var i = 0; i < remaining.length; i += maxConcurrentPages) {
+          final chunk = remaining.sublist(
+            i,
+            math.min(i + maxConcurrentPages, remaining.length),
+          );
+          final pages = await Future.wait(chunk.map(loadPage));
+          var reachedLast = false;
+          for (final next in pages) {
+            if (next.number <= lastSeenPage) {
+              throw StateError(
+                  'Trade holdings response did not advance the page');
+            }
+            allTrades.addAll(next.content);
+            lastSeenPage = next.number;
+            if (next.last) {
+              reachedLast = true;
+              break;
+            }
           }
-          return TradeHoldingsDto.fromJson(data! as Map<String, dynamic>);
-        },
+          if (reachedLast) break;
+        }
+      }
+      final response = TradeHoldingsDto(
+        content: allTrades,
+        totalElements: allTrades.length,
+        totalPages: 1,
+        size: allTrades.length,
+        numberOfElements: allTrades.length,
+        empty: allTrades.isEmpty,
       );
 
       // Demo / broker portfolios often have holdings in am-portfolio but no
@@ -277,7 +308,8 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
             tag: 'TradeRemoteDataSource',
           );
           AppLogger.methodExit('getTradeHoldings',
-              tag: 'TradeRemoteDataSource', result: 'success_portfolio_fallback');
+              tag: 'TradeRemoteDataSource',
+              result: 'success_portfolio_fallback');
           return fromPortfolio;
         }
       }
@@ -324,7 +356,8 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
   }
 
   /// GET {portfolioBase}/v1/portfolios/holdings?portfolioId=… and map to trade holdings shape.
-  Future<TradeHoldingsDto?> _holdingsFromPortfolioApi(String portfolioId) async {
+  Future<TradeHoldingsDto?> _holdingsFromPortfolioApi(
+      String portfolioId) async {
     final portfolio = _portfolioConfig;
     if (portfolio == null || portfolio.baseUrl.isEmpty) {
       return null;
@@ -366,10 +399,12 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
                   ? gainLoss / investment * 100
                   : null);
           final todayGain = _asDoubleOrNull(json['todayGainLoss']);
-          final todayGainPct = _asDoubleOrNull(json['todayGainLossPercentage']) ??
-              _asDoubleOrNull(json['percentageChange']);
+          final todayGainPct =
+              _asDoubleOrNull(json['todayGainLossPercentage']) ??
+                  _asDoubleOrNull(json['percentageChange']);
           // Unknown cost must stay null — never invent avgPrice=0 from investmentCost=0.
-          final avgPrice = (investment > 0 && qty > 0) ? investment / qty : null;
+          final avgPrice =
+              (investment > 0 && qty > 0) ? investment / qty : null;
           final name = (json['name'] as String?)?.trim();
           final isin = (json['isin'] as String?)?.trim();
           final hasToday = json['todayGainLoss'] != null ||
@@ -420,13 +455,6 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
         );
       },
     );
-  }
-
-  static double _asDouble(dynamic value) {
-    if (value == null) return 0;
-    if (value is num) return value.toDouble();
-    if (value is String) return double.tryParse(value) ?? 0;
-    return 0;
   }
 
   static double? _asDoubleOrNull(dynamic value) {
@@ -512,9 +540,8 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
       AppLogger.methodExit(
         'getCalendarLatestActivity',
         tag: 'TradeRemoteDataSource',
-        result: response == null
-            ? 'empty'
-            : '${response.year}-${response.month}',
+        result:
+            response == null ? 'empty' : '${response.year}-${response.month}',
       );
       return response;
     } catch (e, stackTrace) {

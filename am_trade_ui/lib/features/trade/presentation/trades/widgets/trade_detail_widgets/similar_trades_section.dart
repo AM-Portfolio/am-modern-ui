@@ -36,10 +36,9 @@ class _SimilarTradesSectionState extends ConsumerState<SimilarTradesSection> {
   @override
   void initState() {
     super.initState();
-    _selectedSymbol =
-        (widget.symbolFilter?.trim().isNotEmpty ?? false)
-            ? widget.symbolFilter!.trim().toUpperCase()
-            : widget.trade.symbol.toUpperCase();
+    _selectedSymbol = (widget.symbolFilter?.trim().isNotEmpty ?? false)
+        ? widget.symbolFilter!.trim().toUpperCase()
+        : widget.trade.symbol.toUpperCase();
   }
 
   @override
@@ -120,9 +119,8 @@ class _SimilarTradesSectionState extends ConsumerState<SimilarTradesSection> {
                     holdings: similarTrades,
                     isLoading: false,
                     itemsPerPage: 10,
-                    showSearch: false,
-                    compact: widget.compact,
-                    onEditTrade: widget.compact
+                    embedded: widget.compact,
+                    onHoldingSelected: widget.compact
                         ? null
                         : (holding) {
                             OpenAddTradeNotification(
