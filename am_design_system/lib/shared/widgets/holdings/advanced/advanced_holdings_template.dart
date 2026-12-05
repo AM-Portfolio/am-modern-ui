@@ -34,6 +34,12 @@ class AdvancedHoldingsTemplate extends StatefulWidget {
     this.leadingControls,
     this.initialSearchQuery = '',
     this.initialSector,
+    this.showSectorColumn = true,
+    this.showGroupWeightColumn = false,
+    this.groupAccentColor,
+    this.initialSortColumnIndex,
+    this.initialSortAscending = true,
+    this.initialViewMode = 'table',
   });
 
   final List<AdvancedHoldingRow> holdings;
@@ -65,6 +71,24 @@ class AdvancedHoldingsTemplate extends StatefulWidget {
   /// Pre-select a sector filter (e.g. deep-link from Heatmap drill).
   final String? initialSector;
 
+  /// When false (e.g. X-Ray Sector drill-down), hides the redundant Sector column & filter.
+  final bool showSectorColumn;
+
+  /// When true, renders a sortable `% GRP` column alongside `% PF` / Weight.
+  final bool showGroupWeightColumn;
+
+  /// Accent tint used for the `% GRP` column bar (defaults to [accentColor]).
+  final Color? groupAccentColor;
+
+  /// Optional initial column index to sort on mount.
+  final int? initialSortColumnIndex;
+
+  /// Initial sort direction when [initialSortColumnIndex] is provided.
+  final bool initialSortAscending;
+
+  /// Initial presentation mode (`'table'` or `'card'`).
+  final String initialViewMode;
+
   @override
   State<AdvancedHoldingsTemplate> createState() =>
       _AdvancedHoldingsTemplateState();
@@ -89,6 +113,7 @@ class _AdvancedHoldingsTemplateState extends State<AdvancedHoldingsTemplate>
   @override
   void initState() {
     super.initState();
+    _viewMode = widget.initialViewMode == 'card' ? 'card' : 'table';
     _sortedHoldings = List.from(widget.holdings);
     _searchQuery = widget.initialSearchQuery;
     _searchController = TextEditingController(text: _searchQuery);
@@ -97,6 +122,9 @@ class _AdvancedHoldingsTemplateState extends State<AdvancedHoldingsTemplate>
       vsync: this,
     );
     _applyInitialSector(widget.initialSector);
+    if (widget.initialSortColumnIndex != null) {
+      _applySort(widget.initialSortColumnIndex!, widget.initialSortAscending);
+    }
   }
 
   @override
@@ -257,6 +285,9 @@ class _AdvancedHoldingsTemplateState extends State<AdvancedHoldingsTemplate>
         case 10:
           result = a.portfolioWeight.compareTo(b.portfolioWeight);
           break;
+        case 11:
+          result = (a.groupWeight ?? 0).compareTo(b.groupWeight ?? 0);
+          break;
         default:
           result = 0;
       }
@@ -354,6 +385,9 @@ class _AdvancedHoldingsTemplateState extends State<AdvancedHoldingsTemplate>
                   onRowTap: widget.onRowTap,
                   onSymbolTap: widget.onSymbolTap,
                   showCostColumns: widget.showCostColumns,
+                  showSectorColumn: widget.showSectorColumn,
+                  showGroupWeightColumn: widget.showGroupWeightColumn,
+                  groupAccentColor: widget.groupAccentColor,
                 )
               : AdvancedHoldingsCards(
                   holdings: _paginatedHoldings,

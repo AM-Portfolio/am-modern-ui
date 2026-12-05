@@ -13,6 +13,7 @@ import '../navigation/secondary_sidebar.dart';
 import '../navigation/module_bottom_navigation.dart';
 import '../navigation/navigation_chrome.dart';
 import '../zoom/browser_zoom_host.dart';
+import 'scoped_content_overlay.dart';
 
 /// A unified scaffold that handles the responsive sidebar logic for all AM modules.
 ///
@@ -79,6 +80,7 @@ class UnifiedSidebarScaffold extends StatefulWidget {
     this.mobilePillTrailing,
     this.autoHideMobileTabsOnScroll = false,
     this.enableMobileSearch = true,
+    this.contentOverlayController,
   }) : assert((items != null) != (sections != null),
             'Provide either items or sections, not both.');
 
@@ -175,6 +177,9 @@ class UnifiedSidebarScaffold extends StatefulWidget {
 
   /// When true, pin a search icon before mobile pill tabs and morph into search.
   final bool enableMobileSearch;
+
+  /// Optional controller to show overlays strictly within the content pane.
+  final ScopedContentOverlayController? contentOverlayController;
 
   @override
   State<UnifiedSidebarScaffold> createState() => _UnifiedSidebarScaffoldState();
@@ -751,7 +756,10 @@ class _UnifiedSidebarScaffoldState extends State<UnifiedSidebarScaffold>
             child: Container(
               clipBehavior: Clip.hardEdge,
               decoration: BoxDecoration(color: bodyColor),
-              child: body,
+              child: ScopedContentOverlayHost(
+                controller: widget.contentOverlayController,
+                child: body,
+              ),
             ),
           ),
         ],

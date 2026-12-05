@@ -25,6 +25,7 @@ class AdvancedHoldingRow {
     this.todayChangePercentage = 0,
     this.hasTodayChange = false,
     this.portfolioWeight = 0,
+    this.groupWeight,
   });
 
   final String id;
@@ -48,6 +49,32 @@ class AdvancedHoldingRow {
   /// False when previousClose / 1D was omitted — UI must show — not +0.00%.
   final bool hasTodayChange;
   final double portfolioWeight;
+
+  /// Percentage share inside a focused X-Ray group (sector / industry / etc.).
+  final double? groupWeight;
+
+  AdvancedHoldingRow copyWith({double? groupWeight}) => AdvancedHoldingRow(
+        id: id,
+        symbol: symbol,
+        companyName: companyName,
+        sector: sector,
+        industry: industry,
+        exchange: exchange,
+        brokerLabel: brokerLabel,
+        assetClass: assetClass,
+        quantity: quantity,
+        avgPrice: avgPrice,
+        currentPrice: currentPrice,
+        investedAmount: investedAmount,
+        currentValue: currentValue,
+        totalGainLoss: totalGainLoss,
+        totalGainLossPercentage: totalGainLossPercentage,
+        todayChange: todayChange,
+        todayChangePercentage: todayChangePercentage,
+        hasTodayChange: hasTodayChange,
+        portfolioWeight: portfolioWeight,
+        groupWeight: groupWeight ?? this.groupWeight,
+      );
 
   /// Mail/statement imports often have no invested amount or average price.
   bool get hasCostBasis => investedAmount > 0 || avgPrice > 0;
@@ -127,6 +154,9 @@ class AdvancedHoldingRow {
   }
 
   String get displayWeight => '${portfolioWeight.toStringAsFixed(1)}%';
+
+  String get displayGroupWeight =>
+      groupWeight != null ? '${groupWeight!.toStringAsFixed(1)}%' : '—';
 
   String get displayMetaSubtitle {
     final parts = <String>[];
