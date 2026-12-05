@@ -368,7 +368,15 @@ class _AdvancedHoldingsTemplateState extends State<AdvancedHoldingsTemplate>
       return _buildErrorState();
     }
     if (widget.holdings.isEmpty) {
-      return _buildEmptyState();
+      if (widget.leadingControls == null) {
+        return _buildEmptyState();
+      }
+      return Column(
+        children: [
+          _buildControlsHeader(),
+          Expanded(child: _buildEmptyState()),
+        ],
+      );
     }
 
     return Column(

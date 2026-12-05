@@ -162,8 +162,7 @@ class TradeResponsiveLayoutState extends ConsumerState<TradeResponsiveLayout> {
         setState(() => _currentTabIndex = next);
       }
     }
-    if (widget.initialPortfolioId != oldWidget.initialPortfolioId &&
-        widget.initialPortfolioId != null) {
+    if (widget.initialPortfolioId != oldWidget.initialPortfolioId) {
       setState(() {
         _currentPortfolioId = widget.initialPortfolioId;
         _currentPortfolioName = null;
@@ -213,7 +212,9 @@ class TradeResponsiveLayoutState extends ConsumerState<TradeResponsiveLayout> {
         (effectivePortfolioId == inheritedPortfolioId
             ? context.selectedPortfolioName
             : null);
-    if (_currentPortfolioId == null && inheritedPortfolioId != null) {
+    if (_currentPortfolioId == null &&
+        inheritedPortfolioId != null &&
+        _currentPortfolioName == null) {
       _currentPortfolioId = inheritedPortfolioId;
     }
 

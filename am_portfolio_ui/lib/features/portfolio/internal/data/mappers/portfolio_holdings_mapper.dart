@@ -61,9 +61,10 @@ class PortfolioHoldingsMapper {
         )
         .toList();
 
-    final displayName = apiHolding.name.trim().isNotEmpty
+    final rawDisplayName = apiHolding.name.trim().isNotEmpty
         ? apiHolding.name.trim()
         : _extractCompanyName(apiHolding.symbol);
+    final displayName = cleanCompanyDisplayName(rawDisplayName);
 
     return PortfolioHolding(
       id: apiHolding.isin,
@@ -220,6 +221,32 @@ class PortfolioHoldingsMapper {
       default:
         return brokerType;
     }
+  }
+
+  /// Strips CDSL/NSDL corporate-action and share-class suffixes from company names.
+  static String cleanCompanyDisplayName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return trimmed;
+    final cleaned = trimmed
+        .replaceAll(RegExp(r'\s*#.*$'), '')
+        .replaceAll(
+          RegExp(
+            r'\s*[-–]?\s*\b(?:NEW\s+)?EQUITY\s+SHARES\b.*$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(
+          RegExp(
+            r'\s*\b(?:OF\s+)?(?:FACE\s+VALUE|FV|AFTER\s+SUB[-\s]?DIVISION)\b.*$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'[\s,\-–]+$'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return cleaned.isNotEmpty ? cleaned : trimmed;
   }
 
   /// Create empty portfolio for error states

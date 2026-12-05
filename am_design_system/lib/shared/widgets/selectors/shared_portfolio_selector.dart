@@ -21,6 +21,7 @@ class SharedPortfolioSelector<T> extends StatelessWidget {
     this.showNoHoldingsBadgeExtractor,
     this.subtitleExtractor,
     this.isCompact = false,
+
     /// Single-line control for toolbars (no "Current Portfolio" title).
     this.dense = false,
     this.accentColor,
@@ -143,50 +144,67 @@ class SharedPortfolioSelector<T> extends StatelessWidget {
 
     // Items are disabled so star/rename taps do not also fire onSelected;
     // label tap pops with the portfolio id via Navigator.
-    List<PopupMenuEntry<String>> buildItems(BuildContext context) => ordered
-        .map((portfolio) {
-          final pId = idExtractor(portfolio);
-          final pName = nameExtractor(portfolio);
-          final isSelected = pId == currentPortfolioId;
-          final isDefault =
-              defaultPortfolioId != null && pId == defaultPortfolioId;
-          final canStar = onToggleDefault != null && pId != 'all';
-          final selectable = isSelectableExtractor == null ||
-              isSelectableExtractor!(portfolio);
-          final showEmptyBadge = showNoHoldingsBadgeExtractor != null &&
-              showNoHoldingsBadgeExtractor!(portfolio);
-          final subtitle = subtitleExtractor?.call(portfolio);
-          return PopupMenuItem<String>(
-            enabled: false,
-            padding: EdgeInsets.zero,
-            child: _HoverablePortfolioMenuRow(
-              label: pName,
-              subtitle: subtitle,
-              isSelected: isSelected,
-              isDefault: isDefault,
-              selectable: selectable,
-              showNoHoldingsBadge: showEmptyBadge,
-              accent: effectiveAccent,
-              textColor: textColor,
-              subTextColor: subTextColor,
-              onSelect:
-                  !selectable ? null : () => Navigator.of(context).pop(pId),
-              onRename: onRenamePortfolio == null
-                  ? null
-                  : () {
-                      Navigator.of(context).pop();
-                      onRenamePortfolio!(pId, pName);
-                    },
-              onToggleDefault: !canStar
-                  ? null
-                  : () {
-                      Navigator.of(context).pop();
-                      onToggleDefault!(pId, pName);
-                    },
+    List<PopupMenuEntry<String>> buildItems(BuildContext context) => [
+          if (portfolios.isNotEmpty &&
+              !portfolios.any((portfolio) => idExtractor(portfolio) == 'all'))
+            PopupMenuItem<String>(
+              enabled: false,
+              padding: EdgeInsets.zero,
+              child: _HoverablePortfolioMenuRow(
+                label: 'All portfolios',
+                isSelected: currentPortfolioId == 'all',
+                isDefault: false,
+                selectable: true,
+                showNoHoldingsBadge: false,
+                accent: effectiveAccent,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                onSelect: () => Navigator.of(context).pop('all'),
+              ),
             ),
-          );
-        })
-        .toList();
+          ...ordered.map((portfolio) {
+            final pId = idExtractor(portfolio);
+            final pName = nameExtractor(portfolio);
+            final isSelected = pId == currentPortfolioId;
+            final isDefault =
+                defaultPortfolioId != null && pId == defaultPortfolioId;
+            final canStar = onToggleDefault != null && pId != 'all';
+            final selectable = isSelectableExtractor == null ||
+                isSelectableExtractor!(portfolio);
+            final showEmptyBadge = showNoHoldingsBadgeExtractor != null &&
+                showNoHoldingsBadgeExtractor!(portfolio);
+            final subtitle = subtitleExtractor?.call(portfolio);
+            return PopupMenuItem<String>(
+              enabled: false,
+              padding: EdgeInsets.zero,
+              child: _HoverablePortfolioMenuRow(
+                label: pName,
+                subtitle: subtitle,
+                isSelected: isSelected,
+                isDefault: isDefault,
+                selectable: selectable,
+                showNoHoldingsBadge: showEmptyBadge,
+                accent: effectiveAccent,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                onSelect:
+                    !selectable ? null : () => Navigator.of(context).pop(pId),
+                onRename: onRenamePortfolio == null
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        onRenamePortfolio!(pId, pName);
+                      },
+                onToggleDefault: !canStar
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        onToggleDefault!(pId, pName);
+                      },
+              ),
+            );
+          }),
+        ];
 
     if (isCompact) {
       if (portfolios.isEmpty) return const SizedBox.shrink();
@@ -214,6 +232,10 @@ class SharedPortfolioSelector<T> extends StatelessWidget {
                   color: effectiveAccent, size: 20),
             ),
             onSelected: (portfolioId) {
+              if (portfolioId == 'all') {
+                onPortfolioSelected('all', 'All portfolios');
+                return;
+              }
               final portfolio =
                   portfolios.firstWhere((p) => idExtractor(p) == portfolioId);
               onPortfolioSelected(portfolioId, nameExtractor(portfolio));
@@ -250,8 +272,12 @@ class SharedPortfolioSelector<T> extends StatelessWidget {
             ),
             elevation: 8,
             onSelected: (portfolioId) {
-              final portfolio = portfolios
-                  .firstWhere((p) => idExtractor(p) == portfolioId);
+              if (portfolioId == 'all') {
+                onPortfolioSelected('all', 'All portfolios');
+                return;
+              }
+              final portfolio =
+                  portfolios.firstWhere((p) => idExtractor(p) == portfolioId);
               onPortfolioSelected(portfolioId, nameExtractor(portfolio));
             },
             itemBuilder: buildItems,
@@ -399,7 +425,8 @@ class _HoverablePortfolioMenuRow extends StatefulWidget {
       _HoverablePortfolioMenuRowState();
 }
 
-class _HoverablePortfolioMenuRowState extends State<_HoverablePortfolioMenuRow> {
+class _HoverablePortfolioMenuRowState
+    extends State<_HoverablePortfolioMenuRow> {
   bool _hovered = false;
 
   @override
@@ -480,8 +507,7 @@ class _HoverablePortfolioMenuRowState extends State<_HoverablePortfolioMenuRow> 
             if (widget.showNoHoldingsBadge)
               Container(
                 margin: const EdgeInsets.only(right: 6),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: widget.subTextColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(4),
