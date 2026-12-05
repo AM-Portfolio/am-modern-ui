@@ -26,3 +26,7 @@
 - [x] Assert no extra socket, no `/indices/batch`, and no historical request per streaming tick.
 - [x] Run formatter and `flutter analyze` with zero errors, warnings, or lints.
 - [x] Let the user test locally before any commit or push.
+- [x] Review desktop Indian indices carousel plan and sync local branch with remote develop.
+- [x] Reuse the mobile strip for desktop and cover automatic motion, bidirectional mouse drag, card selection and bounded sparkline requests in widget tests.
+- [ ] Verify full live roster subscription capacity and inspect network behavior in the deployed desktop dashboard.
+- [ ] Verify keyboard, trackpad, hidden tab and mobile behavior in the browser.

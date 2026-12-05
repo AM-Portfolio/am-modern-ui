@@ -198,6 +198,19 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   /// Ensures visible chart/card history is loaded once when indices arrive.
   bool _dashboardWarmupStarted = false;
   MarketProvider? _marketProvider;
+  bool _desktopIndices = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final desktop = MediaQuery.sizeOf(context).width >= 768;
+    if (_desktopIndices == desktop) return;
+    _desktopIndices = desktop;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final provider = _marketProvider;
+      if (mounted && provider != null) _publishDashboardSurface(provider);
+    });
+  }
 
   void _onMarketProviderChanged() {
     final provider = _marketProvider;
@@ -212,10 +225,12 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   Future<void> _loadDashboardHistory(MarketProvider provider,
       {String? range}) async {
     final selectedRange = range ?? _selectedTimeframe;
-    final visibleCardSymbols = provider.allIndicesData
-        .take(12)
-        .map((item) => item.indexSymbol)
-        .toList();
+    final visibleCardSymbols = _desktopIndices
+        ? const <String>[]
+        : provider.allIndicesData
+            .take(12)
+            .map((item) => item.indexSymbol)
+            .toList();
     final requested = <String>{
       ...visibleCardSymbols,
       ...selectedIndicesForChart,
@@ -264,7 +279,7 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     }
     // Sparklines belong to the active range only; a superseded range must not
     // start its own sparkline load.
-    if (selectedRange == _selectedTimeframe) {
+    if (visibleCardSymbols.isNotEmpty && selectedRange == _selectedTimeframe) {
       unawaited(provider.ensureIndexSparklines(
         visibleCardSymbols,
         range: selectedRange,
@@ -273,10 +288,9 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   }
 
   void _publishDashboardSurface(MarketProvider provider) {
-    final indexSymbols = provider.allIndicesData
-        .take(12)
-        .map((item) => item.indexSymbol)
-        .toList();
+    final roster = PinnedIndicesGrid.uniqueIndices(provider.allIndicesData);
+    final indexSymbols = (_desktopIndices ? roster : roster.take(12))
+        .map((item) => item.indexSymbol);
     final symbols = <String>{
       ...indexSymbols,
       ...selectedIndicesForChart,

@@ -106,6 +106,7 @@ export 'shared/widgets/buttons/app_button.dart';
 export 'shared/widgets/buttons/glossy_button.dart';
 export 'shared/widgets/buttons/reset_button.dart';
 export 'shared/widgets/inputs/app_text_field.dart';
+export 'shared/widgets/inputs/am_numeric_stepper.dart';
 export 'shared/widgets/inputs/glass_text_field.dart';
 export 'shared/widgets/inputs/app_segmented_control.dart';
 export 'shared/widgets/inputs/custom_dropdown.dart';

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../paper_oms_cubit.dart';
 import '../../paper_oms_state.dart';
+import '../../../data/oms_models.dart';
 import 'mobile/paper_order_ticket_mobile.dart';
 import 'order_ticket_controller.dart';
 import 'web/paper_order_ticket_web.dart';
@@ -17,6 +18,7 @@ class PaperOrderTicket extends StatefulWidget {
     this.onSymbolChanged,
     this.onSideChanged,
     this.onOrderPlaced,
+    this.editOrder,
     this.compact = false,
     this.floating = false,
     this.onToggleFloat,
@@ -33,6 +35,7 @@ class PaperOrderTicket extends StatefulWidget {
 
   /// Called after a successful place (filled or working), before toast.
   final VoidCallback? onOrderPlaced;
+  final OmsOrder? editOrder;
 
   /// Mobile half-sheet: denser layout, fewer chrome blocks.
   final bool compact;
@@ -56,15 +59,21 @@ class _PaperOrderTicketState extends State<PaperOrderTicket> {
     super.initState();
     _controller = OrderTicketController();
     _syncCallbacks();
-    _controller.init(
-      compact: widget.compact,
-      side: widget.side,
-      symbol: widget.symbol,
-      initialQuantity: widget.initialQuantity,
-    );
+    if (widget.editOrder != null) {
+      _controller.initEdit(order: widget.editOrder!, compact: widget.compact);
+    } else {
+      _controller.init(
+        compact: widget.compact,
+        side: widget.side,
+        symbol: widget.symbol,
+        initialQuantity: widget.initialQuantity,
+      );
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _controller.loadFavorite(context);
+      if (widget.editOrder == null) {
+        _controller.loadFavorite(context);
+      }
     });
   }
 

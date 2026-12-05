@@ -234,6 +234,35 @@ class PaperOmsCubit extends Cubit<PaperOmsState> {
     }
   }
 
+  Future<OmsOrder?> editOrder({
+    required OmsOrder order,
+    String? limitPrice,
+    String? quantity,
+  }) async {
+    final wallet = state.wallet;
+    if (wallet == null || wallet.walletId != order.walletId) return null;
+    emit(state.copyWith(submitting: true, clearToast: true, clearError: true));
+    try {
+      final key =
+          'edit-${order.orderId}-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+      final updated = await _source.updateOrder(
+        orderId: order.orderId,
+        walletId: order.walletId,
+        updatedAt: order.updatedAt ?? DateTime.now().toUtc(),
+        idempotencyKey: key,
+        limitPrice: limitPrice,
+        quantity: quantity,
+      );
+      await refreshBooks();
+      emit(state.copyWith(submitting: false, toast: 'Order updated'));
+      return updated;
+    } catch (e) {
+      final msg = omsRejectMessage(omsErrorCode(e));
+      emit(state.copyWith(submitting: false, toast: msg));
+      return null;
+    }
+  }
+
   Future<void> cancelAllPending() async {
     final wallet = state.wallet;
     if (wallet == null) return;

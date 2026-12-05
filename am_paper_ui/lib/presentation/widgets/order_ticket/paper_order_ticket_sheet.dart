@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../paper_oms_cubit.dart';
 import 'paper_order_ticket.dart';
+import '../../../data/oms_models.dart';
 
 /// Compact Buy/Sell ticket as a half-height bottom sheet (narrow / mobile).
 Future<void> showPaperOrderTicketSheet({
@@ -14,6 +15,7 @@ Future<void> showPaperOrderTicketSheet({
   required ValueChanged<String> onSideChanged,
   String? initialQuantity,
   VoidCallback? onOrderPlaced,
+  OmsOrder? editOrder,
 }) async {
   final colors = context.colors;
   // Modal routes sit above the desk tree — re-provide the same cubit.
@@ -59,6 +61,7 @@ Future<void> showPaperOrderTicketSheet({
                         symbol: symbol,
                         side: side,
                         initialQuantity: initialQuantity,
+                        editOrder: editOrder,
                         compact: true,
                         floating: false,
                         onSymbolChanged: onSymbolChanged,
