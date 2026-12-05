@@ -11,17 +11,16 @@ import '../utils/logger.dart';
 import '../telemetry/product_telemetry.dart';
 import '../di/service_registry.dart';
 import 'api_http_client_stub.dart'
-    if (dart.library.html) 'api_http_client_web.dart'
-    as platform_http;
+    if (dart.library.html) 'api_http_client_web.dart' as platform_http;
 
 /// Base API client for handling HTTP requests
 class ApiClient {
   /// Constructor — [baseUrl] must come from ConfigService / EnvDomains / DI.
   /// Falls back to same-origin (web) so cluster never needs a baked host.
   ApiClient({String? baseUrl, http.Client? client, String? category})
-    : baseUrl = _resolveBaseUrl(baseUrl),
-      category = category ?? 'API',
-      _client = client ?? platform_http.createPlatformHttpClient();
+      : baseUrl = _resolveBaseUrl(baseUrl),
+        category = category ?? 'API',
+        _client = client ?? platform_http.createPlatformHttpClient();
 
   static String _resolveBaseUrl(String? baseUrl) {
     if (baseUrl != null && baseUrl.isNotEmpty) return baseUrl;
@@ -192,12 +191,11 @@ class ApiClient {
         final errorData = jsonDecode(response.body);
         errorBody = errorData is Map ? errorData : null;
         if (errorData is Map) {
-          message =
-              (errorData['message'] ??
-                      errorData['error'] ??
-                      errorData['detail'] ??
-                      message)
-                  .toString();
+          message = (errorData['message'] ??
+                  errorData['error'] ??
+                  errorData['detail'] ??
+                  message)
+              .toString();
           if (errorData['detail'] is Map) {
             message = errorData['detail'].toString();
           }
@@ -208,7 +206,9 @@ class ApiClient {
               if (e is Map) {
                 final field = e['field'] ?? e['name'] ?? '';
                 final msg = e['message'] ?? e['defaultMessage'] ?? e.toString();
-                return field.toString().isEmpty ? msg.toString() : '$field: $msg';
+                return field.toString().isEmpty
+                    ? msg.toString()
+                    : '$field: $msg';
               }
               return e.toString();
             }).join('; ');
@@ -319,14 +319,13 @@ class ApiClient {
           headers: requestHeaders,
         );
 
-        final response = await _client
-            .get(uri, headers: requestHeaders)
-            .timeout(
-              effectiveTimeout,
-              onTimeout: () => throw TimeoutException(
-                'GET timed out after ${effectiveTimeout.inSeconds}s',
-              ),
-            );
+        final response =
+            await _client.get(uri, headers: requestHeaders).timeout(
+                  effectiveTimeout,
+                  onTimeout: () => throw TimeoutException(
+                    'GET timed out after ${effectiveTimeout.inSeconds}s',
+                  ),
+                );
         stopwatch.stop();
 
         ServiceRegistry.telemetry.recordApi(
@@ -591,6 +590,59 @@ class ApiClient {
         }
         if (e is TimeoutException) {
           throw ApiException('Request timed out: ${e.message}');
+        }
+        throw ApiException('Network error: ${e.toString()}');
+      }
+    }, retryOnTimeout: false);
+  }
+
+  /// Make PATCH request
+  Future<T> patch<T>(
+    String endpoint, {
+    required T Function(dynamic data) parser,
+    Map<String, String>? headers,
+    Map<String, dynamic>? queryParams,
+    body,
+    bool requireAuth = true,
+    Duration? timeout,
+  }) async {
+    final effectiveTimeout = timeout ?? defaultTimeout;
+    return _requestWithRetry((attempt) async {
+      final uri = _buildUri(endpoint, queryParams: queryParams);
+      final requestHeaders = await _createHeaders(
+        additionalHeaders: headers,
+        requireAuth: requireAuth,
+      );
+      try {
+        final stopwatch = Stopwatch()..start();
+        final response = await _client
+            .patch(
+              uri,
+              headers: requestHeaders,
+              body: body != null ? jsonEncode(body) : null,
+            )
+            .timeout(effectiveTimeout);
+        stopwatch.stop();
+        ServiceRegistry.telemetry.recordApi(
+          category,
+          'PATCH',
+          uri.path,
+          response.statusCode,
+          duration: stopwatch.elapsed,
+          extra: {'full_url': uri.toString(), 'attempt': attempt},
+        );
+        ProductTelemetry.instance.apiTiming(
+          method: 'PATCH',
+          path: uri.path,
+          status: response.statusCode,
+          durationMs: stopwatch.elapsedMilliseconds,
+          category: category,
+        );
+        return _handleResponse(response, parser);
+      } catch (e) {
+        if (e is ApiException) rethrow;
+        if (e is TimeoutException) {
+          throw ApiException('PATCH timed out: ${e.message}');
         }
         throw ApiException('Network error: ${e.toString()}');
       }

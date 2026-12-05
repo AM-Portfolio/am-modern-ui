@@ -308,6 +308,107 @@ The lot-size/contract-resolution fix and Paper live-price integration are implem
 ## Mobile order sheet and watchlist footer follow-up
 
 - Keep the Buy/Sell action inside the order sheet's surface and above the Android bottom inset. Give the form the remaining height as a scrollable region, and account for the keyboard separately. Acquire the existing global navbar modal lock while the sheet is open and release it on every dismissal path.
-- Scope the pagination lift to the narrow Paper Desk watchlist host. The shell publishes the same curved animation, slide distance, design-system navbar dimensions and system inset used to paint the navbar. Reserve the larger of the existing Paper surface controls and the visible navbar height, so the footer returns to its original position when the navbar hides. Keep the watchlist controller and scroll position stable during the transition.
+- Scope the fix to the narrow Paper Desk. Order the controls from top to bottom as pagination, Watchlist / Positions, then the floating app navbar. The earlier spacer lifted pagination while leaving the tabs aligned at the bottom. The follow-up paint translation shifts the tabs visually and can leave their hit area outside the original layout bounds.
+- Reserve actual layout space below the Watchlist / Positions row using the existing `GlobalBottomNavScope` animation and visible height. Count the Android safe inset once. Apply the same clearance on both Paper surfaces and let the watchlist pagination follow the row in normal layout. As the global navbar slides away, both controls return to their original positions without resetting the selected tab, page or scroll state.
+- Verify both tabs are tappable while the app navbar is visible, while it animates in and out, and after it hides. Verify pagination stays above the tabs, and test with Android gesture navigation and three-button navigation. Implementation requires separate approval.
 - Verify on Android with gesture and three-button navigation, keyboard open, Buy and Sell, dismiss/reopen, and footer interaction while the navbar appears, auto-hides, or reverses mid-animation. Check that desktop and other pages retain their existing footer behavior.
 - Interactive reference: [mobile-layout-demo.html](mobile-layout-demo.html). Uses mock orders and simulated device insets and shell timing.
+## Paper order ticket numeric input width
+
+### Verified cause and reuse
+
+The screenshot shows the entered Limit Price clipped inside its editable field. Mobile and web already reuse the Paper module's `OrderTicketPriceStepper` in `order_ticket_atoms.dart`. There is no equivalent reusable numeric stepper in `am_design_system` identified in the widget inventory. The compact `OrderTicketFieldRow` assigns the whole control 118 logical pixels and the two buttons consume 36 each, leaving about 46 pixels for the editable value before borders. The checked price rows and standalone Target also have fixed-width wrappers.
+
+### File scope and design
+
+- Extract the shared numeric editor and its plus/minus actions into one exported design-system widget. Reuse the existing stepper's useful structure. Let callers supply the controller, numeric keyboard and optional formatter/focus, step callbacks, enabled state, density and accessibility labels. Keep precision, step size, validation and submission with the order ticket. Use inherited theme tokens so Market colors and global theme updates apply. The control should accept parent constraints and keep its editor flexible.
+- In `order_ticket_atoms.dart`, adapt the existing Paper wrapper to the shared control and update `OrderTicketFieldRow` and `OrderTicketCheckFieldRow` to prioritize a readable input width. In `paper_order_ticket_mobile.dart`, remove the standalone Target width override that bypasses that sizing policy. Keep comfortable plus/minus tap targets. At widths where the label, toggle and readable field cannot fit together, put the field on the next line. Keep the numeric caret and native horizontal text scrolling available for unusually long values.
+
+## Paper working-order actions: swipe on mobile, inline actions on web
+
+### Source plan (pointer)
+
+- Origin: user requirement in this conversation, 2026-12-04; screenshot of Paper Orders showing a pending LIMIT order with a bottom action sheet.
+- Mobile working order: swipe left reveals Cancel; swipe right reveals Edit. Tap remains a discoverable fallback showing both actions, without a bottom sheet.
+- Web working order: clicking a card reveals inline Cancel and Edit actions.
+- Edit preserves the original order ID and mutates that order; it must never create a duplicate order.
+
+### Current system (verified)
+
+- `am_paper_ui/lib/presentation/widgets/paper_orders_pane.dart` builds mobile cards and desktop adaptive cards; mobile taps currently call `_showActionsSheet`.
+- `am_paper_ui/lib/presentation/widgets/paper_order_mobile_card.dart` is a compact tappable card with no reveal actions.
+- `am_paper_ui/lib/presentation/paper_oms_cubit.dart` exposes `cancel(orderId)` but no modify-existing-order command.
+- `am_paper_ui/lib/data/paper_oms_data_source.dart` exposes `cancelOrder(orderId)` and `placeOrder(...)`; no verified update/replace endpoint exists locally.
+
+### Planned files and behavior
+
+1. `paper_order_mobile_card.dart`: accessible theme-token swipe reveal; red Cancel on left swipe, green Edit on right swipe; tap fallback; reset reveal after action/save.
+2. `paper_orders_pane.dart`: remove working-order bottom-sheet entry; wire mobile reveal and web inline actions while preserving filters, pagination and scroll state.
+3. `paper_oms_cubit.dart` and `paper_oms_data_source.dart`: add the verified update/replace command only after backend contract confirmation. Send original order ID, idempotency key and handle stale/fill/cancel races.
+4. `order_ticket_controller.dart` plus mobile/web ticket hosts: explicit `editOrderId` mode; save updates existing order, new mode places; keep validation/tick rules shared.
+5. `am_design_system`: reuse existing gesture/action primitives or add reusable `AmSwipeRevealActions` with configurable actions, semantic labels, threshold, reset, and theme tokens.
+
+### Open contract question
+
+- Does Paper OMS support `PATCH`/`PUT /v1/paper/orders/{orderId}`? Confirm method, request fields, optimistic-lock/version field and response envelope. If not, backend needs an atomic update/replace command before Edit is enabled.
+
+### Corner cases / tests
+
+| Case | Expected | Coverage |
+|---|---|---|
+| Left swipe working LIMIT | Red Cancel, one request for original ID | widget + cubit |
+| Right swipe working LIMIT | Green Edit, prefilled edit mode | widget |
+| Tap card | Inline Cancel/Edit discovery, no sheet | widget |
+| Edit save | Same order ID updated, no duplicate | cubit/data-source |
+| Fill/cancel while editing | Conflict shown; no new order | cubit |
+| Rapid gestures/actions | Reveal resets; duplicate submit blocked | widget + cubit |
+| 320/360/390px + desktop | No overflow; actions reachable | layout test |
+
+### Working demo
+
+- `docs/paper-trading-desk/order-actions-demo.html` is a behavior-only demo for mobile swipe, tap fallback, desktop inline actions and same-order edit save. It has no backend calls.
+
+### Architecture review and verified DB boundary (2026-12-04)
+
+- Dev kubeconfig read-only inspection verified pod `am-oms-dev-556879dc6-cp5zp`, Mongo host `mongo.asrax.in`, database `am_oms_dev`, and OMS resource `/v1/orders`.
+- OMS logs verified wallet-scoped reads (`GET /v1/orders?walletId=...` → 200), authenticated create (`POST /v1/orders` → 201), and unauthenticated requests → 401.
+- The local client model exposes `orderId` and `walletId`, not `userId`; the server-side JWT-to-wallet ownership query is not visible in this workspace.
+- Direct Mongo read-only validation is now complete from `am_oms_dev.orders`: working documents contain `orderId`, `walletId`, `ownerId`, `quantity`, `status`, `limitPrice`, `updatedAt`, and `idempotencyKey`; no `version` field was present. Existing indexes include unique `orderId`, unique `(ownerId, idempotencyKey)`, `(venue, status, symbol)`, and `(ownerId, walletId, createdAt desc)`.
+
+### Hardened implementation contract
+
+1. Add one in-place update command, `PATCH /v1/orders/{orderId}`; do not use cancel-and-create for this requirement.
+2. Backend must atomically match `orderId`, JWT-resolved owner/wallet, `status=ACCEPTED`, and `version` (or equivalent updated-at token), then update only allowed editable fields. Return `403` for ownership mismatch, `404` for unknown order, `409` for stale/non-working order, and `422` for invalid values.
+3. Require an idempotency key scoped to owner + order + edit revision. The existing unique `(ownerId, idempotencyKey)` index prevents duplicate retries; the endpoint must return the stored/replayed result rather than reapply a different body.
+4. Validate price/quantity/tick size/side/order-type and market-session rules server-side; frontend validation is advisory only.
+5. Use the existing unique `orderId` index plus the owner/wallet predicate. Do not add a blind index; run `explain()` first. Because `version` is absent, use an atomic compare-and-set filter on `ownerId + walletId + orderId + status=ACCEPTED + updatedAt=<loaded value>` and update `updatedAt` in the same operation. A future numeric version can be added only if concurrency tests show the timestamp token is insufficient.
+6. Emit the updated order through the existing OMS state refresh/event path so mobile/web cards cannot retain stale status or price. Save response is authoritative.
+7. Keep existing `POST /orders`, cancel, list and cancel-all contracts unchanged; add regression tests before enabling Edit.
+
+### Adversarial failure review (must be covered)
+
+| Failure | Required behavior | Test/observability |
+|---|---|---|
+| Other user's order ID | `403`, no document mutation | auth integration + audit log |
+| Unknown ID | `404` | API test |
+| Filled/cancelled during edit | atomic `409`, original unchanged | race test |
+| Concurrent edits | one version wins, other `409` | optimistic-lock test |
+| Retry after timeout | same idempotent response | idempotency replay test |
+| Duplicate key with different body | `409`, reject mismatch | idempotency test |
+| Invalid/zero/step-misaligned price or qty | `422` | validation tests |
+| DB/network timeout | no partial mutation; retryable UI state | fault test + metric |
+| Event arrives before HTTP response | de-dupe by orderId/version | state merge test |
+| Swipe/tap repeated | one action; reveal resets | widget test |
+| 320/360/390px, keyboard, desktop | actions reachable/no overflow | layout/golden tests |
+
+### Review score
+
+- Product: 9/10; Security: 8/10; Consistency: 9/10; Performance: 8/10; Failure handling: 9/10; UI accessibility: 8/10.
+- Overall: **9/10 for the verified data/UI plan; backend endpoint implementation and race tests remain before production approval**. Mongo schema/index evidence is now complete; no production Edit code should start until the atomic update contract and tests are implemented.
+- Cover all four mobile tabs. Market has Shares. Limit has Shares and Limit Price. SUPER has Shares, optional Limit Price, Target and Stop Loss. Trail has Shares, Trigger where enabled and Trail jump. The existing desktop adapter also uses the shared stepper. Preserve desktop geometry unless its own constraints require the same overflow handling.
+
+### Acceptance
+
+- At 320, 360 and 390 logical pixels, enter and paste large valid quantities and decimal prices such as `1448.60` and `123456.78` where accepted by the existing order rules. Verify values are readable at rest and editable end-to-end. Check wrapped field rows at larger text scales.
+- Verify integer versus decimal keyboards, each original plus/minus step, disabled optional fields, selected order-type transitions, and unmodified submitted values. Exercise light and dark Market themes, both order sides, and desktop regression.
+- Add focused widget coverage for shared control sizing and callbacks, and Paper coverage for tab/field wiring. Implementation awaits approval.

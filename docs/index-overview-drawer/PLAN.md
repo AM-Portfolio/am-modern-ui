@@ -207,3 +207,25 @@ The demo includes `current value (±change)` on the far right and keeps it visua
 
 - Initial plan: **8.4/10** — correct visual direction, but incomplete streaming coverage and contradictory scroll/subscription rules.
 - Revised plan: **9.4/10** — covers data truth, verified reuse of the existing subscription path, desktop/mobile parity, interaction preservation, animation lifecycle, and accessibility without introducing a new transport path. Per-symbol out-of-order rejection remains a separate provider-contract enhancement because comparable sequence metadata is not currently retained.
+## Desktop dashboard Indian indices carousel
+
+### Current behavior and goal
+
+The desktop dashboard renders a static six-card grid. The mobile strip renders up to 12 cards and already supports automatic horizontal movement, manual drag, idle resume, tap selection and reduced motion. The dashboard receives the dynamic Indian roster through `MarketProvider.allIndicesData`. The goal is to let desktop users browse every available Indian index in the same dashboard row while preserving the card design and live prices.
+
+### Implementation plan
+
+The All Indices panel already displays live Indian index updates through the existing dashboard stream and provider state. Reuse its symbol registration and normalized quote updates for the carousel while the dashboard is active, including when the panel is closed. Compose both views into the same desired symbol set so opening or closing the panel does not duplicate subscriptions or drop symbols the carousel still needs.
+
+1. In `pinned_indices_grid.dart`, reuse the mobile strip's scrolling and card selection behavior for desktop. Keep the current mobile layout and 12-card limit. On desktop, render the full deduplicated Indian roster in provider order, with responsive card widths that preserve roughly six cards per viewport at the current desktop width. Keep `IndexCard` and existing market theme tokens. Leave the All Indices drawer as a separate view.
+2. Make the desktop row loop when it overflows. Support mouse drag in both directions, horizontal trackpad/wheel input and keyboard navigation. Pause on hover or focus within the row and during drag or inertial scrolling, then resume after the existing idle delay once interaction ends. Preserve the visible anchor across quote ticks, resizing and roster updates. Only re-evaluate the loop when geometry or symbol order changes. With reduced motion, keep manual navigation and disable autoplay. Suspend autoplay when the dashboard is inactive or the app is hidden.
+3. In `user_dashboard_page.dart`, publish the desktop roster as index instruments through the existing dashboard stream scope. Keep comparison chart, selected index and Movers subscriptions in that scope. Deduplicate at symbol level so a repeated card in the visual loop has one subscription. Verify the actual PriceService/broker budget with the complete roster before release. If capacity is exceeded, prioritize selected and visible symbols plus a bounded lookahead and verify that each arriving card becomes live. Expose a capacity gap during verification rather than presenting an unsubscribed card as live.
+4. Keep the initial comparison chart request scoped to its current selection. Reuse `ensureIndexSparklines` and the symbol/range history cache for visible cards plus a bounded lookahead. Avoid adding all carousel symbols to the dashboard startup history batch. Coalesce viewport changes and schedule a request only when the demand window or timeframe changes. A late response must stay bound to the range that requested it. Streaming ticks update prices and daily deltas through the current provider path. Cards use the existing market-hours and timeframe behavior.
+5. Verify the existing card click callback still updates comparison chart, Movers and heatmap on desktop. Price and baseline availability should render through existing loading or missing states. A sparkline miss should not prevent quote rendering or card selection.
+
+### Review and acceptance
+
+- On desktop, verify the first and last Indian symbols are reachable by autoplay and manual scrolling. Test both drag directions, loop wrap, trackpad, keyboard, hover, click and idle resume. Verify active card selection, price updates and indicator direction while a card is moving.
+- Check wide and narrow desktop viewports, touch, mobile parity, reduced motion, hidden tab and route switch. Include empty and short rosters, reordered symbols at the same count and resize near the loop boundary.
+- Inspect network and stream traces. Confirm one subscription per instrument, stable scope across ticks and wrapping, no history calls per animation frame, bounded sparkline requests and no regression to the initial comparison chart. Confirm the configured subscription budget against the largest roster.
+- Run focused Flutter widget tests and desktop browser verification after approval. User approval is required before implementing this follow-up.

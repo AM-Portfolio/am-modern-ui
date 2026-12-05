@@ -73,9 +73,11 @@ class PaperOrderTicketWeb extends StatelessWidget {
                     isBuy: isBuy,
                     compact: compact,
                     exchange: c.exchange,
-                    onExchangeChanged: c.setExchange,
-                    onBuy: () => c.setSide('BUY'),
-                    onSell: () => c.setSide('SELL'),
+                    onExchangeChanged:
+                        c.editOrder == null ? c.setExchange : null,
+                    onBuy: c.editOrder == null ? () => c.setSide('BUY') : () {},
+                    onSell:
+                        c.editOrder == null ? () => c.setSide('SELL') : () {},
                     floating: floating,
                     onToggleFloat: onToggleFloat,
                     onCloseFloat: onCloseFloat,
@@ -128,27 +130,31 @@ class PaperOrderTicketWeb extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            for (final t in const [
-                              ('MARKET', 'Market', 'M', false),
-                              ('LIMIT', 'Limit', 'L', false),
-                              ('SUPER', 'SUPER', 'S', true),
-                              ('TRAIL', 'Trail', 'T', false),
-                            ]) ...[
-                              if (t.$1 != 'MARKET') const SizedBox(width: 6),
-                              Expanded(
-                                child: OrderTicketTypeTab(
-                                  label: t.$2,
-                                  badge: t.$3,
-                                  selected: c.orderType == t.$1,
-                                  superStyle: t.$4,
-                                  compact: compact,
-                                  onTap: () => c.setOrderType(t.$1, context: context),
+                        IgnorePointer(
+                          ignoring: c.editOrder != null,
+                          child: Row(
+                            children: [
+                              for (final t in const [
+                                ('MARKET', 'Market', 'M', false),
+                                ('LIMIT', 'Limit', 'L', false),
+                                ('SUPER', 'SUPER', 'S', true),
+                                ('TRAIL', 'Trail', 'T', false),
+                              ]) ...[
+                                if (t.$1 != 'MARKET') const SizedBox(width: 6),
+                                Expanded(
+                                  child: OrderTicketTypeTab(
+                                    label: t.$2,
+                                    badge: t.$3,
+                                    selected: c.orderType == t.$1,
+                                    superStyle: t.$4,
+                                    compact: compact,
+                                    onTap: () =>
+                                        c.setOrderType(t.$1, context: context),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                         const SizedBox(height: 16),
                         OrderTicketFieldRow(
@@ -172,8 +178,8 @@ class PaperOrderTicketWeb extends StatelessWidget {
                               trailing: Switch.adaptive(
                                 value: c.useLimit,
                                 activeThumbColor: ModuleColors.market,
-                                activeTrackColor: ModuleColors.market
-                                    .withValues(alpha: 0.35),
+                                activeTrackColor:
+                                    ModuleColors.market.withValues(alpha: 0.35),
                                 onChanged: c.setUseLimit,
                               ),
                               child: c.useLimit

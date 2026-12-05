@@ -8,6 +8,7 @@ import '../../data/oms_models.dart';
 import '../paper_oms_cubit.dart';
 import '../paper_oms_state.dart';
 import 'paper_order_mobile_card.dart';
+import 'order_ticket/paper_order_ticket_sheet.dart';
 
 enum _OrdersFilter { all, pending, executed, failed }
 
@@ -548,8 +549,8 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                 const SizedBox(height: 12),
                 if (o.isWorking)
                   ListTile(
-                    leading: Icon(Icons.cancel_outlined,
-                        color: colors.statusError),
+                    leading:
+                        Icon(Icons.cancel_outlined, color: colors.statusError),
                     title: const Text('Cancel'),
                     enabled: !busy,
                     onTap: busy
@@ -678,7 +679,23 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
       statusColor: _badgeColor(context, r.statusBadge),
       metaStatus: r.displayStatus,
       timeLabel: r.timeLabelShort,
+      orderId: r.order.orderId,
       onTap: () => _showActionsSheet(context, state, r.order),
+      enableSwipe: MediaQuery.sizeOf(context).width < 720 && r.order.isWorking,
+      onCancel: () => context.read<PaperOmsCubit>().cancel(r.order.orderId),
+      onEdit: () => _showEditTicket(context, r.order),
+    );
+  }
+
+  Future<void> _showEditTicket(BuildContext context, OmsOrder order) {
+    return showPaperOrderTicketSheet(
+      context: context,
+      symbol: order.symbol,
+      side: order.side,
+      editOrder: order,
+      onSymbolChanged: (_) {},
+      onSideChanged: (_) {},
+      onOrderPlaced: () => context.read<PaperOmsCubit>().refreshBooks(),
     );
   }
 

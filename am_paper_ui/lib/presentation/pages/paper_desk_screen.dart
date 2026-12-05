@@ -185,6 +185,14 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
     _narrowTabs.currentState?.showDesk();
   }
 
+  void _openPositionsDesk() {
+    setState(() {
+      _midTab = _MidTab.positions;
+      _narrowShowDesk = true;
+    });
+    _narrowTabs.currentState?.showDesk();
+  }
+
   Widget _ticket({required bool floating}) {
     return PaperOrderTicket(
       symbol: _symbol,
@@ -310,6 +318,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
               midTab: _midTab,
               showDesk: _narrowShowDesk,
               onShowDeskChanged: (v) => setState(() => _narrowShowDesk = v),
+              onOpenPositions: _openPositionsDesk,
               onSelectSymbol: _selectSymbol,
               onBuySell: _buySell,
               onOpenFundamentals: _openFundamentalAnalysis,
@@ -418,7 +427,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   }
 }
 
-enum _NarrowSurface { watchlist, positions }
+enum _NarrowSurface { watchlist }
 
 /// Narrow: Watchlist | Positions always reachable; desk mid-pane opens for FA/orders.
 class _NarrowDeskBody extends StatefulWidget {
@@ -429,6 +438,7 @@ class _NarrowDeskBody extends StatefulWidget {
     required this.midTab,
     required this.showDesk,
     required this.onShowDeskChanged,
+    required this.onOpenPositions,
     required this.onSelectSymbol,
     required this.onBuySell,
     required this.onOpenFundamentals,
@@ -440,6 +450,7 @@ class _NarrowDeskBody extends StatefulWidget {
   final _MidTab midTab;
   final bool showDesk;
   final ValueChanged<bool> onShowDeskChanged;
+  final VoidCallback onOpenPositions;
   final ValueChanged<String> onSelectSymbol;
   final void Function(String symbol, String side) onBuySell;
   final ValueChanged<String> onOpenFundamentals;
@@ -465,8 +476,6 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
     Widget body;
     if (widget.showDesk) {
       body = widget.midTabBar(context);
-    } else if (_surface == _NarrowSurface.positions) {
-      body = const PaperPositionsPnlPane();
     } else {
       body = PaperWatchlistPane(
         selectedSymbol: widget.symbol,
@@ -499,43 +508,42 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
             ],
           ),
         ),
-        if (!widget.showDesk)
-          _PaperWatchlistBottomClearance(
-            // Both narrow surfaces sit above the global navigation. Keeping
-            // the clearance active for Positions prevents that toggle from
-            // being covered when the main nav is visible.
-            enabled: true,
-            child: Material(
-              color: colors.surface,
-              child: SafeArea(
-                top: false,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _NarrowSurfaceChip(
-                        label: 'Watchlist',
-                        selected: _surface == _NarrowSurface.watchlist,
-                        accent: accent,
-                        onTap: () => setState(
-                          () => _surface = _NarrowSurface.watchlist,
-                        ),
-                      ),
+        _PaperWatchlistBottomClearance(
+          // Keep the Paper sub-navigation mounted while the desk tabs are
+          // open, so users can always return to the watchlist.
+          enabled: true,
+          child: Material(
+            color: colors.surface,
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _NarrowSurfaceChip(
+                      label: 'Watchlist',
+                      selected: !widget.showDesk &&
+                          _surface == _NarrowSurface.watchlist,
+                      accent: accent,
+                      onTap: () => setState(() {
+                        _surface = _NarrowSurface.watchlist;
+                        widget.onShowDeskChanged(false);
+                      }),
                     ),
-                    Expanded(
-                      child: _NarrowSurfaceChip(
-                        label: 'Positions',
-                        selected: _surface == _NarrowSurface.positions,
-                        accent: accent,
-                        onTap: () => setState(
-                          () => _surface = _NarrowSurface.positions,
-                        ),
-                      ),
+                  ),
+                  Expanded(
+                    child: _NarrowSurfaceChip(
+                      label: 'Positions',
+                      selected:
+                          widget.showDesk && widget.midTab == _MidTab.positions,
+                      accent: accent,
+                      onTap: widget.onOpenPositions,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
+        ),
       ],
     );
   }
@@ -557,12 +565,11 @@ class _PaperWatchlistBottomClearance extends StatelessWidget {
 
     return AnimatedBuilder(
       animation: Listenable.merge([nav.animation, nav.searchOpen]),
-      child: child,
-      builder: (context, controls) => Transform.translate(
-        // The global nav is a floating overlay. Move the local controls
-        // visually above it instead of adding an invisible spacer behind it.
-        offset: Offset(0, -nav.visibleHeight),
-        child: controls!,
+      builder: (context, _) => AnimatedPadding(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(bottom: nav.visibleHeight),
+        child: child,
       ),
     );
   }
