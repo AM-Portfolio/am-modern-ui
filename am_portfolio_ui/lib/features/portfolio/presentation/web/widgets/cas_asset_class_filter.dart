@@ -18,9 +18,9 @@ class CasAssetClassFilter extends StatelessWidget {
 
   static const options = <String, String>{
     'equity': 'Equity',
-    'mutual_fund_demat': 'MF (demat)',
+    'etf': 'ETFs',
+    'mutual_fund': 'Mutual Funds',
     'debt': 'Debt',
-    'mutual_fund_folio': 'MF folios',
     'nps': 'NPS',
   };
 

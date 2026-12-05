@@ -319,16 +319,20 @@ class AppGlassmorphism {
   }
   // Dropdown decoration with glass effect
   static BoxDecoration dropdownDecoration(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = Theme.of(context).colorScheme.surface;
     return BoxDecoration(
-      color: AppColors.darkSurface.withOpacity(0.9),
+      color: surface,
       borderRadius: BorderRadius.circular(12),
       border: Border.all(
-        color: Colors.white.withOpacity(0.1),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.14)
+            : Colors.black.withValues(alpha: 0.10),
         width: 1,
       ),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withOpacity(0.3),
+          color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.16),
           blurRadius: 16,
           offset: const Offset(0, 8),
         ),

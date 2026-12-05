@@ -30,7 +30,8 @@ List<AdvancedHoldingRow> mapPortfolioHoldingsToAdvancedRows(
   final anyWeight = items.any((h) => h.portfolioWeight > 0);
 
   return items.map((h) {
-    final company = h.companyName.isNotEmpty ? h.companyName : h.name;
+    final rawCompany = h.companyName.isNotEmpty ? h.companyName : h.name;
+    final company = PortfolioHoldingsMapper.cleanCompanyDisplayName(rawCompany);
     final weight = anyWeight
         ? h.portfolioWeight
         : (totalValue > 0 && h.currentValue > 0

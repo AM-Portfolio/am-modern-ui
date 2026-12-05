@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../internal/domain/entities/portfolio_holding.dart';
 import '../../../providers/portfolio_providers.dart';
+import '../../models/heatmap_asset_filter.dart';
 import '../mappers/advanced_holding_row_mapper.dart';
 import '../widgets/cas_asset_class_filter.dart';
 import '../widgets/nps_status_banner.dart';
@@ -43,6 +44,37 @@ class _PortfolioHoldingsWebPageState
 
   static bool _isNpsHolding(PortfolioHolding h) {
     return h.assetClass.toLowerCase() == 'nps';
+  }
+
+  static bool _matchesAssetFilter(PortfolioHolding h, String want) {
+    if (_isNpsHolding(h)) return false;
+    final cls = h.assetClass.toLowerCase();
+    final company = h.companyName.isNotEmpty ? h.companyName : h.name;
+    final isEtf = HeatmapAssetFilterX.isEtfTile(
+      name: company,
+      displayName: h.name,
+      symbol: h.symbol,
+      sector: h.sector,
+      assetClass: h.assetClass,
+    );
+    switch (want) {
+      case 'etf':
+        return isEtf;
+      case 'mutual_fund':
+      case 'mutual_fund_demat':
+      case 'mutual_fund_folio':
+        return !isEtf &&
+            (cls == 'mutual_fund_demat' ||
+                cls == 'mutual_fund_folio' ||
+                cls == 'mutual_fund' ||
+                cls == 'mf');
+      case 'equity':
+        return !isEtf && (cls.isEmpty || cls == 'equity');
+      case 'debt':
+        return cls == 'debt' || cls == 'bond' || cls == 'bonds';
+      default:
+        return cls == want;
+    }
   }
 
   @override
@@ -101,16 +133,8 @@ class _PortfolioHoldingsWebPageState
           visible = visible.where(_isNpsHolding).toList();
         } else if (_assetClassFilter != null) {
           final want = _assetClassFilter!.toLowerCase();
-          visible = visible
-              .where(
-                (h) =>
-                    !_isNpsHolding(h) &&
-                    (h.assetClass.toLowerCase() == want ||
-                        (want == 'equity' &&
-                            (h.assetClass.isEmpty ||
-                                h.assetClass.toUpperCase() == 'EQUITY'))),
-              )
-              .toList();
+          visible =
+              visible.where((h) => _matchesAssetFilter(h, want)).toList();
         } else {
           // All / default: exclude NPS rows (NPS chip owns that view).
           visible = visible.where((h) => !_isNpsHolding(h)).toList();

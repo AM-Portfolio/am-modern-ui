@@ -72,7 +72,9 @@ class CreatePortfolioRequestMapper {
         final isHeldOrSub = item.status == ItemStatus.held ||
             item.status == ItemStatus.substitute;
         final avgCost = isHeldOrSub
-            ? (item.heldAveragePrice ?? item.lastPrice)
+            ? ((item.heldAveragePrice != null && item.heldAveragePrice! > 0)
+                ? item.heldAveragePrice
+                : item.lastPrice)
             : item.lastPrice;
         return {
           'status': item.status.toString().split('.').last.toUpperCase(),
