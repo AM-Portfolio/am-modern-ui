@@ -398,18 +398,30 @@ void showIntelligenceSheet({
 
     final colors = Theme.of(routeContext).extension<AppColorsTheme>() ?? AppColorsTheme.dark;
 
+    final accent = ModuleColors.portfolio;
     return Container(
       decoration: BoxDecoration(
-        color: isDark 
-            ? colors.surface.withValues(alpha: 0.25)
-            : colors.surface.withValues(alpha: 0.85),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? [
+                  colors.cardSurface,
+                  Color.lerp(colors.scaffoldBackground, accent, 0.05) ??
+                      colors.scaffoldBackground,
+                ]
+              : [
+                  colors.cardSurface,
+                  colors.surface,
+                ],
+        ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: colors.border.withValues(alpha: 0.4),
+          color: colors.border.withValues(alpha: isDark ? 0.6 : 0.45),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
+            color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.16),
             blurRadius: 30,
             spreadRadius: -5,
             offset: const Offset(0, 10),

@@ -82,7 +82,11 @@ class MobileUpdateDecision {
 /// keeps opening and retries on its next launch. The presentation layer decides
 /// whether an optional or required update prompt should be displayed.
 class MobileUpdatePolicyClient {
-  MobileUpdatePolicyClient({Dio? dio}) : _dio = dio ?? Dio();
+  MobileUpdatePolicyClient({Dio? dio})
+      : _dio = dio ??
+            Dio(
+              BaseOptions(connectTimeout: const Duration(seconds: 5)),
+            );
 
   final Dio _dio;
 
@@ -105,7 +109,6 @@ class MobileUpdatePolicyClient {
         '${EnvDomains.apiBase}/v1/user-platform/mobile/update-policy',
         queryParameters: {'platform': _platform, 'channel': _channel},
         options: Options(
-          connectTimeout: const Duration(seconds: 5),
           receiveTimeout: const Duration(seconds: 5),
         ),
       );
