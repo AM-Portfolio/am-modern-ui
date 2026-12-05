@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:am_portfolio_ui/features/portfolio/internal/domain/entities/portfolio_list.dart';
-import 'package:am_portfolio_ui/features/portfolio/presentation/cubit/portfolio_cubit.dart';
 
 import 'package:am_common/am_common.dart';
 import 'package:am_portfolio_ui/features/portfolio/providers/accounts_hub_provider.dart';
@@ -101,7 +100,6 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
   late TextEditingController _symbolController;
   TradeDetails? _existingTradeToEdit;
   int? _lastNotifiedTabIndex;
-  String? _handledGhostPortfolioId;
   bool _hasAutoSelectedFirstPortfolio = false;
 
   void _onHoldingSelected(TradeHoldingViewModel holding) {
@@ -109,8 +107,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
       _selectedTradeIdForTrades = holding.tradeId;
       _swipeController.updateItems(_buildNavigationItems());
     });
-    final tradesIndex = _swipeController.items
-        .indexWhere((item) => item.title == 'Trades');
+    final tradesIndex =
+        _swipeController.items.indexWhere((item) => item.title == 'Trades');
     if (tradesIndex != -1) {
       _swipeController.navigateTo(tradesIndex);
     }
@@ -182,18 +180,18 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
   void didUpdateWidget(TradeWebScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Keep local selection in sync with route props (portfolio switch).
-    final idChanged = widget.selectedPortfolioId != oldWidget.selectedPortfolioId &&
-        widget.selectedPortfolioId != null;
-    final nameChanged = widget.selectedPortfolioName != oldWidget.selectedPortfolioName &&
-        widget.selectedPortfolioName != null &&
-        widget.selectedPortfolioName!.isNotEmpty;
+    final idChanged =
+        widget.selectedPortfolioId != oldWidget.selectedPortfolioId &&
+            widget.selectedPortfolioId != null;
+    final nameChanged =
+        widget.selectedPortfolioName != oldWidget.selectedPortfolioName &&
+            widget.selectedPortfolioName != null &&
+            widget.selectedPortfolioName!.isNotEmpty;
     if (idChanged || nameChanged) {
-      if (widget.selectedPortfolioId != _handledGhostPortfolioId) {
-        _handledGhostPortfolioId = null;
-      }
       setState(() {
         if (widget.selectedPortfolioId != null) {
           _currentPortfolioId = widget.selectedPortfolioId;
+          if (idChanged) _currentPortfolioName = widget.selectedPortfolioName;
         }
         if (widget.selectedPortfolioName != null &&
             widget.selectedPortfolioName!.isNotEmpty) {
@@ -378,10 +376,9 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
               )
             : JournalWebPage(
                 key: ValueKey(
-                    'journal_${_journalAllPortfolios ? 'all' : _currentPortfolioId}_$_journalInitialTab'),
-                portfolioId:
-                    _journalAllPortfolios ? null : _currentPortfolioId,
-                initialTab: _journalInitialTab ?? 'entries',
+                    'journal_${_journalAllPortfolios ? 'all' : _currentPortfolioId}'),
+                portfolioId: _journalAllPortfolios ? null : _currentPortfolioId,
+                initialTab: _journalInitialTab,
                 initialFocusEntryId: _journalFocusEntryId,
                 onOpenAnalysis: _openAnalysis,
                 onInitialTabApplied: () {
@@ -390,13 +387,13 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                     setState(() {
                       _journalInitialTab = null;
                       _journalFocusEntryId = null;
+                      _swipeController.updateItems(_buildNavigationItems());
                     });
                   }
                 },
               ),
         accentColor: ModuleColors.trade,
       ),
-
       NavigationItem(
         title: 'Analysis',
         subtitle: 'Edge analytics',
@@ -506,7 +503,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
     } else if (existingTrade is String) {
       tradeIdForFetch = existingTrade;
       try {
-        tradeToEdit = knownTrades?.firstWhere((t) => t.tradeId == existingTrade);
+        tradeToEdit =
+            knownTrades?.firstWhere((t) => t.tradeId == existingTrade);
       } catch (_) {
         AppLogger.warning('Trade $existingTrade not found in cubit list',
             tag: 'TradeWebScreen');
@@ -516,10 +514,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
     TradeDetails? fetched;
     if (tradeIdForFetch != null && tradeIdForFetch.isNotEmpty) {
       try {
-        final repo =
-            await ref.read(tradeControllerRepositoryProvider.future);
-        final list =
-            await repo.getTradeDetailsByTradeIds([tradeIdForFetch]);
+        final repo = await ref.read(tradeControllerRepositoryProvider.future);
+        final list = await repo.getTradeDetailsByTradeIds([tradeIdForFetch]);
         if (list.isNotEmpty) fetched = list.first;
       } catch (e, st) {
         AppLogger.warning(
@@ -563,38 +559,22 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
 
       // Update items to inject new portfolio ID
       _swipeController.updateItems(_buildNavigationItems());
-
-      // If we were on a portfolio-specific page but had no portfolio selected (prompt shown),
-      // we stay on the same page index, but now it shows data.
-      // If we were on Portfolios list (index 0) and selected one manually, go to Holdings (index 1).
-      if (currentIndex == 0 && !autoSelect) {
-        _swipeController.navigateTo(1);
-      }
     });
 
-    // Notify parent for cross-layout state sync
     widget.onPortfolioChanged?.call(portfolioId, portfolioName);
+    if (currentIndex == 0 && !autoSelect) {
+      _swipeController.navigateTo(1);
+    }
 
     AppLogger.info('Portfolio selected: $portfolioName ($portfolioId)',
         tag: 'TradeWebScreen');
   }
 
-  List<PortfolioItem> _shellPortfolios(BuildContext context) {
-    try {
-      return context.watch<PortfolioCubit>().state.portfolioList?.portfolios ??
-          const [];
-    } catch (_) {
-      return const [];
-    }
-  }
-
   List<TradePortfolioViewModel> _visiblePortfolios(
-    BuildContext context,
     List<TradePortfolioViewModel> trade,
   ) {
     return mergeVisibleTradePortfolios(
       trade: trade,
-      shell: _shellPortfolios(context),
       selectedId: _currentPortfolioId,
       selectedName: _currentPortfolioName,
     );
@@ -603,131 +583,118 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
   @override
   Widget build(BuildContext context) {
     final brokerPortfolios = _visiblePortfolios(
-      context,
       ref.watch(tradePortfoliosStreamProvider).asData?.value ?? const [],
     );
     final omsCubit = ref.watch(omsCubitProvider).asData?.value;
 
     Widget tree(List<TradePortfolioViewModel> portfolios, OmsWallet? paper) {
-    final isPaperSelected =
-        paper != null && _currentPortfolioId == paper.portfolioUuid;
+      final isPaperSelected =
+          paper != null && _currentPortfolioId == paper.portfolioUuid;
 
-    // Drop shell selection that Trade does not own (e.g. deleted Portfolio-only ghost).
-    if (portfolios.isNotEmpty &&
-        _currentPortfolioId != null &&
-        _currentPortfolioId != 'all' &&
-        !portfolios.any((p) => p.id == _currentPortfolioId)) {
-      final ghostId = _currentPortfolioId!;
-      if (_handledGhostPortfolioId != ghostId) {
-        _handledGhostPortfolioId = ghostId;
-        final fallback = portfolios.first;
+      // Automatically select the first portfolio if none is selected
+      if (portfolios.isNotEmpty &&
+          _currentPortfolioId == null &&
+          !_hasAutoSelectedFirstPortfolio) {
+        _hasAutoSelectedFirstPortfolio = true;
+        final defaultPortfolio = portfolios.first;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          context.clearPortfolioSelectionIf(ghostId);
-          _onPortfolioSelected(fallback.id, fallback.name, autoSelect: true);
+          if (mounted && _currentPortfolioId == null) {
+            _onPortfolioSelected(defaultPortfolio.id, defaultPortfolio.name,
+                autoSelect: true);
+          }
         });
       }
-    }
 
-    // Automatically select the first portfolio if none is selected
-    if (portfolios.isNotEmpty && _currentPortfolioId == null && !_hasAutoSelectedFirstPortfolio) {
-      _hasAutoSelectedFirstPortfolio = true;
-      final defaultPortfolio = portfolios.first;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _onPortfolioSelected(defaultPortfolio.id, defaultPortfolio.name,
-              autoSelect: true);
-        }
-      });
-    }
-
-    return NotificationListener<OpenAddTradeNotification>(
-      onNotification: (notification) {
-        notification.handled = true;
-        _openEditOrAddTrade(notification.existingTrade);
-        return true;
-      },
-      child: UnifiedSidebarScaffold(
-        module: ModuleType.trade,
-        title: null,
-        subtitle: null,
-        showModuleBottomNavigation: false,
-        // Add / Sync lives on GlobalSidebar only (above theme).
-        headerActions: const [ShareLinkButton()],
-        onBackToGlobal: widget.onBack,
-        onThemeToggle: () {
-          context.read<ThemeCubit>().toggleTheme();
+      return NotificationListener<OpenAddTradeNotification>(
+        onNotification: (notification) {
+          notification.handled = true;
+          _openEditOrAddTrade(notification.existingTrade);
+          return true;
         },
-        footer: const SizedBox.shrink(),
-        body: Column(
-          children: [
-            if (isPaperSelected && paper != null) PaperWalletBanner(wallet: paper),
-            Expanded(
-              child: SwipeablePageView(
-                // Stable identity so OMS/stream rebuilds do not dispose
-                // AnimatedBuilder dependents mid-notify (InheritedNotifier assert).
-                key: const ValueKey('trade-swipeable-pages'),
-                controller: _swipeController,
-                showIndicator: false,
-                indicatorPosition: IndicatorPosition.bottom,
+        child: UnifiedSidebarScaffold(
+          module: ModuleType.trade,
+          title: null,
+          subtitle: null,
+          showModuleBottomNavigation: false,
+          // Add / Sync lives on GlobalSidebar only (above theme).
+          headerActions: const [ShareLinkButton()],
+          onBackToGlobal: widget.onBack,
+          onThemeToggle: () {
+            context.read<ThemeCubit>().toggleTheme();
+          },
+          footer: const SizedBox.shrink(),
+          body: Column(
+            children: [
+              if (isPaperSelected && paper != null)
+                PaperWalletBanner(wallet: paper),
+              Expanded(
+                child: SwipeablePageView(
+                  // Stable identity so OMS/stream rebuilds do not dispose
+                  // AnimatedBuilder dependents mid-notify (InheritedNotifier assert).
+                  key: const ValueKey('trade-swipeable-pages'),
+                  controller: _swipeController,
+                  showIndicator: false,
+                  indicatorPosition: IndicatorPosition.bottom,
+                ),
               ),
+            ],
+          ),
+          sections: [
+            // Portfolio Selector (Top Item, No Title)
+            if (portfolios.isNotEmpty)
+              SecondarySidebarSection(
+                title: '',
+                customWidget: _buildFamilyAwareTradePortfolioPicker(portfolios),
+              ),
+
+            // Navigation Section (No Title)
+            SecondarySidebarSection(
+              title: '',
+              items: _swipeController.items.asMap().entries.where((entry) {
+                final title = entry.value.title;
+                return title != addTradeTitle &&
+                    title != placeOrderTitle &&
+                    title != 'Market' &&
+                    title != 'Unified';
+              }).map((entry) {
+                final index = entry.key;
+                final item = entry.value;
+                return SecondarySidebarItem(
+                  title: item.title,
+                  icon: item.icon,
+                  isSelected: _swipeController.currentIndex == index,
+                  onTap: () => _swipeController.navigateTo(index),
+                );
+              }).toList(),
             ),
           ],
         ),
-        sections: [
-          // Portfolio Selector (Top Item, No Title)
-          if (portfolios.isNotEmpty)
-            SecondarySidebarSection(
-              title: '',
-              customWidget: _buildFamilyAwareTradePortfolioPicker(portfolios),
-            ),
-
-          // Navigation Section (No Title)
-          SecondarySidebarSection(
-            title: '',
-            items: _swipeController.items.asMap().entries.where((entry) {
-              final title = entry.value.title;
-              return title != addTradeTitle &&
-                  title != placeOrderTitle &&
-                  title != 'Market' &&
-                  title != 'Unified';
-            }).map((entry) {
-              final index = entry.key;
-              final item = entry.value;
-              return SecondarySidebarItem(
-                title: item.title,
-                icon: item.icon,
-                isSelected: _swipeController.currentIndex == index,
-                onTap: () => _swipeController.navigateTo(index),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
+      );
     }
 
-    if (omsCubit == null) {
-      return tree(brokerPortfolios, null);
-    }
-    return BlocProvider<OmsCubit>.value(
-      value: omsCubit,
-      child: BlocListener<OmsCubit, OmsState>(
-        listenWhen: (prev, next) => next.toast != null && next.toast != prev.toast,
-        listener: (context, state) {
-          final toast = state.toast;
-          if (toast == null) return;
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(toast)));
-        },
-        child: BlocBuilder<OmsCubit, OmsState>(
-          buildWhen: (prev, next) => prev.paperWallet != next.paperWallet,
-          builder: (context, oms) => tree(
-            mergePaperWallet(brokerPortfolios, oms.paperWallet),
-            oms.paperWallet,
-          ),
-        ),
-      ),
+    return StreamBuilder<OmsState>(
+      stream: omsCubit?.stream,
+      builder: (context, _) {
+        final paper = omsCubit?.state.paperWallet;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            tree(mergePaperWallet(brokerPortfolios, paper), paper),
+            if (omsCubit != null)
+              BlocListener<OmsCubit, OmsState>(
+                bloc: omsCubit,
+                listenWhen: (prev, next) =>
+                    next.toast != null && next.toast != prev.toast,
+                listener: (context, state) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(state.toast!)),
+                  );
+                },
+                child: const SizedBox.shrink(),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -759,9 +726,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
           famId.isNotEmpty &&
           (p.familyMemberName == null || p.familyMemberName!.trim().isEmpty);
       enriched.add(
-        needsName
-            ? p.copyWith(familyMemberName: memberNameById[famId])
-            : p,
+        needsName ? p.copyWith(familyMemberName: memberNameById[famId]) : p,
       );
     }
     final portfolios = applyFamilyPortfolioFilter<TradePortfolioViewModel>(
@@ -774,19 +739,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
       copyWithName: (p, labeled) => p.copyWith(name: labeled),
     );
 
-    var currentId = _currentPortfolioId;
-    if (currentId != null &&
-        currentId != 'all' &&
-        !portfolios.any((p) => p.id == currentId)) {
-      final fallback = portfolios.isNotEmpty ? portfolios.first : null;
-      currentId = fallback?.id;
-      if (fallback != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _onPortfolioSelected(fallback.id, fallback.name, autoSelect: true);
-        });
-      }
-    }
+    final currentId = _currentPortfolioId;
 
     final currentName = portfolios
             .where((p) => p.id == currentId)
@@ -819,7 +772,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
         final stillValid =
             id == null || id == 'all' || next.any((p) => p.id == id);
         if (!stillValid && next.isNotEmpty) {
-          _onPortfolioSelected(next.first.id, next.first.name, autoSelect: true);
+          _onPortfolioSelected(next.first.id, next.first.name,
+              autoSelect: true);
         }
       },
       layout: FamilyAwarePortfolioPickerLayout.stack,
@@ -840,7 +794,6 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
         final portfoliosAsyncValue = ref.watch(enrichedTradePortfoliosProvider);
         // Progressive: stream often has realized cards before enrichment finishes.
         final streamPortfolios = _visiblePortfolios(
-          context,
           ref.watch(tradePortfoliosStreamProvider).asData?.value ?? const [],
         );
 
@@ -878,7 +831,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
           );
         }
 
-        Future<void> onDeletePortfolio(TradePortfolioViewModel portfolio) async {
+        Future<void> onDeletePortfolio(
+            TradePortfolioViewModel portfolio) async {
           if (portfolio.isPaper) return;
           // Use a StatefulBuilder so the checkbox inside the dialog can
           // rebuild without closing it — standard Flutter pattern.
@@ -1001,9 +955,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
           String? errorMessage,
         }) {
           return TradePortfolioDiscoveryTemplate(
-            portfolios: isLoading
-                ? const []
-                : mergePaperWallet(list, paper),
+            portfolios: isLoading ? const [] : mergePaperWallet(list, paper),
             isLoading: isLoading,
             hasPaperWallet: paper != null,
             errorMessage: errorMessage,

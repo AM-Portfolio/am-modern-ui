@@ -30,6 +30,9 @@ class JournalCubit extends Cubit<JournalState> {
 
   /// Avoids repeated seed calls in one cubit lifetime (session).
   bool _demoSeedAttempted = false;
+  Future<void>? _journalLoadInFlight;
+  String? _journalLoadKey;
+  int _journalLoadGeneration = 0;
 
   String _statusFilter = '';
   String? _folderId;
@@ -78,31 +81,28 @@ class JournalCubit extends Cubit<JournalState> {
       DateTime.now().subtract(const Duration(days: 90));
   DateTime get _defaultEnd => DateTime.now().add(const Duration(days: 1));
 
-  static bool _isDemoEntry(JournalEntry entry) {
-    final raw = entry.customFields['demo'];
-    return raw == true || raw?.toString().toLowerCase() == 'true';
-  }
-
   /// Ask the API once per session for educational demos (idempotent server-side).
   Future<List<JournalEntry>> _seedDemoIfEmpty(
     List<JournalEntry> entries, {
     Map<String, dynamic>? query,
   }) async {
-    if (_demoSeedAttempted) return entries;
-    // Folder/status search views are not the place to trigger onboarding seed.
-    final hasActiveFilters = (_statusFilter.isNotEmpty &&
-            _statusFilter != 'ALL') ||
-        (_folderId != null && _folderId!.isNotEmpty) ||
-        _tagIds.isNotEmpty ||
-        _searchQuery.trim().isNotEmpty ||
-        (_setupFilter != null && _setupFilter!.isNotEmpty);
-    if (hasActiveFilters) return entries;
-    // Already have demos in this page load — nothing to do.
-    if (entries.any(_isDemoEntry)) {
-      _demoSeedAttempted = true;
+    // Demo seeding is only for an empty, unscoped onboarding load.
+    // A scoped or date-filtered empty page cannot tell us the account is empty.
+    if (_demoSeedAttempted ||
+        entries.isNotEmpty ||
+        _portfolioId != null ||
+        _startDate != null ||
+        _endDate != null) {
       return entries;
     }
-
+    // Folder/status search views are not the place to trigger onboarding seed.
+    final hasActiveFilters =
+        (_statusFilter.isNotEmpty && _statusFilter != 'ALL') ||
+            (_folderId != null && _folderId!.isNotEmpty) ||
+            _tagIds.isNotEmpty ||
+            _searchQuery.trim().isNotEmpty ||
+            (_setupFilter != null && _setupFilter!.isNotEmpty);
+    if (hasActiveFilters) return entries;
     _demoSeedAttempted = true;
     try {
       final created = await seedDemoJournalEntries();
@@ -111,7 +111,7 @@ class JournalCubit extends Cubit<JournalState> {
         'Seeded ${created.length} demo journal entries',
         tag: 'JournalCubit',
       );
-      return getJournalEntries.getByUser(
+      return await getJournalEntries.getByUser(
         query: query == null || query.isEmpty ? null : query,
       );
     } catch (e) {
@@ -124,6 +124,40 @@ class JournalCubit extends Cubit<JournalState> {
   }
 
   Future<void> loadJournalEntries() async {
+    final query = _buildQuery();
+    final key = [
+      _portfolioId ?? '',
+      _startDate?.toIso8601String() ?? '',
+      _endDate?.toIso8601String() ?? '',
+      ...query.entries.map((entry) => '${entry.key}:${entry.value}'),
+    ].join('|');
+    final pending = _journalLoadInFlight;
+    if (pending != null && _journalLoadKey == key) {
+      await pending;
+      return;
+    }
+
+    _journalLoadKey = key;
+    final request = _loadJournalEntries(query, ++_journalLoadGeneration);
+    _journalLoadInFlight = request;
+    try {
+      await request;
+    } finally {
+      if (identical(_journalLoadInFlight, request)) {
+        _journalLoadInFlight = null;
+        _journalLoadKey = null;
+      }
+    }
+  }
+
+  Future<void> _loadJournalEntries(
+    Map<String, dynamic> query,
+    int generation,
+  ) async {
+    final rangeStart = _startDate ?? _defaultStart;
+    final rangeEnd = _endDate ?? _defaultEnd;
+    final portfolioId = _portfolioId;
+    bool superseded() => isClosed || generation != _journalLoadGeneration;
     AppLogger.methodEntry('loadJournalEntries', tag: 'JournalCubit');
     // Keep previous loaded entries visible — bare `loading` makes the page treat
     // state as empty and unmounts Log Day / create mode.
@@ -135,35 +169,7 @@ class JournalCubit extends Cubit<JournalState> {
     if (!keepEntries) {
       emit(const JournalState.loading());
     }
-    try {
-      final query = _buildQuery();
-      var entries = await getJournalEntries.getByUser(
-        query: query.isEmpty ? null : query,
-      );
-      entries = await _seedDemoIfEmpty(entries, query: query);
-      final rangeStart = _startDate ?? _defaultStart;
-      final rangeEnd = _endDate ?? _defaultEnd;
-      try {
-        final results = await Future.wait([
-          repository.getSummary(
-            rangeStart,
-            rangeEnd,
-            portfolioId: _portfolioId,
-          ),
-          repository.getAdherence(
-            rangeStart,
-            rangeEnd,
-            portfolioId: _portfolioId,
-          ),
-        ]);
-        _summary = results[0] as JournalSummaryDto;
-        _adherence = results[1] as JournalAdherenceDto;
-      } catch (e) {
-        AppLogger.warning(
-          'Failed to load journal summary/adherence: $e',
-          tag: 'JournalCubit',
-        );
-      }
+    void publish(List<JournalEntry> entries) {
       emit(
         JournalState.loaded(
           entries: entries,
@@ -176,7 +182,37 @@ class JournalCubit extends Cubit<JournalState> {
           setupFilter: _setupFilter,
         ),
       );
+    }
+
+    final stats = Future.wait<Object>([
+      repository.getSummary(rangeStart, rangeEnd, portfolioId: portfolioId),
+      repository.getAdherence(rangeStart, rangeEnd, portfolioId: portfolioId),
+    ]).then<List<Object>?>((results) => results, onError: (Object error) {
+      AppLogger.warning(
+        'Failed to load journal summary/adherence: $error',
+        tag: 'JournalCubit',
+      );
+      return null;
+    });
+
+    try {
+      var entries = await getJournalEntries.getByUser(
+        query: query.isEmpty ? null : query,
+      );
+      if (superseded()) return;
+      entries = await _seedDemoIfEmpty(entries, query: query);
+      if (superseded()) return;
+      _summary = null;
+      _adherence = null;
+      publish(entries);
+
+      final results = await stats;
+      if (superseded() || results == null) return;
+      _summary = results[0] as JournalSummaryDto;
+      _adherence = results[1] as JournalAdherenceDto;
+      publish(currentEntries);
     } catch (e) {
+      if (superseded()) return;
       AppLogger.error(
         'Failed to load journal entries',
         tag: 'JournalCubit',
@@ -242,9 +278,8 @@ class JournalCubit extends Cubit<JournalState> {
 
   /// Scope hub lists / creates to the active portfolio (null = all portfolios).
   void setPortfolioId(String? portfolioId, {bool reload = true}) {
-    _portfolioId = (portfolioId == null || portfolioId.isEmpty)
-        ? null
-        : portfolioId;
+    _portfolioId =
+        (portfolioId == null || portfolioId.isEmpty) ? null : portfolioId;
     if (reload) loadJournalEntries();
   }
 
@@ -345,8 +380,7 @@ class JournalCubit extends Cubit<JournalState> {
     List<String>? externalUrls,
   }) async {
     AppLogger.methodEntry('saveEntryFull', tag: 'JournalCubit');
-    final resolvedPortfolio =
-        portfolioId ?? _portfolioId;
+    final resolvedPortfolio = portfolioId ?? _portfolioId;
     try {
       final JournalEntry saved;
       if (entryId == null || entryId.isEmpty || entryId.startsWith('temp-')) {

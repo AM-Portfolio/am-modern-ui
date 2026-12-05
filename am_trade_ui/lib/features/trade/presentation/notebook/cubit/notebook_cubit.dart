@@ -28,8 +28,10 @@ class NotebookCubit extends Cubit<NotebookState> {
   Future<void> loadNotebook({String? parentId}) async {
     emit(NotebookLoading());
     try {
-      final items = await getNotebookItemsUseCase(parentId: parentId);
-      final tags = await getNotebookTagsUseCase();
+      final (items, tags) = await (
+        getNotebookItemsUseCase(parentId: parentId),
+        getNotebookTagsUseCase(),
+      ).wait;
       emit(NotebookLoaded(items: items, tags: tags, currentParentId: parentId));
     } catch (e) {
       emit(NotebookError(e.toString()));
@@ -43,7 +45,9 @@ class NotebookCubit extends Cubit<NotebookState> {
         final items = await getNotebookItemsUseCase(
           parentId: parentId ?? currentState.currentParentId,
         );
-        emit(currentState.copyWith(items: items, currentParentId: parentId ?? currentState.currentParentId));
+        emit(currentState.copyWith(
+            items: items,
+            currentParentId: parentId ?? currentState.currentParentId));
       } catch (e) {
         emit(NotebookError(e.toString()));
       }

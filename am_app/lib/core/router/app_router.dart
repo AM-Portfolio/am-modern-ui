@@ -206,7 +206,7 @@ GoRouter createAppRouter({
         path: AppRoutes.login,
         pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
-          child: const LoginPage(),
+          child: LoginPage(routeUri: state.uri),
         ),
       ),
       GoRoute(
@@ -466,14 +466,15 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.tradeDiscovery,
-            builder: (context, state) {
+            pageBuilder: (_, state) => _tradeModulePage((context) {
+              var activePortfolioId = context.selectedPortfolioId;
               return buildTradeDiscoveryRoute(
                 onTabChanged: (slug) {
                   if (slug == 'portfolios') {
                     context.go(AppRoutes.tradeDiscovery);
                     return;
                   }
-                  final portfolioId = context.selectedPortfolioId;
+                  final portfolioId = activePortfolioId;
                   if (portfolioId != null) {
                     context.go(AppRoutes.tradePath(portfolioId, slug));
                   } else {
@@ -481,6 +482,7 @@ GoRouter createAppRouter({
                   }
                 },
                 onPortfolioChanged: (id, name) {
+                  activePortfolioId = id;
                   _patchPortfolioSession(context, id, name);
                   context.go(AppRoutes.tradePath(id, 'portfolios'));
                 },
@@ -490,19 +492,18 @@ GoRouter createAppRouter({
                   currentLocation: GoRouterState.of(context).matchedLocation,
                 ),
               );
-            },
+            }),
           ),
           GoRoute(
             path: '${AppRoutes.trade}/:portfolioId/:tab',
-            builder: (context, state) {
+            pageBuilder: (_, state) => _tradeModulePage((context) {
               final portfolioId = state.pathParameters['portfolioId']!;
+              var activePortfolioId = portfolioId;
               final tab = state.pathParameters['tab'] ?? 'portfolios';
               return buildTradePortfolioRoute(
                 portfolioId: portfolioId,
                 tab: tab,
                 onTabChanged: (slug) {
-                  final activePortfolioId =
-                      context.selectedPortfolioId ?? portfolioId;
                   if (slug == 'portfolios' && activePortfolioId.isEmpty) {
                     final currentLoc =
                         GoRouterState.of(context).matchedLocation;
@@ -518,6 +519,7 @@ GoRouter createAppRouter({
                   }
                 },
                 onPortfolioChanged: (id, name) {
+                  activePortfolioId = id;
                   _patchPortfolioSession(context, id, name);
                   final currentTab = ShareUrlBuilder.tradeTabFromLocation(
                         GoRouterState.of(context).matchedLocation,
@@ -535,22 +537,27 @@ GoRouter createAppRouter({
                   currentLocation: GoRouterState.of(context).matchedLocation,
                 ),
               );
-            },
+            }),
           ),
           GoRoute(
             path: '${AppRoutes.trade}/:tab',
-            builder: (context, state) {
+            pageBuilder: (_, state) => _tradeModulePage((context) {
               final tab = state.pathParameters['tab'] ?? 'portfolios';
+              String? activePortfolioId;
               return buildTradeLegacyTabRoute(
                 tab: tab,
                 onTabChanged: (slug) {
-                  final target = AppRoutes.tradeLegacyTabPath(slug);
+                  final id = activePortfolioId;
+                  final target = id == null
+                      ? AppRoutes.tradeLegacyTabPath(slug)
+                      : AppRoutes.tradePath(id, slug);
                   final currentLoc = GoRouterState.of(context).matchedLocation;
                   if (currentLoc != target) {
                     context.go(target);
                   }
                 },
                 onPortfolioChanged: (id, name) {
+                  activePortfolioId = id;
                   _patchPortfolioSession(context, id, name);
                   final target = AppRoutes.tradePath(id, tab);
                   final currentLoc = GoRouterState.of(context).matchedLocation;
@@ -564,7 +571,7 @@ GoRouter createAppRouter({
                   currentLocation: GoRouterState.of(context).matchedLocation,
                 ),
               );
-            },
+            }),
           ),
           GoRoute(
             path: '${AppRoutes.market}/:tab',
@@ -664,6 +671,10 @@ GoRouter createAppRouter({
                   AppRoutes.isDocIntelTab(tab) ? tab : 'doc-processor';
               return AppRoutes.docIntelPath(resolved);
             },
+          ),
+          GoRoute(
+            path: AppRoutes.preferences,
+            redirect: (context, state) => AppRoutes.profile,
           ),
           GoRoute(
             path: AppRoutes.profile,
@@ -801,6 +812,12 @@ GoRouter createAppRouter({
     ],
   );
 }
+
+// Keep the module mounted when discovery links gain a portfolio ID.
+Page<void> _tradeModulePage(WidgetBuilder builder) => NoTransitionPage<void>(
+      key: const ValueKey('trade-module'),
+      child: Builder(builder: builder),
+    );
 
 String? _legacyPortfolioTabRedirect(String location) {
   if (!location.startsWith('${AppRoutes.portfolio}/')) return null;

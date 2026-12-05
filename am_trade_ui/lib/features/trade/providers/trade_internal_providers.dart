@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_common/core/config/config_service.dart';
 import 'package:am_common/core/config/app_config.dart';
+import 'package:am_common/core/telemetry/boot_trace.dart';
 
 import 'package:am_library/am_library.dart';
 import '../internal/data/datasources/trade_remote_data_source.dart';
@@ -141,6 +142,7 @@ final getCalendarLatestActivityProvider =
 /// Invalidates trade data providers so the next watch triggers fresh API calls.
 void invalidateTradeData(WidgetRef ref) {
   ref.invalidate(tradeRepositoryProvider);
+  ref.invalidate(portfolioOverviewDataSourceProvider);
   ref.invalidate(tradePortfoliosProvider);
   ref.invalidate(tradePortfoliosStreamProvider);
 }
@@ -258,11 +260,16 @@ final tradeSummaryStreamProvider = StreamProvider.family<TradeSummary, String>((
 
 /// Provider for watching trade portfolios (stream) - returns view models
 final tradePortfoliosStreamProvider =
-    StreamProvider<List<TradePortfolioViewModel>>((ref) async* {
+    StreamProvider.autoDispose<List<TradePortfolioViewModel>>((ref) async* {
   final useCase = await ref.watch(_getTradePortfoliosProvider.future);
-  yield* useCase
-      .watch()
-      .map((list) => TradePortfolioViewModel.fromEntityList(list.portfolios));
+  var first = true;
+  await for (final list in useCase.watch()) {
+    if (first) {
+      BootTrace.instance.mark('portfolio_list_done');
+      first = false;
+    }
+    yield TradePortfolioViewModel.fromEntityList(list.portfolios);
+  }
 });
 
 /// Provider for watching trade calendar (stream) - returns view models

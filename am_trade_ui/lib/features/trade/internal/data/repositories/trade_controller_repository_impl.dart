@@ -28,6 +28,16 @@ class TradeControllerRepositoryImpl implements TradeControllerRepository {
 
   // Stream controller for real-time trade updates
   final _tradeUpdatesController = StreamController<List<TradeDetails>>.broadcast();
+  final _portfolioMutationsController = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> watchPortfolioMutations() => _portfolioMutationsController.stream;
+
+  void _emitPortfolioMutation(String portfolioId) {
+    if (!_portfolioMutationsController.isClosed && portfolioId.isNotEmpty) {
+      _portfolioMutationsController.add(portfolioId);
+    }
+  }
 
   @override
   Future<List<TradeDetails>> getTradeDetailsByPortfolioAndSymbols({
@@ -171,6 +181,7 @@ class TradeControllerRepositoryImpl implements TradeControllerRepository {
 
       // Clear cache to force refresh
       await clearCache();
+      _emitPortfolioMutation('*');
 
       AppLogger.methodExit('deleteTrade', tag: 'TradeControllerRepository');
     } catch (e) {
@@ -333,6 +344,7 @@ class TradeControllerRepositoryImpl implements TradeControllerRepository {
     try {
       // Fetch fresh data from server
       await getTradeDetailsByPortfolioAndSymbols(portfolioId: portfolioId);
+      _emitPortfolioMutation(portfolioId);
 
       AppLogger.methodExit('refreshPortfolioTrades', tag: 'TradeControllerRepository');
     } catch (e) {
@@ -387,6 +399,7 @@ class TradeControllerRepositoryImpl implements TradeControllerRepository {
     _stompSubscription?.cancel();
     _stompClient?.unsubscribe('/user/queue/trade');
     _tradeUpdatesController.close();
+    _portfolioMutationsController.close();
   }
 }
 

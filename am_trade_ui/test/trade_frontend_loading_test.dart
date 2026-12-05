@@ -3,15 +3,20 @@ import 'dart:async';
 import 'package:am_trade_ui/features/trade/internal/data/datasources/portfolio_overview_data_source.dart';
 import 'package:am_trade_ui/features/trade/internal/data/dtos/portfolio_summary_response_dto.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/calendar_latest_activity.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_calendar.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_controller_entities.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_portfolio.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/repositories/trade_controller_repository.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/repositories/trade_repository.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/usecases/get_calendar_latest_activity.dart';
 import 'package:am_trade_ui/features/trade/presentation/cubit/trade_calendar_cubit.dart';
 import 'package:am_trade_ui/features/trade/presentation/cubit/trade_calendar_state.dart';
 import 'package:am_trade_ui/features/trade/presentation/mobile/pages/trade_calendar_analytics_mobile_page.dart';
+import 'package:am_trade_ui/features/trade/presentation/models/trade_portfolio_view_model.dart';
 import 'package:am_trade_ui/features/trade/providers/portfolio_overview_providers.dart';
 import 'package:am_trade_ui/features/trade/providers/trade_internal_providers.dart';
 import 'package:am_trade_ui/features/trade/trade_calendar_providers.dart';
+import 'package:am_trade_ui/features/trade/trade_controller_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,14 +63,14 @@ void main() {
       () async {
     final source = _ControlledSummaries();
     final container = ProviderContainer(overrides: [
-      tradePortfoliosProvider
-          .overrideWith((ref) async => const TradePortfolioList(
-                userId: 'fixture',
-                portfolios: [
-                  TradePortfolio(id: 'slow', name: 'Slow', netProfitLoss: 25),
-                  TradePortfolio(id: 'fast', name: 'Fast'),
-                ],
-              )),
+      tradePortfoliosStreamProvider.overrideWith((ref) => Stream.value([
+            TradePortfolioViewModel.fromEntity(
+              const TradePortfolio(id: 'slow', name: 'Slow', netProfitLoss: 25),
+            ),
+            TradePortfolioViewModel.fromEntity(
+              const TradePortfolio(id: 'fast', name: 'Fast'),
+            ),
+          ])),
       portfolioOverviewDataSourceProvider.overrideWith((ref) async => source),
     ]);
     addTearDown(container.dispose);
@@ -121,8 +126,8 @@ void main() {
 
   test('an empty portfolio list does not request live enrichment', () async {
     final container = ProviderContainer(overrides: [
-      tradePortfoliosProvider.overrideWith(
-        (ref) async => TradePortfolioList.empty('fixture'),
+      tradePortfoliosStreamProvider.overrideWith(
+        (ref) => Stream.value(const []),
       ),
       portfolioOverviewDataSourceProvider.overrideWith(
         (ref) => throw StateError('Unexpected live enrichment'),
@@ -138,11 +143,11 @@ void main() {
       () async {
     final source = _FallbackSummaries();
     final container = ProviderContainer(overrides: [
-      tradePortfoliosProvider
-          .overrideWith((ref) async => const TradePortfolioList(
-                userId: 'fixture',
-                portfolios: [TradePortfolio(id: 'fixture', name: 'Fixture')],
-              )),
+      tradePortfoliosStreamProvider.overrideWith((ref) => Stream.value([
+            TradePortfolioViewModel.fromEntity(
+              const TradePortfolio(id: 'fixture', name: 'Fixture'),
+            ),
+          ])),
       portfolioOverviewDataSourceProvider.overrideWith((ref) async => source),
     ]);
     addTearDown(container.dispose);
@@ -155,7 +160,7 @@ void main() {
     });
 
     expect(await settled.future, (250.0, -12.0));
-    expect(source.summaryCalls, 2);
+    expect(source.summaryCalls, 1);
     expect(source.overlayCalls, 1);
   });
 
@@ -204,6 +209,46 @@ void main() {
     expect(await latest('fixture', userId: 'user'), same(activity));
     expect(repository.requests, hasLength(2));
   });
+
+  test(
+      'tradeCalendarCubitProvider skips eager portfolio trade list fetch and refreshes only on mutation',
+      () async {
+    final mutations = StreamController<String>.broadcast();
+    addTearDown(mutations.close);
+    var watchDetailsCalled = false;
+    var rangeCalls = 0;
+
+    final tradeRepo = _FakeCalendarRangeRepository(
+      onDateRange: () {
+        rangeCalls++;
+        return TradeCalendar.empty('', 'p1');
+      },
+    );
+    final controllerRepo = _FakeMutationControllerRepository(
+      mutations: mutations.stream,
+      onWatchDetails: () {
+        watchDetailsCalled = true;
+      },
+    );
+
+    final container = ProviderContainer(overrides: [
+      tradeRepositoryProvider.overrideWith((ref) async => tradeRepo),
+      tradeControllerRepositoryProvider.overrideWith((ref) async => controllerRepo),
+    ]);
+    addTearDown(container.dispose);
+
+    final cubit =
+        await container.read(tradeCalendarCubitProvider('p1').future);
+    await cubit.navigateToYearly(portfolioId: 'p1', year: 2026);
+
+    expect(watchDetailsCalled, isFalse);
+    expect(rangeCalls, 1);
+
+    // Emitting a mutation for p1 triggers one calendar refresh once loaded.
+    mutations.add('p1');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(rangeCalls, 2);
+  });
 }
 
 class _ControlledSummaries implements PortfolioOverviewDataSource {
@@ -231,6 +276,45 @@ class _ControlledCalendarRepository implements TradeRepository {
     final request = Completer<CalendarLatestActivity?>();
     requests.add(request);
     return request.future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeCalendarRangeRepository implements TradeRepository {
+  _FakeCalendarRangeRepository({required this.onDateRange});
+
+  final TradeCalendar Function() onDateRange;
+
+  @override
+  Future<TradeCalendar> getTradeCalendarByDateRange(
+    String portfolioId, {
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async =>
+      onDateRange();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeMutationControllerRepository implements TradeControllerRepository {
+  _FakeMutationControllerRepository({
+    required this.mutations,
+    required this.onWatchDetails,
+  });
+
+  final Stream<String> mutations;
+  final void Function() onWatchDetails;
+
+  @override
+  Stream<String> watchPortfolioMutations() => mutations;
+
+  @override
+  Stream<List<TradeDetails>> watchTradeDetailsByPortfolio(String portfolioId) {
+    onWatchDetails();
+    return const Stream.empty();
   }
 
   @override

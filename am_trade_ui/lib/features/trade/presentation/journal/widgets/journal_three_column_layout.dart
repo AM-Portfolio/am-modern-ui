@@ -90,7 +90,8 @@ class _JournalThreeColumnLayoutState extends State<JournalThreeColumnLayout> {
       GlobalKey<TradeJournalWorkflowPageState>();
   final GlobalKey<TradeJournalWorkflowPageState> _editTradeWorkflowKey =
       GlobalKey<TradeJournalWorkflowPageState>();
-  final GlobalKey<JournalEntryDetailViewState> _detailViewKey =
+  String? _detailIdentity;
+  GlobalKey<JournalEntryDetailViewState> _detailViewKey =
       GlobalKey<JournalEntryDetailViewState>();
   JournalTemplateSelection? _composerTemplate;
 
@@ -109,7 +110,8 @@ class _JournalThreeColumnLayoutState extends State<JournalThreeColumnLayout> {
     if (!_isCreatingNew &&
         (_forceTradeEdit ||
             (_selectedEntry != null &&
-                JournalFolderFilter.shouldOpenTradeWorkflow(_selectedEntry!)))) {
+                JournalFolderFilter.shouldOpenTradeWorkflow(
+                    _selectedEntry!)))) {
       final state = _editTradeWorkflowKey.currentState;
       if (state != null && state.hasUnsavedChanges) {
         return state.confirmLeaveIfUnsaved();
@@ -153,11 +155,10 @@ class _JournalThreeColumnLayoutState extends State<JournalThreeColumnLayout> {
       });
     }
     final focusId = widget.focusEntryId;
-    final focusChanged =
-        focusId != null && focusId != oldWidget.focusEntryId;
+    final focusChanged = focusId != null && focusId != oldWidget.focusEntryId;
     final entriesChanged = widget.entries != oldWidget.entries;
-    final canFocus = focusId != null &&
-        widget.entries.any((e) => e.id == focusId);
+    final canFocus =
+        focusId != null && widget.entries.any((e) => e.id == focusId);
 
     if (oldWidget.selectedFolder != widget.selectedFolder) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -471,9 +472,18 @@ class _JournalThreeColumnLayoutState extends State<JournalThreeColumnLayout> {
       color: colors.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final railWidth = focusFullPage
-              ? 0.0
-              : _entriesRailWidth(constraints.maxWidth);
+          final railWidth =
+              focusFullPage ? 0.0 : _entriesRailWidth(constraints.maxWidth);
+          final detailIdentity = _isCreatingNew
+              ? 'composer-${_useTradeWorkflow ? 'trade' : 'day'}'
+              : _forceTradeEdit
+                  ? 'trade-edit-${selectedEntry?.id ?? 'none'}'
+                  : 'entry-${selectedEntry?.id ?? 'empty'}';
+          if (_detailIdentity != detailIdentity) {
+            _detailIdentity = detailIdentity;
+            // AnimatedSwitcher retains the previous detail while it animates out.
+            _detailViewKey = GlobalKey<JournalEntryDetailViewState>();
+          }
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -501,13 +511,13 @@ class _JournalThreeColumnLayoutState extends State<JournalThreeColumnLayout> {
                           onEntrySelected: _onEntrySelected,
                           onDeleteEntry: _confirmAndDelete,
                           onLogDayPressed: () => _startNewEntry(
-                                tradeWorkflow: false,
-                                clearTemplate: true,
-                              ),
+                            tradeWorkflow: false,
+                            clearTemplate: true,
+                          ),
                           onNewTradeJournalPressed: () => _startNewEntry(
-                                tradeWorkflow: true,
-                                clearTemplate: true,
-                              ),
+                            tradeWorkflow: true,
+                            clearTemplate: true,
+                          ),
                         ),
                       ),
               ),
@@ -531,13 +541,7 @@ class _JournalThreeColumnLayoutState extends State<JournalThreeColumnLayout> {
                     child: KeyedSubtree(
                       // Do not key on _isEditingEntry — remounting on Edit forces a
                       // second click before the form actually enters edit mode.
-                      key: ValueKey(
-                        _isCreatingNew
-                            ? 'composer-${_useTradeWorkflow ? 'trade' : 'day'}'
-                            : _forceTradeEdit
-                                ? 'trade-edit-${selectedEntry?.id ?? 'none'}'
-                                : (selectedEntry?.id ?? 'empty-detail'),
-                      ),
+                      key: ValueKey(_detailIdentity),
                       child: _buildRightPane(colors, selectedEntry),
                     ),
                   ),

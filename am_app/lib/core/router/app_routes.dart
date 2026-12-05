@@ -20,6 +20,7 @@ class AppRoutes {
   static const analysis = '/app/analysis';
   static const docIntel = '/app/doc-intel';
   static const profile = '/app/profile';
+  static const preferences = '/app/preferences';
   static const privacyPolicy = '/app/privacy-policy';
   static const termsOfService = '/app/terms-of-service';
   static const subscription = '/app/subscription';

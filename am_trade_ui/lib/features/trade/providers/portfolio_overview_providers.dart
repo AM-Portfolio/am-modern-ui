@@ -26,9 +26,8 @@ export 'portfolio_bridge_providers.dart';
 /// **Why family?** Each portfolio card needs an independent live summary.
 /// Riverpod caches each (portfolioId) separately so we don't re-fetch
 /// when the user scrolls.
-final portfolioLiveSummaryProvider =
-    FutureProvider.family<PortfolioSummaryResponseDto?, String>(
-        (ref, portfolioId) async {
+final portfolioLiveSummaryProvider = FutureProvider.autoDispose
+    .family<PortfolioSummaryResponseDto?, String>((ref, portfolioId) async {
   if (portfolioId.isEmpty) return null;
 
   final dataSource =
@@ -41,18 +40,16 @@ final portfolioLiveSummaryProvider =
 /// Shows realized portfolio data as soon as it arrives and enriches each card
 /// independently with live summary data.
 final enrichedTradePortfoliosProvider =
-    StreamProvider<List<TradePortfolioViewModel>>((ref) async* {
-  final tradePortfolioList = await ref
-      .watch(tradePortfoliosProvider.future)
-      .timeout(
-        const Duration(seconds: 20),
-        onTimeout: () => throw Exception('Timed out loading trade portfolios'),
-      );
+    StreamProvider.autoDispose<List<TradePortfolioViewModel>>((ref) async* {
+  final portfolioList = ref.watch(tradePortfoliosStreamProvider);
+  final realized = portfolioList.asData?.value ??
+      await ref.watch(tradePortfoliosStreamProvider.future).timeout(
+            const Duration(seconds: 20),
+            onTimeout: () =>
+                throw Exception('Timed out loading trade portfolios'),
+          );
   if (!ref.mounted) return;
 
-  final realized = TradePortfolioViewModel.fromEntityList(
-    tradePortfolioList.portfolios,
-  );
   if (realized.isEmpty) {
     yield const [];
     return;
@@ -94,22 +91,12 @@ Future<TradePortfolioViewModel> _loadLivePortfolio(
   TradePortfolioViewModel card,
 ) async {
   try {
-    final summary = await dataSource
-        .getPortfolioSummary(card.id)
+    final summary = await ref
+        .watch(portfolioLiveSummaryProvider(card.id).future)
         .timeout(const Duration(seconds: 20));
     card = mergeTradePortfolioWithLiveSummary(card, summary);
   } catch (_) {
     // Keep the Trade summary if the live summary is unavailable.
-  }
-  if (!ref.mounted || !needsPortfolioCardHeal(card)) return card;
-
-  try {
-    final summary = await dataSource
-        .getPortfolioSummary(card.id)
-        .timeout(const Duration(seconds: 25));
-    card = mergeTradePortfolioWithLiveSummary(card, summary);
-  } catch (_) {
-    // Try the holding overlays next.
   }
   if (!ref.mounted || !needsPortfolioCardHeal(card)) return card;
 
@@ -145,9 +132,7 @@ bool needsPortfolioCardHeal(TradePortfolioViewModel p) {
   if (p.totalGainLoss == 0) return true;
   // A closed-trade 0% is a measurement, not a gap; only a book with no closed
   // trades yet can still gain a live win rate.
-  if ((p.winRate ?? 0) == 0 &&
-      p.totalTrades > 0 &&
-      !_hasClosedTrades(p)) {
+  if ((p.winRate ?? 0) == 0 && p.totalTrades > 0 && !_hasClosedTrades(p)) {
     return true;
   }
   return false;
@@ -183,8 +168,7 @@ TradePortfolioViewModel mergeTradePortfolioWithLiveSummary(
     overallWinRate = realized.winRate;
   } else if ((liveSummary.totalAssets ?? 0) > 0 &&
       liveSummary.gainersCount != null) {
-    overallWinRate =
-        liveSummary.gainersCount! / liveSummary.totalAssets!;
+    overallWinRate = liveSummary.gainersCount! / liveSummary.totalAssets!;
   }
 
   final hasOpenBook = realized.totalTrades > 0 ||
@@ -195,13 +179,13 @@ TradePortfolioViewModel mergeTradePortfolioWithLiveSummary(
   // Do not let a flat overall 0 mask a non-zero 1D move (mail books often
   // persist totalGainLoss=0 while todayGainLoss is real).
   final liveGain = _firstNonZeroOrNull(
-        liveSummary.totalGainLoss,
-        liveSummary.todayChange,
-      );
+    liveSummary.totalGainLoss,
+    liveSummary.todayChange,
+  );
   final liveGainPct = _firstNonZeroOrNull(
-        liveSummary.totalGainLossPercentage,
-        liveSummary.todayChangePercentage,
-      );
+    liveSummary.totalGainLossPercentage,
+    liveSummary.todayChangePercentage,
+  );
 
   final assets = liveSummary.totalAssets;
   return realized.copyWith(
@@ -285,7 +269,8 @@ TradePortfolioViewModel healLivePnlFromHoldingOverlays(
   final healedValue =
       card.totalValue <= 0 && hasValue ? valueSum : card.totalValue;
   final live = hasDay ? daySum : null;
-  final pct = live != null && healedValue > 0 ? (live / healedValue) * 100 : null;
+  final pct =
+      live != null && healedValue > 0 ? (live / healedValue) * 100 : null;
   final liveWin = scored > 0 ? winners / scored : null;
 
   return card.copyWith(
@@ -295,14 +280,12 @@ TradePortfolioViewModel healLivePnlFromHoldingOverlays(
         card.totalGainLoss == 0 && pct != null ? pct : null,
     // Keep a measured closed-trade win rate (including 0%); the holdings
     // based rate is only a fallback for books with no closed trades.
-    winRate: (card.winRate ?? 0) == 0 &&
-            !_hasClosedTrades(card) &&
-            liveWin != null
-        ? liveWin
-        : null,
-    holdingsCount: card.holdingsCount <= 0 && overlays.isNotEmpty
-        ? overlays.length
-        : null,
+    winRate:
+        (card.winRate ?? 0) == 0 && !_hasClosedTrades(card) && liveWin != null
+            ? liveWin
+            : null,
+    holdingsCount:
+        card.holdingsCount <= 0 && overlays.isNotEmpty ? overlays.length : null,
   );
 }
 
@@ -373,9 +356,8 @@ TradePortfolioViewModel healLivePnlFromTradeHoldings(
   final healedValue =
       card.totalValue <= 0 && hasValue ? valueSum : card.totalValue;
   final pctBase = live ?? dayOnly;
-  final pct = pctBase != null && healedValue > 0
-      ? (pctBase / healedValue) * 100
-      : null;
+  final pct =
+      pctBase != null && healedValue > 0 ? (pctBase / healedValue) * 100 : null;
 
   final holdingRows = holdings.content.length;
   return card.copyWith(
@@ -390,8 +372,7 @@ TradePortfolioViewModel healLivePnlFromTradeHoldings(
             liveWinRate != null
         ? liveWinRate
         : null,
-    holdingsCount: card.holdingsCount <= 0 && holdingRows > 0
-        ? holdingRows
-        : null,
+    holdingsCount:
+        card.holdingsCount <= 0 && holdingRows > 0 ? holdingRows : null,
   );
 }

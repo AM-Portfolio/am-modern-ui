@@ -1,9 +1,75 @@
+import 'package:am_trade_ui/features/trade/internal/data/dtos/trade_holding_dto.dart';
+import 'package:am_trade_ui/features/trade/internal/data/mappers/trade_holding_mapper.dart';
 import 'package:am_trade_ui/features/trade/presentation/holdings/mappers/advanced_holding_row_mapper.dart';
 import 'package:am_trade_ui/features/trade/presentation/models/trade_holding_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('mapTradeHoldingsToAdvancedRows', () {
+    test('displays API P&L measured from an import mark without a cost basis',
+        () {
+      final response = TradeHoldingsDto.fromJson({
+        'content': [
+          {
+            'tradeId': 'trade-1',
+            'portfolioId': 'book',
+            'symbol': 'INFY',
+            'currentPrice': 100,
+            'entryInfo': {'quantity': 2},
+            'importMarkPrice': 80,
+            'metrics': {
+              'profitLoss': 40,
+              'profitLossPercentage': 25,
+              'unrealizedBasis': 'IMPORT_MARK',
+            },
+          },
+        ],
+      });
+      final holdings = TradeHoldingsViewModel.fromEntity(
+        TradeHoldingMapper.fromListDto(response, 'book'),
+      );
+      final row = mapTradeHoldingsToAdvancedRows(holdings.holdings).single;
+
+      expect(row.hasCostBasis, isFalse);
+      expect(row.displayAvgPrice, '—');
+      expect(row.displayInvestedAmount, '—');
+      expect(row.displayProfitLoss, '+₹40.00');
+      expect(row.displayProfitLossPercentage, '+25.00%');
+    });
+
+    test('displays an explicit zero P&L and leaves a missing percentage blank',
+        () {
+      final rows = mapTradeHoldingsToAdvancedRows([
+        const TradeHoldingViewModel(
+          tradeId: '1',
+          portfolioId: 'book',
+          symbol: 'INFY',
+          companyName: 'INFY',
+          profitLoss: 0,
+        ),
+      ]);
+
+      expect(rows.single.displayProfitLoss, '+₹0.00');
+      expect(rows.single.displayProfitLossPercentage, '—');
+    });
+
+    test('known cost does not turn absent P&L into a measured zero', () {
+      final rows = mapTradeHoldingsToAdvancedRows([
+        const TradeHoldingViewModel(
+          tradeId: '1',
+          portfolioId: 'book',
+          symbol: 'INFY',
+          companyName: 'INFY',
+          quantity: 2,
+          avgPrice: 80,
+        ),
+      ]);
+
+      expect(rows.single.hasCostBasis, isTrue);
+      expect(rows.single.displayProfitLoss, '—');
+      expect(rows.single.displayProfitLossPercentage, '—');
+    });
+
     test('maps 1D and computes weight from row values', () {
       final rows = mapTradeHoldingsToAdvancedRows([
         const TradeHoldingViewModel(
