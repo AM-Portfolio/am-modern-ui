@@ -594,6 +594,17 @@ class _MultiIndexChartState extends State<MultiIndexChart>
       DateTime? minDate;
       DateTime? maxDate;
       for (final symbol in _activeIndices) {
+        if (_selectedTimeframe == '1D') {
+          final livePrice = widget.priceLookup?.call(symbol);
+          final livePct = widget.changePctLookup?.call(symbol);
+          if (livePrice != null &&
+              livePrice > 0 &&
+              livePct != null &&
+              (1 + livePct / 100.0) > 0) {
+            baselinePrices[symbol] = livePrice / (1 + livePct / 100.0);
+            continue;
+          }
+        }
         final data = widget._resolvedHistoricalData[symbol];
         if (data != null && data.isNotEmpty) {
           final first = DateTime.parse(data.first['time'] as String);
@@ -644,6 +655,17 @@ class _MultiIndexChartState extends State<MultiIndexChart>
     final Map<String, double> baselinePrices = {};
     if (!widget.preNormalizedPercent) {
       for (final symbol in _activeIndices) {
+        if (_selectedTimeframe == '1D') {
+          final livePrice = widget.priceLookup?.call(symbol);
+          final livePct = widget.changePctLookup?.call(symbol);
+          if (livePrice != null &&
+              livePrice > 0 &&
+              livePct != null &&
+              (1 + livePct / 100.0) > 0) {
+            baselinePrices[symbol] = livePrice / (1 + livePct / 100.0);
+            continue;
+          }
+        }
         final data = widget._resolvedHistoricalData[symbol];
         if (data != null && data.isNotEmpty) {
           for (final timestamp in sortedTimestamps) {
@@ -678,6 +700,17 @@ class _MultiIndexChartState extends State<MultiIndexChart>
       bool hasAnyValidValue = false;
 
       for (final symbol in _activeIndices) {
+        if (_selectedTimeframe == '1D') {
+          final livePrice = widget.priceLookup?.call(symbol);
+          final livePct = widget.changePctLookup?.call(symbol);
+          if (livePrice != null &&
+              livePrice > 0 &&
+              livePct != null &&
+              (1 + livePct / 100.0) > 0) {
+            baselinePrices[symbol] = livePrice / (1 + livePct / 100.0);
+            continue;
+          }
+        }
         final data = widget._resolvedHistoricalData[symbol];
         if (data != null &&
             (widget.preNormalizedPercent ||
