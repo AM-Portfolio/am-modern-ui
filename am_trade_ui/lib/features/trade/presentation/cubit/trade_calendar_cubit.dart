@@ -541,7 +541,7 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
     _navigationState = _navigationService.navigateToYearly(
         currentState: _navigationState, year: year);
 
-    await _loadDataForCurrentView(portfolioId);
+    await _loadDataForCurrentView(portfolioId, keepCurrentData: true);
   }
 
   /// Navigate to monthly view
@@ -617,13 +617,26 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
   }
 
   /// Load data appropriate for current view type
-  Future<void> _loadDataForCurrentView(String portfolioId) async {
+  Future<void> _loadDataForCurrentView(
+    String portfolioId, {
+    bool keepCurrentData = false,
+  }) async {
     AppLogger.info(
       '[Cubit] Loading data for view: ${_navigationState.viewType}, portfolioId: $portfolioId, year: ${_navigationState.year}',
       tag: 'TradeCalendarCubit',
     );
 
-    emit(const TradeCalendarLoading());
+    final currentData = switch (state) {
+      TradeCalendarLoaded() => state as TradeCalendarLoaded,
+      TradeCalendarRefreshing(:final currentData) => currentData,
+      TradeCalendarFiltering(:final currentData) => currentData,
+      _ => null,
+    };
+    if (keepCurrentData && currentData != null) {
+      emit(TradeCalendarRefreshing(currentData: currentData));
+    } else {
+      emit(const TradeCalendarLoading());
+    }
 
     try {
       final dateRange =

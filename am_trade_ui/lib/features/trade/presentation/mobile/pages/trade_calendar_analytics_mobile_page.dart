@@ -13,15 +13,18 @@ import '../../cubit/trade_calendar_state.dart';
 
 /// Trade Calendar Analytics Mobile Page with Year Calendar
 class TradeCalendarAnalyticsMobilePage extends ConsumerStatefulWidget {
-  const TradeCalendarAnalyticsMobilePage({ required this.portfolioId, super.key});
+  const TradeCalendarAnalyticsMobilePage(
+      {required this.portfolioId, super.key});
 
-    final String portfolioId;
+  final String portfolioId;
 
   @override
-  ConsumerState<TradeCalendarAnalyticsMobilePage> createState() => _TradeCalendarAnalyticsMobilePageState();
+  ConsumerState<TradeCalendarAnalyticsMobilePage> createState() =>
+      _TradeCalendarAnalyticsMobilePageState();
 }
 
-class _TradeCalendarAnalyticsMobilePageState extends ConsumerState<TradeCalendarAnalyticsMobilePage> {
+class _TradeCalendarAnalyticsMobilePageState
+    extends ConsumerState<TradeCalendarAnalyticsMobilePage> {
   int _selectedYear = DateTime.now().year;
   int _focusMonth = DateTime.now().month;
   bool _didResolveInitial = false;
@@ -80,51 +83,89 @@ class _TradeCalendarAnalyticsMobilePageState extends ConsumerState<TradeCalendar
     return cubitAsyncValue.when(
       data: (cubit) => RefreshIndicator(
         onRefresh: () async {
-          cubit.navigateToYearly(portfolioId: widget.portfolioId, year: _selectedYear);
+          cubit.navigateToYearly(
+              portfolioId: widget.portfolioId, year: _selectedYear);
           await Future.delayed(const Duration(milliseconds: 500));
         },
         child: BlocBuilder<TradeCalendarCubit, TradeCalendarState>(
           bloc: cubit,
           builder: (context, state) => switch (state) {
             TradeCalendarLoading() => const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [CircularProgressIndicator(), SizedBox(height: 16), Text('Loading calendar...')],
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('Loading calendar...')
+                  ],
+                ),
               ),
-            ),
-            TradeCalendarLoaded() => _buildCalendarView(context, cubit),
+            TradeCalendarLoaded() => _buildCalendarState(
+                context,
+                cubit,
+                currentData: state as TradeCalendarLoaded,
+              ),
+            TradeCalendarRefreshing(:final currentData) => _buildCalendarState(
+                context,
+                cubit,
+                currentData: currentData,
+                isRefreshing: true,
+              ),
             TradeCalendarError() => Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, size: 64, color: context.colors.statusError.withValues(alpha: 0.5)),
-                  const SizedBox(height: 16),
-                  Text('Error: ${state.message}'),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () {
-                      cubit.retryLoad(portfolioId: widget.portfolioId);
-                    },
-                    child: const Text('Retry'),
-                  ),
-                ],
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.error_outline,
+                        size: 64,
+                        color:
+                            context.colors.statusError.withValues(alpha: 0.5)),
+                    const SizedBox(height: 16),
+                    Text('Error: ${state.message}'),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        cubit.retryLoad(portfolioId: widget.portfolioId);
+                      },
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
               ),
-            ),
             _ => const Center(child: CircularProgressIndicator()),
           },
         ),
       ),
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => Center(child: Text('Error initializing calendar: $error')),
+      error: (error, stack) =>
+          Center(child: Text('Error initializing calendar: $error')),
     );
   }
 
-  Widget _buildCalendarView(BuildContext context, TradeCalendarCubit cubit) {
+  Widget _buildCalendarState(
+    BuildContext context,
+    TradeCalendarCubit cubit, {
+    required TradeCalendarLoaded currentData,
+    bool isRefreshing = false,
+  }) =>
+      Stack(
+        fit: StackFit.expand,
+        children: [
+          _buildCalendarView(context, cubit, currentData: currentData),
+          if (isRefreshing)
+            const Align(
+              alignment: Alignment.topCenter,
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+        ],
+      );
+
+  Widget _buildCalendarView(
+    BuildContext context,
+    TradeCalendarCubit cubit, {
+    required TradeCalendarLoaded currentData,
+  }) {
     // Convert entity data to year calendar format
-    final entityData = cubit.currentEntityData;
-    if (entityData == null) {
-      return const Center(child: Text('No data available'));
-    }
+    final entityData = currentData.entityData;
 
     // Include latest-trade year even when older than the previous now-2 window.
     final nowYear = DateTime.now().year;
@@ -179,10 +220,12 @@ class _TradeCalendarAnalyticsMobilePageState extends ConsumerState<TradeCalendar
     );
   }
 
-  void _showDayDetails(BuildContext context, DateTime date, CalendarDayData dayData) {
+  void _showDayDetails(
+      BuildContext context, DateTime date, CalendarDayData dayData) {
     showModalBottomSheet<void>(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => Container(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -195,20 +238,28 @@ class _TradeCalendarAnalyticsMobilePageState extends ConsumerState<TradeCalendar
                 width: 40,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(color: Theme.of(context).dividerColor, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                    color: Theme.of(context).dividerColor,
+                    borderRadius: BorderRadius.circular(2)),
               ),
             ),
             Text(
               '${date.day}/${date.month}/${date.year}',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            _buildStatRow(context, 'Trades', dayData.tradeCount.toString(), Icons.swap_horiz),
+            _buildStatRow(context, 'Trades', dayData.tradeCount.toString(),
+                Icons.swap_horiz),
             const SizedBox(height: 8),
             _buildStatRow(
               context,
               'P&L',
-              dayData.pnl >= 0 ? '+₹${dayData.pnl.toStringAsFixed(2)}' : '-₹${dayData.pnl.abs().toStringAsFixed(2)}',
+              dayData.pnl >= 0
+                  ? '+₹${dayData.pnl.toStringAsFixed(2)}'
+                  : '-₹${dayData.pnl.abs().toStringAsFixed(2)}',
               Icons.trending_up,
               color: dayData.pnl >= 0
                   ? context.colors.marketPositiveIndicator
@@ -220,17 +271,25 @@ class _TradeCalendarAnalyticsMobilePageState extends ConsumerState<TradeCalendar
     );
   }
 
-  Widget _buildStatRow(BuildContext context, String label, String value, IconData icon, {Color? color}) => Row(
-    children: [
-      Icon(icon, size: 20, color: color ?? (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)),
-      const SizedBox(width: 8),
-      Text(label, style: Theme.of(context).textTheme.bodyMedium),
-      const Spacer(),
-      Text(
-        value,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: color),
-      ),
-    ],
-  );
-
+  Widget _buildStatRow(
+          BuildContext context, String label, String value, IconData icon,
+          {Color? color}) =>
+      Row(
+        children: [
+          Icon(icon,
+              size: 20,
+              color: color ??
+                  (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)),
+          const SizedBox(width: 8),
+          Text(label, style: Theme.of(context).textTheme.bodyMedium),
+          const Spacer(),
+          Text(
+            value,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold, color: color),
+          ),
+        ],
+      );
 }
