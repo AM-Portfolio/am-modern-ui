@@ -55,6 +55,7 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
       _calendarCache = {};
   final Map<String, Future<entities.TradeCalendar>> _calendarRequests = {};
   int _calendarCacheGeneration = 0;
+  int _viewLoadGeneration = 0;
 
   // Navigation state
   view_models.CalendarNavigationState _navigationState =
@@ -109,6 +110,7 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
     bool isRefresh = false,
     bool forceReload = false,
   }) async {
+    final loadGeneration = ++_viewLoadGeneration;
     AppLogger.methodEntry(
       'loadTradeCalendar',
       tag: 'TradeCalendarCubit',
@@ -148,9 +150,11 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
         technicalArea: 'trade',
       );
 
+      if (isClosed || loadGeneration != _viewLoadGeneration) return;
       await _processTradeCalendarData(tradeCalendar, portfolioId, dateFilter,
           isRefresh: isRefresh);
     } catch (error, stackTrace) {
+      if (isClosed || loadGeneration != _viewLoadGeneration) return;
       ProductTelemetry.instance.clientError(errorType: 'trade_calendar');
       AppLogger.error(
         'Failed to load trade calendar data',
@@ -481,7 +485,21 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
   /// Get current navigation state
   view_models.CalendarNavigationState get navigationState => _navigationState;
 
+  void _prefetchYearly({required String portfolioId, required int year}) {
+    final start = DateTime(year, 1, 1);
+    final end = DateTime(year, 12, 31);
+    final key =
+        'range:$portfolioId:${start.toIso8601String()}:${end.toIso8601String()}';
+    _loadCachedCalendar(
+      key,
+      () => _getTradeCalendarByDateRange(portfolioId,
+          startDate: start, endDate: end),
+    ).then<void>((_) {}, onError: (_) {});
+  }
+
   /// Resolve latest trade year/month without loading calendar data.
+  /// Starts prefetching the current calendar year concurrently so active
+  /// portfolios do not pay a sequential latest -> date-range round trip.
   /// Falls back to wall-clock now when the portfolio has no trades or the call fails.
   Future<CalendarOpenTarget> resolveLatestOpenTarget({
     required String portfolioId,
@@ -494,6 +512,7 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
         });
 
     final now = DateTime.now();
+    _prefetchYearly(portfolioId: portfolioId, year: now.year);
     var year = now.year;
     var month = now.month;
 
@@ -621,6 +640,7 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
     String portfolioId, {
     bool keepCurrentData = false,
   }) async {
+    final loadGeneration = ++_viewLoadGeneration;
     AppLogger.info(
       '[Cubit] Loading data for view: ${_navigationState.viewType}, portfolioId: $portfolioId, year: ${_navigationState.year}',
       tag: 'TradeCalendarCubit',
@@ -682,9 +702,11 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
           break;
       }
 
-      // Convert to view models and emit state
+      // Convert to view models and emit state unless superseded by a newer switch/load.
+      if (isClosed || loadGeneration != _viewLoadGeneration) return;
       await _emitHierarchicalCalendarState(calendarData, portfolioId);
     } catch (error, stackTrace) {
+      if (isClosed || loadGeneration != _viewLoadGeneration) return;
       AppLogger.error(
         'Failed to load calendar data for current view',
         tag: 'TradeCalendarCubit',

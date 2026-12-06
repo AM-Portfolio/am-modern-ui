@@ -33,6 +33,7 @@ class TradeRepositoryImpl implements TradeRepository {
   // Stream controllers for real-time updates
   final StreamController<TradePortfolioList> _portfoliosController =
       StreamController<TradePortfolioList>.broadcast();
+
   /// Per-portfolio holdings streams (avoids cross-portfolio contamination).
   final Map<String, StreamController<TradeHoldings>> _holdingsControllers = {};
   final StreamController<TradeSummary> _summaryController =
@@ -463,6 +464,13 @@ class TradeRepositoryImpl implements TradeRepository {
     if (cached != null && cached.portfolioId == portfolioId) {
       Future.microtask(() {
         if (!controller.isClosed) controller.add(cached);
+      });
+      // Show the last snapshot immediately, then refresh its market marks.
+      // The in-flight map coalesces repeated listeners for this portfolio.
+      getTradeHoldings(portfolioId).catchError((error) {
+        AppLogger.warning('Could not refresh cached trade holdings',
+            tag: 'TradeRepository', error: error);
+        return cached;
       });
     } else {
       getTradeHoldings(portfolioId).catchError((error) {
