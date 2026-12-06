@@ -165,6 +165,7 @@ class _EquityInsiderChartState extends ConsumerState<EquityInsiderChart> {
   @override
   Widget build(BuildContext context) {
     final activeExchange = ref.watch(selectedExchangeProvider);
+    final liveQuote = ref.watch(equityLiveQuoteProvider(widget.symbol)).asData?.value;
     final tfCode = _timeFrameToCode(_selectedTimeFrame);
     final query = EquityChartQuery(symbol: widget.symbol, timeframe: tfCode, exchange: activeExchange);
     final chartDataAsync = ref.watch(equityStockChartDataProvider(query));
@@ -277,6 +278,12 @@ class _EquityInsiderChartState extends ConsumerState<EquityInsiderChart> {
                               showUnitToggle: false,
                               legendTrailing: _unitToggle(),
                               initialShowAbsoluteValues: _showAbsoluteValues,
+                              priceLookup: liveQuote?.lastPrice != null
+                                  ? (_) => liveQuote!.lastPrice
+                                  : null,
+                              changePctLookup: liveQuote?.changePercent != null
+                                  ? (_) => liveQuote!.changePercent
+                                  : null,
                             ),
                           ),
                         );
