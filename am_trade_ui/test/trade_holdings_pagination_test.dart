@@ -171,4 +171,42 @@ void main() {
     expect(results[1].content.single.symbol, 'INFY');
     expect(streamed.content.single.symbol, 'INFY');
   });
+
+  test('cached holdings render first and refresh when revisited', () async {
+    var calls = 0;
+    final refreshGate = Completer<void>();
+    final client = _RecordingApiClient(
+      handler: (endpoint, queryParams) async {
+        calls++;
+        if (calls == 2) await refreshGate.future;
+        return {
+          'content': [_tradeJson('t-0', calls == 1 ? 'INFY' : 'TCS')],
+          'number': 0,
+          'totalPages': 1,
+          'totalElements': 1,
+          'size': 250,
+          'numberOfElements': 1,
+          'first': true,
+          'last': true,
+          'empty': false,
+        };
+      },
+    );
+    final repo = TradeRepositoryImpl(
+      remoteDataSource: TradeRemoteDataSourceImpl(
+        apiClient: client,
+        tradeConfig: _tradeConfig(),
+      ),
+    );
+    addTearDown(repo.dispose);
+
+    await repo.getTradeHoldings('p-dhan');
+    final observed = repo.watchTradeHoldings('p-dhan').take(2).toList();
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, 2);
+    refreshGate.complete();
+
+    expect((await observed).map((e) => e.content.single.symbol).toList(),
+        ['INFY', 'TCS']);
+  });
 }
