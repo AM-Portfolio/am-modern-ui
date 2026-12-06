@@ -408,6 +408,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
             : TradeAnalysisPage(
                 key: ValueKey('analysis_$_currentPortfolioId'),
                 portfolioId: _currentPortfolioId!,
+                portfolioName: _currentPortfolioName,
                 onOpenCalendar: () => _swipeController.navigateTo(2),
                 onOpenJournalInsights: _openJournalInsights,
               ),

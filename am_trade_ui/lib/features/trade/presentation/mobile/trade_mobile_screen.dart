@@ -460,6 +460,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         }
         return TradeAnalysisPage(
           portfolioId: _currentPortfolioId!,
+          portfolioName: _currentPortfolioName,
           embedded: true,
         );
 
