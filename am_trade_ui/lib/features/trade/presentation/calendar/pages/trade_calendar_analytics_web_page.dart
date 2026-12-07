@@ -147,24 +147,30 @@ class _TradeCalendarAnalyticsWebPageState extends ConsumerState<TradeCalendarAna
 
   /// Show date selection feedback to user
   void _showDateSelectionFeedback(DateSelection selection) {
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ??
+        Theme.of(context).colorScheme.primary;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.calendar_today, color: Colors.white, size: 18),
-            const SizedBox(width: 8),
+            Icon(Icons.calendar_today, color: colors.actionPrimaryFg, size: 18),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 'Date filter updated: ${selection.description}',
-                style: const TextStyle(fontWeight: FontWeight.w500),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.actionPrimaryFg,
+                      fontWeight: FontWeight.w500,
+                    ),
               ),
             ),
           ],
         ),
         duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        backgroundColor: accent,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.button),
       ),
     );
   }
@@ -216,7 +222,7 @@ class _TradeCalendarAnalyticsWebPageState extends ConsumerState<TradeCalendarAna
           'Analyzing your trading patterns',
           style: Theme.of(
             context,
-          ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+          ).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
         ),
       ],
     ),
@@ -266,14 +272,18 @@ class _TradeCalendarAnalyticsWebPageState extends ConsumerState<TradeCalendarAna
         children: [
           _buildMainContent(context, viewModel, cubit),
           Container(
-            color: Colors.black.withOpacity(0.1),
+            color: context.shadow(0.1),
             child: const Center(
               child: Card(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: EdgeInsets.all(AppSpacing.md),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [CircularProgressIndicator(), SizedBox(width: 16), Text('Applying filter...')],
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(width: AppSpacing.md),
+                      Text('Applying filter...'),
+                    ],
                   ),
                 ),
               ),
@@ -299,7 +309,11 @@ class _TradeCalendarAnalyticsWebPageState extends ConsumerState<TradeCalendarAna
                     SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: ModuleColorProvider.maybeOf(context) ??
+                            Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     const Text('Updating...'),
@@ -330,16 +344,16 @@ class _TradeCalendarAnalyticsWebPageState extends ConsumerState<TradeCalendarAna
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(Icons.error_outline, size: 64, color: Colors.red),
-        const SizedBox(height: 16),
+        Icon(Icons.error_outline, size: 64, color: context.colors.statusError),
+        const SizedBox(height: AppSpacing.md),
         Text('Failed to load calendar data', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Text(
           message,
-          style: const TextStyle(color: Colors.red),
+          style: TextStyle(color: context.colors.statusError),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.lg),
         ElevatedButton.icon(
           onPressed: () => cubit.retryLoad( portfolioId: widget.portfolioId),
           icon: const Icon(Icons.refresh),

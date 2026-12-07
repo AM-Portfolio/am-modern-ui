@@ -2,6 +2,8 @@ import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 
+import '../utils/journal_border_labeled_panel.dart';
+
 /// Journal Notes: Quill body always has a fixed, focusable writing box.
 ///
 /// Checklist/header sit outside that box so they cannot crush editor height.
@@ -209,11 +211,24 @@ class _RichTextEditorState extends State<RichTextEditor> {
     );
 
     // Quill is not an InputClient — InputDecorator steals/breaks keyboard on web.
-    // Same visual contract as JournalFieldDecoration.borderLabel, without wrapping Quill.
+    // Reuse JournalBorderLabeledPanel when a border label is present.
+    if (widget.label != null) {
+      return JournalBorderLabeledPanel(
+        label: widget.label!,
+        readOnly: widget.readOnly,
+        required: widget.required,
+        clipContent: true,
+        padding: EdgeInsets.only(
+          top: widget.compact ? AppSpacing.sm : AppSpacing.sm + AppSpacing.xs,
+        ),
+        child: body,
+      );
+    }
+
     final fill = widget.readOnly
         ? colors.cardSurface.withValues(alpha: 0.55)
         : fieldFill;
-    final card = Container(
+    return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: fill,
@@ -221,60 +236,7 @@ class _RichTextEditorState extends State<RichTextEditor> {
         border: Border.all(color: borderColor),
       ),
       clipBehavior: Clip.antiAlias,
-      padding: widget.label == null
-          ? EdgeInsets.zero
-          : EdgeInsets.only(
-              top: widget.compact
-                  ? AppSpacing.sm
-                  : AppSpacing.sm + AppSpacing.xs,
-            ),
       child: body,
-    );
-
-    if (widget.label == null) return card;
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        card,
-        Positioned(
-          left: AppSpacing.md,
-          top: -AppSpacing.sm,
-          child: ColoredBox(
-            // Notch uses the same fill as the field so it blends on any parent surface.
-            color: fill,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-              child: widget.required
-                  ? Text.rich(
-                      TextSpan(
-                        style: context.text.label(compact: true).copyWith(
-                              color: colors.textSecondary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                        children: [
-                          TextSpan(text: widget.label!),
-                          TextSpan(
-                            text: ' *',
-                            style: context.text.label(compact: true).copyWith(
-                                  color: colors.statusError,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : Text(
-                      widget.label!,
-                      style: context.text.label(compact: true).copyWith(
-                            color: colors.textSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 

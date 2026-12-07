@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../internal/domain/entities/journal_entry.dart';
 import '../../../internal/domain/entities/notebook_item.dart';
 import '../../../internal/domain/entities/notebook_tag.dart';
@@ -287,19 +288,10 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
           start: DateTime.now().subtract(const Duration(days: 365)),
           end: DateTime.now(),
         );
-    final picked = await showDialog<DateTimeRange>(
-      context: context,
-      barrierDismissible: true,
-      builder: (context) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(context).colorScheme.copyWith(
-                primary: ModuleColors.trade,
-              ),
-        ),
-        child: CompactDateRangePickerDialog(
-          initialDateRange: initial,
-        ),
-      ),
+    final picked = await TradeCompactDateRangePickerDialog.show(
+      context,
+      initialDateRange: initial,
+      accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
     );
     if (picked == null || !mounted) return;
     setState(() => _dateRange = picked);

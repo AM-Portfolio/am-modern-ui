@@ -2,8 +2,15 @@ import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../utils/journal_field_decoration.dart';
+
 class JournalFormHeader extends StatelessWidget {
-  const JournalFormHeader({required this.entryDate, required this.isEditMode, required this.onDateSelect, super.key});
+  const JournalFormHeader({
+    required this.entryDate,
+    required this.isEditMode,
+    required this.onDateSelect,
+    super.key,
+  });
 
   final DateTime entryDate;
   final bool isEditMode;
@@ -11,36 +18,31 @@ class JournalFormHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return InkWell(
       onTap: isEditMode ? onDateSelect : null,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadii.input,
       child: InputDecorator(
-        decoration: InputDecoration(
+        decoration: JournalFieldDecoration.outlined(
+          context,
           labelText: 'Entry Date',
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          prefixIcon: const Icon(Icons.calendar_today, size: 18),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: colors.border),
+          floatingLabel: true,
+          dense: true,
+          prefixIcon: Icon(
+            Icons.calendar_today_outlined,
+            size: AppSpacing.md,
+            color: isEditMode ? accent : colors.textSecondary,
           ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: colors.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: colors.border),
-          ),
-          disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: colors.border),
-          ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         ),
-        child: Text(DateFormat('MMM dd, yyyy').format(entryDate), style: theme.textTheme.bodyMedium),
+        child: Text(
+          DateFormat('MMM dd, yyyy').format(entryDate),
+          style: context.text.body(compact: true).copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+        ),
       ),
     );
   }

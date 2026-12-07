@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../web/widgets/journal/utils/journal_field_decoration.dart';
 
 /// Journal-hub [CustomDropdown] styled from [AppColorsTheme] (card / border / text)
-/// with trade accent for chevron and selection — matches [JournalFormSurface].
+/// with module accent for chevron and selection.
 class JournalThemedDropdown<T> extends StatelessWidget {
   const JournalThemedDropdown({
     super.key,
@@ -20,6 +20,7 @@ class JournalThemedDropdown<T> extends StatelessWidget {
     this.menuMaxHeight = 280,
     this.enabled = true,
     this.compact = false,
+
     /// Put [label] on the outline border (mobile). Default stacks label above.
     this.floatingLabel = false,
   });
@@ -41,8 +42,7 @@ class JournalThemedDropdown<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final accent =
-        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     // CustomDropdown takes a double radius (md matches AppRadii.input).
     const radius = AppRadii.md;
     final hPad = AppSpacing.sm + AppSpacing.xs;
@@ -65,13 +65,12 @@ class JournalThemedDropdown<T> extends StatelessWidget {
         fontSize: fontSize,
         iconSize: AppSpacing.md,
         borderRadius: radius,
+        menuBorderRadius: radius,
         primaryColor: accent,
-        // Trigger clear inside floating outline; menu stays opaque.
+        // Trigger clear inside floating outline; menu stays on cardSurface.
         backgroundColor: useFloating ? clear : fieldFill,
         menuBackgroundColor: colors.cardSurface,
-        borderColor: useFloating
-            ? clear
-            : colors.border.withValues(alpha: 0.4),
+        borderColor: useFloating ? clear : colors.border.withValues(alpha: 0.4),
         textColor: colors.textPrimary,
         menuMaxHeight: menuMaxHeight,
         menuMaxWidth: menuMaxWidth ?? resolvedMenuWidth,

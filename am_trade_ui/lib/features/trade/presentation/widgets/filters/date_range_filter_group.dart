@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:am_design_system/am_design_system.dart';
+import 'package:intl/intl.dart';
 
+import '../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../internal/domain/entities/filter_criteria.dart';
 import 'filter_group.dart';
 
@@ -28,32 +31,32 @@ class DateRangeFilterGroup extends FilterGroup {
 
   @override
   Widget buildContent(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: _buildModernDateSelector(
-          context,
-          label: 'Start Date',
-          value: startDate,
-          onChanged: (date) {
-            startDate = date;
-            onChanged(startDate, endDate);
-          },
-        ),
-      ),
-      const SizedBox(width: 6),
-      Expanded(
-        child: _buildModernDateSelector(
-          context,
-          label: 'End Date',
-          value: endDate,
-          onChanged: (date) {
-            endDate = date;
-            onChanged(startDate, endDate);
-          },
-        ),
-      ),
-    ],
-  );
+        children: [
+          Expanded(
+            child: _buildModernDateSelector(
+              context,
+              label: 'Start Date',
+              value: startDate,
+              onChanged: (date) {
+                startDate = date;
+                onChanged(startDate, endDate);
+              },
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _buildModernDateSelector(
+              context,
+              label: 'End Date',
+              value: endDate,
+              onChanged: (date) {
+                endDate = date;
+                onChanged(startDate, endDate);
+              },
+            ),
+          ),
+        ],
+      );
 
   Widget _buildModernDateSelector(
     BuildContext context, {
@@ -62,41 +65,40 @@ class DateRangeFilterGroup extends FilterGroup {
     required Function(DateTime?) onChanged,
   }) {
     final theme = Theme.of(context);
+    final colors = context.colors;
     final hasValue = value != null;
 
     return SizedBox(
       height: 40,
       child: InkWell(
         onTap: () async {
-          final picked = await showDatePicker(
-            context: context,
+          final picked = await TradeCompactDateRangePickerDialog.showSingleDate(
+            context,
             initialDate: value ?? DateTime.now(),
+            accentColor: theme.colorScheme.primary,
             firstDate: DateTime(2020),
             lastDate: DateTime.now().add(const Duration(days: 365)),
-            builder: (context, child) => Theme(
-              data: theme.copyWith(
-                colorScheme: theme.colorScheme.copyWith(
-                  primary: theme.colorScheme.primary,
-                  onPrimary: theme.colorScheme.onPrimary,
-                ),
-              ),
-              child: child!,
-            ),
+            title: label,
           );
           if (picked != null) {
             onChanged(picked);
           }
         },
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AppRadii.button,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm + AppSpacing.xxs,
+            vertical: AppSpacing.sm,
+          ),
           decoration: BoxDecoration(
             color: hasValue
-                ? theme.colorScheme.primaryContainer.withOpacity(0.3)
-                : theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
-            borderRadius: BorderRadius.circular(8),
+                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
+                : colors.surface.withValues(alpha: 0.5),
+            borderRadius: AppRadii.button,
             border: Border.all(
-              color: hasValue ? theme.colorScheme.primary.withOpacity(0.3) : theme.colorScheme.outline.withOpacity(0.2),
+              color: hasValue
+                  ? theme.colorScheme.primary.withValues(alpha: 0.35)
+                  : colors.border.withValues(alpha: 0.35),
             ),
           ),
           child: Row(
@@ -104,29 +106,37 @@ class DateRangeFilterGroup extends FilterGroup {
               Icon(
                 Icons.calendar_month_rounded,
                 size: 14,
-                color: hasValue ? theme.colorScheme.primary : theme.colorScheme.onSurface.withOpacity(0.5),
+                color:
+                    hasValue ? theme.colorScheme.primary : colors.textSecondary,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xs + AppSpacing.xxs),
               Expanded(
                 child: Text(
-                  hasValue ? _formatDate(value) : label,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 11,
-                    color: hasValue ? theme.colorScheme.onSurface : theme.colorScheme.onSurface.withOpacity(0.5),
-                    fontWeight: hasValue ? FontWeight.w500 : FontWeight.normal,
-                  ),
+                  hasValue ? DateFormat('MMM d, yyyy').format(value) : label,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.caption(compact: true).copyWith(
+                        color: hasValue
+                            ? colors.textPrimary
+                            : colors.textSecondary,
+                        fontWeight:
+                            hasValue ? FontWeight.w500 : FontWeight.normal,
+                      ),
                 ),
               ),
               if (hasValue)
                 GestureDetector(
                   onTap: () => onChanged(null),
                   child: Container(
-                    padding: const EdgeInsets.all(3),
+                    padding: const EdgeInsets.all(AppSpacing.xxs + 1),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withOpacity(0.1),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.close_rounded, size: 12, color: theme.colorScheme.primary),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 12,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
                 ),
             ],
@@ -134,11 +144,6 @@ class DateRangeFilterGroup extends FilterGroup {
         ),
       ),
     );
-  }
-
-  String _formatDate(DateTime date) {
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
 
   DateRangeFilter? toFilterCriteria() {

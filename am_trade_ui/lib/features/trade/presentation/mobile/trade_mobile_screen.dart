@@ -222,7 +222,9 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
   @override
   Widget build(BuildContext context) {
     final isAddTrade = _selectedView == MobileTradeViewType.addTrade;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final onSurface = context.colors.textPrimary;
+    final accent =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return UnifiedSidebarScaffold(
       module: ModuleType.trade,
@@ -235,7 +237,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
       mobilePillTrailing: isAddTrade
           ? null
           : SyncQuickActionsControl(
-              accentColor: ModuleColors.trade,
+              accentColor: accent,
               iconColor: onSurface,
               actions: buildGlobalAddMenuActions(_handleQuickAdd),
               showSubtitles: false,
@@ -248,28 +250,28 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                 title: 'Portfolios',
                 icon: Icons.account_balance_wallet,
                 isSelected: _selectedView == MobileTradeViewType.portfolios,
-                accentColor: ModuleColors.trade,
+                accentColor: accent,
                 onTap: () => _onViewChanged(MobileTradeViewType.portfolios),
               ),
               SecondarySidebarItem(
                 title: 'Holdings',
                 icon: Icons.dashboard_outlined,
                 isSelected: _selectedView == MobileTradeViewType.holdings,
-                accentColor: ModuleColors.trade,
+                accentColor: accent,
                 onTap: () => _onViewChanged(MobileTradeViewType.holdings),
               ),
               SecondarySidebarItem(
                 title: 'Calendar',
                 icon: Icons.calendar_today_outlined,
                 isSelected: _selectedView == MobileTradeViewType.calendar,
-                accentColor: ModuleColors.trade,
+                accentColor: accent,
                 onTap: () => _onViewChanged(MobileTradeViewType.calendar),
               ),
               SecondarySidebarItem(
                 title: 'Journal',
                 icon: Icons.book_outlined,
                 isSelected: _selectedView == MobileTradeViewType.journal,
-                accentColor: ModuleColors.trade,
+                accentColor: accent,
                 onTap: () => _onViewChanged(MobileTradeViewType.journal),
               ),
               if (ref.watch(tradeMetricsMobileEnabledProvider))
@@ -277,7 +279,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                   title: 'Analysis',
                   icon: Icons.analytics_outlined,
                   isSelected: _selectedView == MobileTradeViewType.analysis,
-                  accentColor: ModuleColors.trade,
+                  accentColor: accent,
                   onTap: () => _onViewChanged(MobileTradeViewType.analysis),
                 ),
             ],
@@ -406,7 +408,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
       },
       idExtractor: (p) => p.id,
       nameExtractor: (p) => p.name,
-      accentColor: ModuleColors.trade,
+      accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
     );
   }
 
@@ -421,7 +423,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         return _buildPortfoliosView();
 
       case MobileTradeViewType.holdings:
-        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
+        if (_currentPortfolioId == null) {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.holdings);
         }
         final paper =
@@ -440,7 +442,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         return holdings;
 
       case MobileTradeViewType.calendar:
-        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
+        if (_currentPortfolioId == null) {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.calendar);
         }
         return TradeCalendarAnalyticsMobilePage(
@@ -755,67 +757,70 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
   }
 
   /// Build prompt to select a portfolio
-  Widget _buildSelectPortfolioPrompt(MobileTradeViewType viewType) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                switch (viewType) {
-                  MobileTradeViewType.holdings => Icons.dashboard_outlined,
-                  MobileTradeViewType.analysis => Icons.analytics_outlined,
-                  _ => Icons.calendar_today_outlined,
-                },
-                size: 80,
-                color: ModuleColors.trade.withOpacity(0.3),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'No Portfolio Selected',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withOpacity(0.7),
-                      fontWeight: FontWeight.w600,
-                    ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                switch (viewType) {
-                  MobileTradeViewType.holdings =>
-                    'Select a portfolio from the Portfolios tab to view detailed holdings and analytics',
-                  MobileTradeViewType.analysis =>
-                    'Select a portfolio from the Portfolios tab to view metrics and analysis',
-                  _ =>
-                    'Select a portfolio from the Portfolios tab to explore calendar analytics and trade events',
-                },
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withOpacity(0.6),
-                    ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.account_balance_wallet),
-                label: const Text('Browse Portfolios'),
-                style: ElevatedButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+  Widget _buildSelectPortfolioPrompt(MobileTradeViewType viewType) {
+    final colors = context.colors;
+    final accent =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              switch (viewType) {
+                MobileTradeViewType.holdings => Icons.dashboard_outlined,
+                MobileTradeViewType.analysis => Icons.analytics_outlined,
+                _ => Icons.calendar_today_outlined,
+              },
+              size: 80,
+              color: accent.withValues(alpha: 0.3),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'No Portfolio Selected',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+            Text(
+              switch (viewType) {
+                MobileTradeViewType.holdings =>
+                  'Select a portfolio from the Portfolios tab to view detailed holdings and analytics',
+                MobileTradeViewType.analysis =>
+                  'Select a portfolio from the Portfolios tab to view metrics and analysis',
+                _ =>
+                  'Select a portfolio from the Portfolios tab to explore calendar analytics and trade events',
+              },
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.account_balance_wallet),
+              label: const Text('Browse Portfolios'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: colors.actionPrimaryFg,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm + AppSpacing.xs,
                 ),
-                onPressed: () {
-                  setState(() {
-                    _selectedView = MobileTradeViewType.portfolios;
-                  });
-                },
               ),
-            ],
-          ),
+              onPressed: () {
+                setState(() {
+                  _selectedView = MobileTradeViewType.portfolios;
+                });
+              },
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }

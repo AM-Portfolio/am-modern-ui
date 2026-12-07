@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:intl/intl.dart';
 
+import '../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../internal/data/dtos/journal_entry_dto.dart';
 import '../../../internal/domain/entities/journal_entry.dart';
 import '../../cubit/journal/journal_cubit.dart';
@@ -118,26 +119,18 @@ class _WeeklyReviewPageState extends State<WeeklyReviewPage> {
   }
 
   Future<void> _pickWeekRange() async {
-    // Use the design-system compact dialog (popup), not Material's
+    // Use the local compact dialog (popup), not Material's
     // full-page showDateRangePicker which takes over the route on web.
-    final picked = await showDialog<DateTimeRange>(
-      context: context,
-      barrierDismissible: true,
-      builder: (context) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(context).colorScheme.copyWith(
-                primary: ModuleColors.trade,
-              ),
-        ),
-        child: CompactDateRangePickerDialog(
-          initialDateRange: _weekRange,
-        ),
-      ),
+    final picked = await TradeCompactDateRangePickerDialog.show(
+      context,
+      initialDateRange: _weekRange,
+      accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
     );
     if (picked == null || !mounted) return;
     setState(() {
       _weekRange = DateTimeRange(
-        start: DateTime(picked.start.year, picked.start.month, picked.start.day),
+        start:
+            DateTime(picked.start.year, picked.start.month, picked.start.day),
         end: DateTime(picked.end.year, picked.end.month, picked.end.day),
       );
     });
@@ -148,10 +141,8 @@ class _WeeklyReviewPageState extends State<WeeklyReviewPage> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      final checked = _checklist.entries
-          .where((e) => e.value)
-          .map((e) => e.key)
-          .toList();
+      final checked =
+          _checklist.entries.where((e) => e.value).map((e) => e.key).toList();
       final notes = _notes.text;
       await widget.journalCubit.saveEntryFull(
         title:
@@ -201,13 +192,14 @@ class _WeeklyReviewPageState extends State<WeeklyReviewPage> {
 
   @override
   Widget build(BuildContext context) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final fmt = DateFormat('d MMM yyyy');
     final weekLabel =
         '${fmt.format(_weekRange.start)} – ${fmt.format(_weekRange.end)}';
 
     if (_loading) {
       return Center(
-        child: CircularProgressIndicator(color: ModuleColors.trade),
+        child: CircularProgressIndicator(color: accent),
       );
     }
     if (_error != null) {
@@ -220,7 +212,7 @@ class _WeeklyReviewPageState extends State<WeeklyReviewPage> {
             AppButton(
               text: 'Retry',
               type: AppButtonType.primary,
-              backgroundColor: ModuleColors.trade,
+              backgroundColor: accent,
               onPressed: _loadWeek,
               height: 36,
             ),
@@ -251,14 +243,14 @@ class _WeeklyReviewPageState extends State<WeeklyReviewPage> {
               'Total trades',
               '${summary?.totalTrades ?? _completed.length}',
               Icons.swap_horiz_rounded,
-              ModuleColors.trade,
+              accent,
               null,
             ),
             (
               'Win rate',
               winRate == null ? '—' : '${winRate.toStringAsFixed(1)}%',
               Icons.emoji_events_outlined,
-              ModuleColors.trade,
+              accent,
               null,
             ),
             (
@@ -266,7 +258,7 @@ class _WeeklyReviewPageState extends State<WeeklyReviewPage> {
               pnl == null ? '—' : pnlFmt.format(pnl),
               Icons.bar_chart_rounded,
               pnl == null
-                  ? ModuleColors.trade
+                  ? accent
                   : (pnl >= 0
                       ? context.marketPositive
                       : context.marketNegative),
@@ -276,7 +268,7 @@ class _WeeklyReviewPageState extends State<WeeklyReviewPage> {
               'Plan adherence',
               adherence == null ? '—' : '${adherence.toStringAsFixed(0)}%',
               Icons.track_changes_outlined,
-              ModuleColors.trade,
+              accent,
               null,
             ),
           ],
@@ -365,46 +357,50 @@ class _WeeklyHero extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                InkWell(
-                  onTap: onPickRange,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xxs + 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: ModuleColors.trade.withValues(alpha: 0.12),
-                      borderRadius: AppRadii.chip,
-                      border: Border.all(
-                        color: ModuleColors.trade.withValues(alpha: 0.35),
+                Builder(builder: (context) {
+                  final heroAccent = ModuleColorProvider.maybeOf(context) ??
+                      ModuleColors.trade;
+                  return InkWell(
+                    onTap: onPickRange,
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xxs + 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: heroAccent.withValues(alpha: 0.12),
+                        borderRadius: AppRadii.chip,
+                        border: Border.all(
+                          color: heroAccent.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.calendar_month_rounded,
+                            size: 16,
+                            color: heroAccent,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            weekLabel,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: heroAccent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Icon(
+                            Icons.expand_more_rounded,
+                            size: 18,
+                            color: heroAccent,
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.calendar_month_rounded,
-                          size: 16,
-                          color: ModuleColors.trade,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          weekLabel,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: ModuleColors.trade,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Icon(
-                          Icons.expand_more_rounded,
-                          size: 18,
-                          color: ModuleColors.trade,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                  );
+                }),
                 const SizedBox(height: 6),
                 Text(
                   'Check process, write lessons, save one weekly entry.',
@@ -420,7 +416,8 @@ class _WeeklyHero extends StatelessWidget {
             text: 'Save',
             icon: Icons.save_outlined,
             type: AppButtonType.primary,
-            backgroundColor: ModuleColors.trade,
+            backgroundColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
             onPressed: saving ? null : onSave,
             isLoading: saving,
             height: 40,
@@ -538,7 +535,9 @@ class _WeekStatCard extends StatelessWidget {
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                     fontSize: 22,
-                    color: accent == ModuleColors.trade
+                    color: accent ==
+                            (ModuleColorProvider.maybeOf(context) ??
+                                ModuleColors.trade)
                         ? theme.colorScheme.onSurface
                         : accent,
                     height: 1.1,
@@ -581,6 +580,7 @@ class _ProcessChecklistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final total = checklist.length;
     final progress = total == 0 ? 0.0 : checkedCount / total;
 
@@ -590,7 +590,7 @@ class _ProcessChecklistCard extends StatelessWidget {
       leading: Icon(
         Icons.checklist_rounded,
         size: 18,
-        color: ModuleColors.trade,
+        color: accent,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -600,8 +600,8 @@ class _ProcessChecklistCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 6,
-              backgroundColor: ModuleColors.trade.withValues(alpha: 0.12),
-              color: ModuleColors.trade,
+              backgroundColor: accent.withValues(alpha: 0.12),
+              color: accent,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -662,7 +662,8 @@ class _ChecklistRow extends StatelessWidget {
               child: Checkbox(
                 value: checked,
                 onChanged: (v) => onChanged(v ?? false),
-                activeColor: ModuleColors.trade,
+                activeColor:
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
               ),
@@ -721,6 +722,7 @@ class _NotesLessonsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final len = controller.text.characters.length;
 
     return JournalFormSurface(
@@ -728,7 +730,7 @@ class _NotesLessonsCard extends StatelessWidget {
       leading: Icon(
         Icons.lightbulb_outline_rounded,
         size: 18,
-        color: ModuleColors.trade,
+        color: accent,
       ),
       trailing: Text(
         '$len/$maxLength',
@@ -771,7 +773,7 @@ class _NotesLessonsCard extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: BorderSide(color: ModuleColors.trade, width: 1.5),
+            borderSide: BorderSide(color: accent, width: 1.5),
           ),
           contentPadding: const EdgeInsets.all(AppSpacing.md),
           alignLabelWithHint: true,
@@ -800,6 +802,7 @@ class _CompletedTradesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final dateFmt = DateFormat('dd MMM');
     final pnlFmt = NumberFormat.currency(symbol: '₹ ', decimalDigits: 0);
 
@@ -808,7 +811,7 @@ class _CompletedTradesCard extends StatelessWidget {
       leading: Icon(
         Icons.candlestick_chart_outlined,
         size: 18,
-        color: ModuleColors.trade,
+        color: accent,
       ),
       trailing: IconButton(
         tooltip: 'Refresh',
@@ -816,7 +819,7 @@ class _CompletedTradesCard extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         icon: Icon(
           Icons.refresh_rounded,
-          color: ModuleColors.trade,
+          color: accent,
           size: 20,
         ),
       ),
@@ -911,9 +914,8 @@ class _TradeRow extends StatelessWidget {
             ? 'Sell'
             : (direction.isEmpty ? '—' : direction);
     final lesson = entry.postTradeReview?.lessonLearned?.trim();
-    final notes = (lesson != null && lesson.isNotEmpty)
-        ? lesson
-        : (entry.title);
+    final notes =
+        (lesson != null && lesson.isNotEmpty) ? lesson : (entry.title);
 
     return InkWell(
       onTap: onOpen,

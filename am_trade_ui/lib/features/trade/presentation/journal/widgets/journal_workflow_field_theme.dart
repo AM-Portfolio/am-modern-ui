@@ -54,7 +54,8 @@ InputDecoration journalWorkflowDecoration(
 }) {
   final colors = context.colors;
   final theme = Theme.of(context);
-  final radius = BorderRadius.circular(AppRadii.md);
+  final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+  final radius = AppRadii.input;
   final hasFloatingLabel = label != null && label.trim().isNotEmpty;
   // Compact type for narrow 3-col cards — keeps labels/hints on one line.
   final compactStyle = theme.textTheme.bodySmall?.copyWith(
@@ -64,7 +65,7 @@ InputDecoration journalWorkflowDecoration(
   );
   final labelStyle = compactStyle;
   final floatingStyle = compactStyle?.copyWith(
-    color: ModuleColors.trade,
+    color: accent,
     fontWeight: FontWeight.w600,
   );
   // Inner hint when empty/focused (border label alone leaves the box blank).
@@ -113,7 +114,7 @@ InputDecoration journalWorkflowDecoration(
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: radius,
-      borderSide: BorderSide(color: ModuleColors.trade, width: 1.5),
+      borderSide: BorderSide(color: accent, width: 1.5),
     ),
     errorBorder: OutlineInputBorder(
       borderRadius: radius,
