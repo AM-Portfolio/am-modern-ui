@@ -140,7 +140,8 @@ class AdvancedHoldingRow {
 
   String get displayAvgPrice => hasCostBasis ? _inr.format(avgPrice) : '—';
 
-  String get displayCurrentPrice => _inr.format(currentPrice);
+  String get displayCurrentPrice =>
+      currentPrice > 0 ? _inr.format(currentPrice) : '—';
 
   String get displayCurrentValue => _inr.format(currentValue);
 

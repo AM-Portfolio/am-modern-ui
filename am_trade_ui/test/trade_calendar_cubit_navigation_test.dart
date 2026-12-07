@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:am_trade_ui/features/trade/internal/domain/entities/calendar_latest_activity.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_calendar.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_controller_entities.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_valuation.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/repositories/trade_repository.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/usecases/get_calendar_latest_activity.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/usecases/get_trade_calendar.dart';
@@ -13,6 +15,46 @@ import 'package:am_trade_ui/features/trade/presentation/cubit/trade_calendar_sta
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('calendar updates P&L after loading and ignores older valuations', () async {
+    final repository = _CalendarRepository();
+    final cubit = TradeCalendarCubit(
+      GetTradeCalendar(repository),
+      GetTradeCalendarByMonth(repository),
+      GetTradeCalendarByDay(repository),
+      GetTradeCalendarByDateRange(repository),
+      GetCalendarLatestActivity(repository),
+      repository: repository,
+    );
+    addTearDown(cubit.close);
+
+    for (final year in [2025, 2026]) {
+      repository.nextDateRange = Completer<TradeCalendar>()..complete(TradeCalendar(
+        portfolioTrades: {
+          'book': [TradeDetails.empty().copyWith(
+            tradeId: 'trade-$year', portfolioId: 'book',
+            entryInfo: EntryExitInfo(timestamp: DateTime(year, 1, 2)),
+          )],
+        },
+      ));
+      await cubit.navigateToYearly(portfolioId: 'book', year: year);
+      expect((cubit.state as TradeCalendarLoaded).entityData.totalProfitLoss, 0);
+    }
+
+    final live = cubit.stream
+        .where((state) => state is TradeCalendarLoaded)
+        .cast<TradeCalendarLoaded>()
+        .first;
+    repository.valuations[0].complete(const {
+      'trade-2025': TradeValuation(currentPrice: 80, profitLoss: -50),
+    });
+    repository.valuations[1].complete(const {
+      'trade-2026': TradeValuation(currentPrice: 110, profitLoss: 200),
+    });
+    final updated = await live;
+    expect(updated.entityData.allTrades.single.tradeId, 'trade-2026');
+    expect(updated.entityData.totalProfitLoss, 200);
+  });
+
   test('year navigation keeps loaded calendar mounted while data refreshes',
       () async {
     final repository = _CalendarRepository();
@@ -133,6 +175,14 @@ class _CalendarRepository implements TradeRepository {
   Completer<CalendarLatestActivity?>? nextLatest;
   final List<Completer<TradeCalendar>> queuedRanges = [];
   int dateRangeCalls = 0;
+  final valuations = <Completer<Map<String, TradeValuation>>>[];
+
+  @override
+  Future<Map<String, TradeValuation>> getOpenTradeValuations(Iterable<TradeDetails> trades) {
+    final pending = Completer<Map<String, TradeValuation>>();
+    valuations.add(pending);
+    return pending.future;
+  }
 
   @override
   Future<CalendarLatestActivity?> getCalendarLatestActivity(

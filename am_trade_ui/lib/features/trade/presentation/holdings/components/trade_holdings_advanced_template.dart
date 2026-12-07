@@ -151,6 +151,9 @@ class _TradeHoldingsAdvancedTemplateState
           case 9: // R:R Ratio
             result = (a.riskRewardRatio ?? 0).compareTo(b.riskRewardRatio ?? 0);
             break;
+          case 10: // 1D P&L
+            result = (a.todayProfitLoss ?? 0).compareTo(b.todayProfitLoss ?? 0);
+            break;
           default:
             result = 0;
         }
@@ -426,6 +429,7 @@ class _TradeHoldingsAdvancedTemplateState
 
   Widget _buildAdvancedTableView() {
     final rowCount = _paginatedHoldings.length;
+    final showEntryPrice = widget.holdings.any((holding) => (holding.entryPrice ?? 0) > 0);
     // rows + pagination + optional news footer
     final trailing = 1 + (widget.listFooter != null ? 1 : 0);
     return LayoutBuilder(
@@ -446,7 +450,7 @@ class _TradeHoldingsAdvancedTemplateState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildCustomTableHeader(),
+                  _buildCustomTableHeader(showEntryPrice),
                   const Divider(height: 1),
                   Expanded(
                     child: ListView.builder(
@@ -456,6 +460,7 @@ class _TradeHoldingsAdvancedTemplateState
                           return _buildCustomTableRow(
                             _paginatedHoldings[index],
                             index,
+                            showEntryPrice,
                           );
                         }
                         if (index == rowCount) {
@@ -493,7 +498,7 @@ class _TradeHoldingsAdvancedTemplateState
     );
   }
 
-  Widget _buildCustomTableHeader() => Padding(
+  Widget _buildCustomTableHeader(bool showEntryPrice) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     child: Row(
       children: [
@@ -501,10 +506,11 @@ class _TradeHoldingsAdvancedTemplateState
         _buildHeaderCell('Company', 2, 1),
         _buildHeaderCell('Status', 1, 2),
         _buildHeaderCell('Quantity', 1, 3, isNumeric: true),
-        _buildHeaderCell('Entry Price', 2, 4, isNumeric: true),
+        if (showEntryPrice) _buildHeaderCell('Entry Price', 2, 4, isNumeric: true),
         _buildHeaderCell('Current Price', 2, 5, isNumeric: true),
         _buildHeaderCell('Current Value', 2, 6, isNumeric: true),
-        _buildHeaderCell('P&L', 2, 7, isNumeric: true),
+        _buildHeaderCell('1D P&L', 2, 10, isNumeric: true),
+        _buildHeaderCell('Overall P&L', 2, 7, isNumeric: true),
         _buildHeaderCell('P&L %', 1, 8, isNumeric: true),
         _buildHeaderCell('R:R Ratio', 1, 9, isNumeric: true),
       ],
@@ -547,7 +553,7 @@ class _TradeHoldingsAdvancedTemplateState
     );
   }
 
-  Widget _buildCustomTableRow(TradeHoldingViewModel holding, int index) {
+  Widget _buildCustomTableRow(TradeHoldingViewModel holding, int index, bool showEntryPrice) {
     final isPositive = holding.isProfit;
     final theme = Theme.of(context);
 
@@ -597,7 +603,7 @@ class _TradeHoldingsAdvancedTemplateState
                 style: const TextStyle(fontSize: 13),
               ),
             ),
-            _tableCell(
+            if (showEntryPrice) _tableCell(
               flex: 2,
               numeric: true,
               child: Text(
@@ -629,6 +635,11 @@ class _TradeHoldingsAdvancedTemplateState
                 maxLines: 1,
                 style: const TextStyle(fontSize: 13),
               ),
+            ),
+            _tableCell(
+              flex: 2,
+              numeric: true,
+              child: _buildPnLCell(holding.displayTodayProfitLoss, holding.isTodayProfit),
             ),
             _tableCell(
               flex: 2,

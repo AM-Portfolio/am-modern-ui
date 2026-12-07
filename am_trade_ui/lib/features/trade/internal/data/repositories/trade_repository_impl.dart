@@ -5,9 +5,12 @@ import 'package:get_it/get_it.dart';
 import '../../domain/entities/calendar_latest_activity.dart';
 import '../../domain/entities/favorite_filter.dart';
 import '../../domain/entities/trade_calendar.dart';
+import '../../domain/entities/trade_controller_entities.dart';
 import '../../domain/entities/trade_holding.dart';
 import '../../domain/entities/trade_portfolio.dart';
 import '../../domain/entities/trade_summary.dart';
+import '../../domain/entities/trade_valuation.dart';
+import '../../domain/enums/trade_statuses.dart';
 import '../../domain/repositories/trade_repository.dart';
 import '../datasources/trade_remote_data_source.dart';
 import '../mappers/trade_calendar_mapper.dart';
@@ -49,6 +52,7 @@ class TradeRepositoryImpl implements TradeRepository {
   final Map<String, Future<TradeHoldings>> _inFlightHoldings = {};
   TradeSummary? _cachedSummary;
   TradeCalendar? _cachedCalendar;
+  (String, String, int, int)? _cachedCalendarKey;
   FavoriteFilterList? _cachedFilterList;
 
   StreamController<TradeHoldings> _holdingsControllerFor(String portfolioId) {
@@ -97,18 +101,76 @@ class TradeRepositoryImpl implements TradeRepository {
   }
 
   @override
+  Future<Map<String, TradeValuation>> getOpenTradeValuations(
+    Iterable<TradeDetails> trades,
+  ) async {
+    final openTrades = trades.where((trade) => trade.status == TradeStatuses.open).toList();
+    final ids = {
+      for (final trade in openTrades)
+        if (trade.tradeId.isNotEmpty &&
+            !trade.tradeId.startsWith('demo-holding-'))
+          trade.tradeId,
+    }.toList();
+    final valuations = <String, TradeValuation>{};
+    const batchSize = 250;
+    for (var offset = 0; offset < ids.length; offset += batchSize) {
+      final batch = ids.skip(offset).take(batchSize).toList();
+      try {
+        valuations.addAll(await _remoteDataSource.getOpenTradeValuations(batch));
+      } catch (error) {
+        AppLogger.warning('Could not refresh trade valuations: ${error.runtimeType}',
+            tag: 'TradeRepository');
+      }
+    }
+    final fallbackPortfolios = {
+      for (final trade in openTrades)
+        if (trade.tradeId.startsWith('demo-holding-')) trade.portfolioId,
+    };
+    for (final portfolioId in fallbackPortfolios) {
+      try {
+        final dto = await _remoteDataSource.getTradeHoldings(portfolioId, includeLivePrices: false);
+        final refreshed = TradeHoldingMapper.fromListDto(dto, portfolioId);
+        final byInstrument = {
+          for (final trade in refreshed.content)
+            if (trade.tradeId.startsWith('demo-holding-'))
+              (trade.instrumentInfo.isin, trade.symbol): trade,
+        };
+        for (final original in openTrades.where((trade) => trade.portfolioId == portfolioId &&
+            trade.tradeId.startsWith('demo-holding-'))) {
+          final trade = byInstrument[(original.instrumentInfo.isin, original.symbol)];
+          if (trade == null) continue;
+          final price = trade.currentPrice;
+          if (price == null || !price.isFinite || price <= 0) continue;
+          valuations[original.tradeId] = TradeValuation(
+            currentPrice: price,
+            profitLoss: trade.metrics?.profitLoss,
+            profitLossPercentage: trade.metrics?.profitLossPercentage,
+            todayProfitLoss: trade.metrics?.todayProfitLoss,
+            todayProfitLossPercentage: trade.metrics?.todayProfitLossPercentage,
+            unrealizedBasis: trade.metrics?.unrealizedBasis,
+          );
+        }
+      } catch (error) {
+        AppLogger.warning('Could not refresh Portfolio holding valuations: ${error.runtimeType}',
+            tag: 'TradeRepository');
+      }
+    }
+    return valuations;
+  }
+
+  @override
   Future<TradeHoldings> getTradeHoldings(String portfolioId) {
     final existing = _inFlightHoldings[portfolioId];
     if (existing != null) {
       return existing;
     }
-    final future = _fetchTradeHoldings(portfolioId);
-    _inFlightHoldings[portfolioId] = future;
-    future.whenComplete(() {
+    late final Future<TradeHoldings> future;
+    future = _fetchTradeHoldings(portfolioId).whenComplete(() {
       if (identical(_inFlightHoldings[portfolioId], future)) {
         _inFlightHoldings.remove(portfolioId);
       }
     });
+    _inFlightHoldings[portfolioId] = future;
     return future;
   }
 
@@ -120,9 +182,7 @@ class TradeRepositoryImpl implements TradeRepository {
     );
 
     try {
-      // The holdings screen renders durable rows first; live prices are
-      // refreshed by the portfolio/market overlays instead of blocking the
-      // initial page on quote and history providers.
+      // Holdings renders the saved rows before requesting trade valuations.
       final dto = await _remoteDataSource.getTradeHoldings(
         portfolioId,
         includeLivePrices: false,
@@ -250,6 +310,7 @@ class TradeRepositoryImpl implements TradeRepository {
       final calendar = TradeCalendarMapper.fromDto(dto);
 
       _cachedCalendar = calendar;
+      _cachedCalendarKey = (portfolioId, 'month', year, month);
       _calendarController.add(calendar);
 
       AppLogger.info('Trade calendar by month fetched successfully',
@@ -268,7 +329,7 @@ class TradeRepositoryImpl implements TradeRepository {
       AppLogger.methodExit('getTradeCalendarByMonth',
           tag: 'TradeRepository', result: 'error');
 
-      if (_cachedCalendar != null) {
+      if (_cachedCalendarKey == (portfolioId, 'month', year, month)) {
         AppLogger.info('Returning cached trade calendar',
             tag: 'TradeRepository');
         return _cachedCalendar!;
@@ -370,6 +431,7 @@ class TradeRepositoryImpl implements TradeRepository {
       final calendar = TradeCalendarMapper.fromDto(dto);
 
       _cachedCalendar = calendar;
+      _cachedCalendarKey = (portfolioId, 'quarter', year, quarter);
       _calendarController.add(calendar);
 
       AppLogger.info('Trade calendar by quarter fetched successfully',
@@ -388,7 +450,7 @@ class TradeRepositoryImpl implements TradeRepository {
       AppLogger.methodExit('getTradeCalendarByQuarter',
           tag: 'TradeRepository', result: 'error');
 
-      if (_cachedCalendar != null) {
+      if (_cachedCalendarKey == (portfolioId, 'quarter', year, quarter)) {
         AppLogger.info('Returning cached trade calendar',
             tag: 'TradeRepository');
         return _cachedCalendar!;
@@ -417,6 +479,7 @@ class TradeRepositoryImpl implements TradeRepository {
       final calendar = TradeCalendarMapper.fromDto(dto);
 
       _cachedCalendar = calendar;
+      _cachedCalendarKey = (portfolioId, 'financialYear', financialYear, 0);
       _calendarController.add(calendar);
 
       AppLogger.info('Trade calendar by financial year fetched successfully',
@@ -435,7 +498,7 @@ class TradeRepositoryImpl implements TradeRepository {
       AppLogger.methodExit('getTradeCalendarByFinancialYear',
           tag: 'TradeRepository', result: 'error');
 
-      if (_cachedCalendar != null) {
+      if (_cachedCalendarKey == (portfolioId, 'financialYear', financialYear, 0)) {
         AppLogger.info('Returning cached trade calendar',
             tag: 'TradeRepository');
         return _cachedCalendar!;
@@ -547,10 +610,12 @@ class TradeRepositoryImpl implements TradeRepository {
 
     _ensureWebSocketSubscribed('');
 
-    // Check if cache exists AND contains data for the requested portfolio
-    if (_cachedCalendar != null &&
-        _cachedCalendar!.portfolioTrades.containsKey(portfolioId)) {
-      Future.microtask(() => _calendarController.add(_cachedCalendar!));
+    final now = DateTime.now();
+    final cached = _cachedCalendar;
+    if (cached != null && _cachedCalendarKey == (portfolioId, 'month', now.year, now.month)) {
+      Future.microtask(() {
+        if (!_calendarController.isClosed) _calendarController.add(cached);
+      });
     } else {
       getTradeCalendar(portfolioId).catchError((error) {
         AppLogger.error('Failed to fetch initial calendar for stream',
@@ -748,6 +813,7 @@ class TradeRepositoryImpl implements TradeRepository {
     _cachedHoldingsByPortfolio.clear();
     _cachedSummary = null;
     _cachedCalendar = null;
+    _cachedCalendarKey = null;
     _cachedFilterList = null;
 
     _filtersController.close();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'presentation/cubit/trade_calendar_cubit.dart';
@@ -10,6 +12,14 @@ final tradeCalendarCubitProvider =
   ref,
   portfolioId,
 ) async {
+  final retention = ref.keepAlive();
+  Timer? disposeTimer;
+  ref.onCancel(() {
+    disposeTimer = Timer(const Duration(seconds: 30), retention.close);
+  });
+  ref.onResume(() => disposeTimer?.cancel());
+  ref.onDispose(() => disposeTimer?.cancel());
+
   final getTradeCalendar = await ref.watch(getTradeCalendarProvider.future);
   final getTradeCalendarByMonth =
       await ref.watch(getTradeCalendarByMonthProvider.future);
@@ -19,6 +29,7 @@ final tradeCalendarCubitProvider =
       await ref.watch(getTradeCalendarByDateRangeProvider.future);
   final getCalendarLatestActivity =
       await ref.watch(getCalendarLatestActivityProvider.future);
+  final repository = await ref.watch(tradeRepositoryProvider.future);
 
   final cubit = TradeCalendarCubit(
     getTradeCalendar,
@@ -26,6 +37,7 @@ final tradeCalendarCubitProvider =
     getTradeCalendarByDay,
     getTradeCalendarByDateRange,
     getCalendarLatestActivity,
+    repository: repository,
   );
 
   // Refresh only when an actual trade mutation is signaled (avoids eagerly

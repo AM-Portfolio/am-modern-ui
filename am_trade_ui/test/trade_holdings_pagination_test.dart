@@ -62,6 +62,33 @@ Map<String, dynamic> _tradeJson(String tradeId, String symbol) => {
     };
 
 void main() {
+  test('Portfolio fallback valuations refresh by instrument after row order changes', () async {
+    var calls = 0;
+    final client = _RecordingApiClient(handler: (endpoint, queryParams) async {
+      calls++;
+      return {
+        'content': [{
+          ..._tradeJson('demo-holding-p-dhan-INFY-${calls == 1 ? 0 : 3}', 'INFY'),
+          'currentPrice': calls == 1 ? 100.0 : 110.0,
+          'metrics': {'profitLoss': calls == 1 ? 0.0 : 100.0, 'todayProfitLoss': 50.0},
+        }],
+        'last': true,
+        'totalPages': 1,
+      };
+    });
+    final repo = TradeRepositoryImpl(remoteDataSource: TradeRemoteDataSourceImpl(
+      apiClient: client, tradeConfig: _tradeConfig(),
+    ));
+    addTearDown(repo.dispose);
+
+    final saved = await repo.getTradeHoldings('p-dhan');
+    final valuations = await repo.getOpenTradeValuations(saved.content);
+    expect(valuations.keys, ['demo-holding-p-dhan-INFY-0']);
+    expect(valuations.values.single.currentPrice, 110);
+    expect(valuations.values.single.profitLoss, 100);
+    expect(calls, 2);
+  });
+
   test(
       'TradeRemoteDataSourceImpl fetches remaining holdings pages concurrently in order',
       () async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:am_common/am_common.dart';
@@ -5,6 +7,7 @@ import 'package:am_library/am_library.dart';
 import 'package:am_design_system/am_design_system.dart' as calendar_types;
 import 'package:am_design_system/am_design_system.dart';
 import '../../internal/domain/entities/trade_calendar.dart' as entities;
+import '../../internal/domain/repositories/trade_repository.dart';
 import '../../internal/domain/usecases/get_calendar_latest_activity.dart';
 import '../../internal/domain/usecases/get_trade_calendar.dart';
 import '../../internal/domain/usecases/get_trade_calendar_by_date_range.dart';
@@ -33,14 +36,17 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
     this._getTradeCalendarByMonth,
     this._getTradeCalendarByDay,
     this._getTradeCalendarByDateRange,
-    this._getCalendarLatestActivity,
-  ) : super(TradeCalendarInitial());
+    this._getCalendarLatestActivity, {
+    TradeRepository? repository,
+  })  : _repository = repository,
+        super(TradeCalendarInitial());
 
   final GetTradeCalendar _getTradeCalendar;
   final GetTradeCalendarByMonth _getTradeCalendarByMonth;
   final GetTradeCalendarByDay _getTradeCalendarByDay;
   final GetTradeCalendarByDateRange _getTradeCalendarByDateRange;
   final GetCalendarLatestActivity _getCalendarLatestActivity;
+  final TradeRepository? _repository;
 
   // Services
   final CalendarNavigationService _navigationService =
@@ -153,6 +159,7 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
       if (isClosed || loadGeneration != _viewLoadGeneration) return;
       await _processTradeCalendarData(tradeCalendar, portfolioId, dateFilter,
           isRefresh: isRefresh);
+      unawaited(_updateValuations(tradeCalendar, portfolioId, loadGeneration));
     } catch (error, stackTrace) {
       if (isClosed || loadGeneration != _viewLoadGeneration) return;
       ProductTelemetry.instance.clientError(errorType: 'trade_calendar');
@@ -705,6 +712,8 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
       // Convert to view models and emit state unless superseded by a newer switch/load.
       if (isClosed || loadGeneration != _viewLoadGeneration) return;
       await _emitHierarchicalCalendarState(calendarData, portfolioId);
+      unawaited(_updateValuations(calendarData, portfolioId, loadGeneration,
+          hierarchical: true));
     } catch (error, stackTrace) {
       if (isClosed || loadGeneration != _viewLoadGeneration) return;
       AppLogger.error(
@@ -716,6 +725,59 @@ class TradeCalendarCubit extends Cubit<TradeCalendarState> {
 
       emit(TradeCalendarError(
           message: _getErrorMessage(error), stackTrace: stackTrace));
+    }
+  }
+
+  Future<void> _updateValuations(
+    entities.TradeCalendar calendar,
+    String portfolioId,
+    int loadGeneration, {
+    bool hierarchical = false,
+  }) async {
+    final repository = _repository;
+    if (repository == null || isClosed || loadGeneration != _viewLoadGeneration) {
+      return;
+    }
+    final trades = calendar.allTrades;
+    if (trades.isEmpty) return;
+    try {
+      final valuations = await repository.getOpenTradeValuations(trades);
+      final current = state;
+      if (isClosed || loadGeneration != _viewLoadGeneration ||
+          valuations.isEmpty || current is! TradeCalendarLoaded ||
+          !identical(current.entityData, calendar)) {
+        return;
+      }
+
+      final updated = calendar.copyWith(portfolioTrades: {
+        for (final entry in calendar.portfolioTrades.entries)
+          entry.key: [
+            for (final trade in entry.value)
+              valuations[trade.tradeId]?.applyTo(trade) ?? trade,
+          ],
+      });
+      final filter = current.selectedDateRange;
+      if (filter != null) {
+        final data = TradeCalendarConverter.convertEntityToCalendarData(entity: updated);
+        final now = DateTime.now();
+        emit(current.copyWith(
+          entityData: updated,
+          lastUpdated: now,
+          viewModel: TradeCalendarViewModel(
+            portfolioId: portfolioId,
+            calendarData: _filterCalendarDataByDate(data, filter),
+            dateFilter: filter,
+            lastUpdated: now,
+          ),
+        ));
+      } else if (hierarchical) {
+        await _emitHierarchicalCalendarState(updated, portfolioId);
+      } else {
+        await _processTradeCalendarData(updated, portfolioId, null, isRefresh: false);
+      }
+    } catch (error) {
+      AppLogger.warning('Could not update calendar valuations: ${error.runtimeType}',
+          tag: 'TradeCalendarCubit');
     }
   }
 

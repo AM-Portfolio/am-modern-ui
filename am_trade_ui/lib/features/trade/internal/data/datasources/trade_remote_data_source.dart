@@ -8,6 +8,7 @@ import '../dtos/trade_holding_dto.dart';
 import '../dtos/trade_portfolio_dto.dart';
 import '../portfolio_book_merge.dart';
 import '../dtos/trade_portfolio_summary_dto.dart';
+import '../../domain/entities/trade_valuation.dart';
 import '../../domain/enums/trade_directions.dart';
 import '../../domain/enums/trade_statuses.dart';
 import 'trade_mock_data_helper.dart';
@@ -20,6 +21,8 @@ abstract class TradeRemoteDataSource {
   /// Get trade holdings from remote API
   Future<TradeHoldingsDto> getTradeHoldings(String portfolioId,
       {bool includeLivePrices = true});
+
+  Future<Map<String, TradeValuation>> getOpenTradeValuations(List<String> tradeIds);
 
   /// Get trade summary from remote API
   Future<TradePortfolioSummaryDto> getTradeSummary(String portfolioId);
@@ -235,6 +238,31 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
       }
     }
   }
+
+  @override
+  Future<Map<String, TradeValuation>> getOpenTradeValuations(List<String> tradeIds) =>
+      _apiClient.post<Map<String, TradeValuation>>(
+        _buildUri(_tradeConfig.baseUrl, 'v2/trades/valuations'),
+        body: {'tradeIds': tradeIds},
+        timeout: const Duration(seconds: 15),
+        parser: (data) {
+          final valuations = <String, TradeValuation>{};
+          for (final row in (data as List).whereType<Map<String, dynamic>>()) {
+            final id = row['tradeId'];
+            final price = _asDoubleOrNull(row['currentPrice']);
+            if (id is! String || price == null || !price.isFinite || price <= 0) continue;
+            valuations[id] = TradeValuation(
+              currentPrice: price,
+              profitLoss: _asDoubleOrNull(row['profitLoss']),
+              profitLossPercentage: _asDoubleOrNull(row['profitLossPercentage']),
+              todayProfitLoss: _asDoubleOrNull(row['todayProfitLoss']),
+              todayProfitLossPercentage: _asDoubleOrNull(row['todayProfitLossPercentage']),
+              unrealizedBasis: row['unrealizedBasis'] as String?,
+            );
+          }
+          return valuations;
+        },
+      );
 
   @override
   Future<TradeHoldingsDto> getTradeHoldings(String portfolioId,
@@ -600,7 +628,7 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
           tag: 'TradeRemoteDataSource');
 
       final response = await _apiClient.get<TradeCalendarDto>(
-        fullUri,
+        '$fullUri&includeLivePrices=false',
         parser: _parseTradeCalendarResponse,
       );
 
@@ -663,7 +691,7 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
           tag: 'TradeRemoteDataSource');
 
       final response = await _apiClient.get<TradeCalendarDto>(
-        fullUri,
+        '$fullUri&includeLivePrices=false',
         parser: _parseTradeCalendarResponse,
       );
 

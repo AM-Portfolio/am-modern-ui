@@ -63,6 +63,15 @@ class _TradeCalendarAnalyticsMobilePageState
     }
     if (!mounted || generation != _initializationGeneration) return;
 
+    if (cubit.state is TradeCalendarLoaded) {
+      setState(() {
+        _selectedYear = cubit.navigationState.year;
+        _focusMonth = cubit.navigationState.month ?? DateTime.now().month;
+        _didResolveInitial = true;
+      });
+      return;
+    }
+
     final target = await cubit.resolveLatestOpenTarget(
       portfolioId: portfolioId,
       userId: auth is Authenticated ? auth.user.id : null,

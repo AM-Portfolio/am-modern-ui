@@ -84,13 +84,21 @@ Future<TradePortfolioViewModel> _loadLivePortfolio(
         // Do not hold the portfolio discovery screen for a slow downstream
         // summary service; the realized card remains usable as a fallback.
         .timeout(const Duration(seconds: 5));
-    card = mergeTradePortfolioWithLiveSummary(card, summary);
+    if (summary != null) return mergeTradePortfolioWithLiveSummary(card, summary);
   } catch (_) {
-    // Keep the Trade summary if the live summary is unavailable.
+    // Try the separate holdings read when the summary call fails.
   }
-  // Do not synchronously fan out into overlays and full holdings for every
-  // portfolio card. Those fallback calls made the discovery page an N+1
-  // request tree; the Holdings page owns detailed enrichment when opened.
+  if (ref.mounted && needsPortfolioCardHeal(card)) {
+    try {
+      final source = await ref.read(portfolioOverviewDataSourceProvider.future);
+      if (!ref.mounted) return card;
+      final overlays = await source.getHoldingDayOverlays(card.id)
+          .timeout(const Duration(seconds: 4));
+      return healLivePnlFromHoldingOverlays(card, overlays);
+    } catch (_) {
+      // Keep the realized summary when Portfolio is unavailable.
+    }
+  }
   return card;
 }
 

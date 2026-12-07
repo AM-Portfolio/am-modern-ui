@@ -1,5 +1,6 @@
 import '../../internal/domain/entities/trade_controller_entities.dart';
 import '../../internal/domain/entities/trade_holding.dart';
+import '../../internal/domain/enums/trade_statuses.dart';
 
 /// View model for presenting trade holding data in UI
 /// Flattens nested domain structure for easier template consumption
@@ -94,6 +95,11 @@ class TradeHoldingViewModel {
       }
     }
 
+    final currentPrice = _positiveOrNull(entity.currentPrice) ??
+        (entity.status == TradeStatuses.open
+            ? null
+            : _positiveOrNull(exitInfo?.price) ?? _positiveOrNull(entity.entryInfo.price));
+
     return TradeHoldingViewModel(
       tradeId: entity.tradeId,
       portfolioId: entity.portfolioId,
@@ -108,17 +114,12 @@ class TradeHoldingViewModel {
       // Treat 0/negative entry as unknown (email demat imports) — never surface ₹0.00 as cost.
       entryPrice: _positiveOrNull(entity.entryInfo.price),
       exitPrice: exitInfo?.price,
-      currentPrice: _positiveOrNull(entity.currentPrice) ??
-          _positiveOrNull(exitInfo?.price) ??
-          _positiveOrNull(entity.entryInfo.price),
+      currentPrice: currentPrice,
       avgPrice: averagePrice,
       currentValue: () {
         final qty = exitInfo?.quantity ?? entity.entryInfo.quantity ?? 0;
-        final px = _positiveOrNull(entity.currentPrice) ??
-            _positiveOrNull(exitInfo?.price) ??
-            _positiveOrNull(entity.entryInfo.price);
-        if (px == null || qty == 0) return null;
-        return qty * px;
+        if (currentPrice == null || qty == 0) return null;
+        return qty * currentPrice;
       }(),
       profitLoss: metrics?.profitLoss,
       profitLossPercentage: metrics?.profitLossPercentage,

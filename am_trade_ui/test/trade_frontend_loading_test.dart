@@ -5,7 +5,9 @@ import 'package:am_trade_ui/features/trade/internal/data/dtos/portfolio_summary_
 import 'package:am_trade_ui/features/trade/internal/domain/entities/calendar_latest_activity.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_calendar.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_controller_entities.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_holding.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_portfolio.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_valuation.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/repositories/trade_controller_repository.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/repositories/trade_repository.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/usecases/get_calendar_latest_activity.dart';
@@ -22,6 +24,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('holdings shows the saved trade before live price and both P&Ls', () async {
+    final repository = _DelayedHoldingValuations();
+    final container = ProviderContainer(overrides: [
+      tradeRepositoryProvider.overrideWith((ref) async => repository),
+    ]);
+    addTearDown(container.dispose);
+    final provider = tradeHoldingsStreamProvider('fixture');
+    final live = Completer<(double?, double?, double?, double?)>();
+    container.listen(provider, (_, next) {
+      final row = next.asData?.value.holdings.single;
+      if (row?.currentPrice == 110 && !live.isCompleted) {
+        live.complete((row!.currentPrice, row.currentValue, row.profitLoss, row.todayProfitLoss));
+      }
+    });
+
+    final initial = (await container.read(provider.future)).holdings.single;
+    expect(initial.entryPrice, 90);
+    expect(initial.currentPrice, isNull);
+    expect(initial.profitLoss, isNull);
+    repository.valuations.complete(const {
+      'trade': TradeValuation(currentPrice: 110, profitLoss: 200, todayProfitLoss: 100),
+    });
+    expect(await live.future, (110.0, 1100.0, 200.0, 100.0));
+  });
+
   testWidgets('calendar ignores an older portfolio lookup after switching',
       (tester) async {
     final first = _ControlledCalendarCubit();
@@ -237,8 +264,9 @@ void main() {
     ]);
     addTearDown(container.dispose);
 
-    final cubit =
-        await container.read(tradeCalendarCubitProvider('p1').future);
+    final provider = tradeCalendarCubitProvider('p1');
+    final firstVisit = container.listen(provider, (_, __) {});
+    final cubit = await container.read(provider.future);
     await cubit.navigateToYearly(portfolioId: 'p1', year: 2026);
 
     expect(watchDetailsCalled, isFalse);
@@ -248,7 +276,39 @@ void main() {
     mutations.add('p1');
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(rangeCalls, 2);
+
+    firstVisit.close();
+    await container.pump();
+    container.listen(provider, (_, __) {});
+    expect(await container.read(provider.future), same(cubit));
+    expect(rangeCalls, 2);
+
+    container.invalidate(tradeRepositoryProvider);
+    expect(await container.read(provider.future), isNot(same(cubit)));
   });
+}
+
+class _DelayedHoldingValuations implements TradeRepository {
+  final valuations = Completer<Map<String, TradeValuation>>();
+
+  @override
+  Stream<TradeHoldings> watchTradeHoldings(String portfolioId) => Stream.value(
+        TradeHoldings(userId: 'fixture-user', portfolioId: portfolioId, content: [
+          TradeDetails.empty().copyWith(
+            tradeId: 'trade', portfolioId: portfolioId,
+            entryInfo: const EntryExitInfo(price: 90, quantity: 10),
+          ),
+        ]),
+      );
+
+  @override
+  Future<Map<String, TradeValuation>> getOpenTradeValuations(Iterable<TradeDetails> trades) {
+    expect(trades.map((trade) => trade.tradeId), ['trade']);
+    return valuations.future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _ControlledSummaries implements PortfolioOverviewDataSource {

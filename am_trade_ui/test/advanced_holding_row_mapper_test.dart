@@ -33,6 +33,7 @@ void main() {
       expect(row.hasCostBasis, isFalse);
       expect(row.displayAvgPrice, '—');
       expect(row.displayInvestedAmount, '—');
+      expect(row.displayCurrentPrice, '₹100.00');
       expect(row.displayProfitLoss, '+₹40.00');
       expect(row.displayProfitLossPercentage, '+25.00%');
     });
@@ -66,6 +67,7 @@ void main() {
       ]);
 
       expect(rows.single.hasCostBasis, isTrue);
+      expect(rows.single.displayCurrentPrice, '—');
       expect(rows.single.displayProfitLoss, '—');
       expect(rows.single.displayProfitLossPercentage, '—');
     });

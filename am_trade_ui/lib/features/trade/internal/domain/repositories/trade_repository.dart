@@ -1,8 +1,10 @@
 import '../entities/calendar_latest_activity.dart';
 import '../entities/trade_calendar.dart';
+import '../entities/trade_controller_entities.dart';
 import '../entities/trade_holding.dart';
 import '../entities/trade_portfolio.dart';
 import '../entities/trade_summary.dart';
+import '../entities/trade_valuation.dart';
 
 /// Repository interface for trade data operations
 abstract class TradeRepository {
@@ -11,6 +13,10 @@ abstract class TradeRepository {
 
   /// Get holdings for a specific trade portfolio
   Future<TradeHoldings> getTradeHoldings(String portfolioId);
+
+  Future<Map<String, TradeValuation>> getOpenTradeValuations(
+    Iterable<TradeDetails> trades,
+  );
 
   /// Get summary/analysis for a specific trade portfolio
   Future<TradeSummary> getTradeSummary(String portfolioId);
