@@ -120,7 +120,13 @@ class TradeRepositoryImpl implements TradeRepository {
     );
 
     try {
-      final dto = await _remoteDataSource.getTradeHoldings(portfolioId);
+      // The holdings screen renders durable rows first; live prices are
+      // refreshed by the portfolio/market overlays instead of blocking the
+      // initial page on quote and history providers.
+      final dto = await _remoteDataSource.getTradeHoldings(
+        portfolioId,
+        includeLivePrices: false,
+      );
       final holdings = TradeHoldingMapper.fromListDto(dto, portfolioId);
 
       _cachedHoldingsByPortfolio[portfolioId] = holdings;

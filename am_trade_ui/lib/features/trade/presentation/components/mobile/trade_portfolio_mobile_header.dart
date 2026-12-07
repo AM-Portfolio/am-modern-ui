@@ -31,10 +31,12 @@ class TradePortfolioMobileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? context.textMuted : context.textSecondary;
-    final realizedColor =
-        totalNetProfitLoss >= 0 ? context.marketPositive : context.marketNegative;
-    final liveColor =
-        totalUnrealizedPnL >= 0 ? context.marketPositive : context.marketNegative;
+    final realizedColor = totalNetProfitLoss >= 0
+        ? context.marketPositive
+        : context.marketNegative;
+    final liveColor = totalUnrealizedPnL >= 0
+        ? context.marketPositive
+        : context.marketNegative;
 
     // Keep unused discovery stats available for API compatibility.
     assert(profitableCount >= 0 && totalTrades >= 0 && avgWinRate >= 0);
@@ -99,9 +101,9 @@ class TradePortfolioMobileHeader extends StatelessWidget {
   }
 
   String _formatNum(double v) {
-    if (v.abs() >= 1000000) return '${(v / 1000000).toStringAsFixed(2)}M';
-    if (v.abs() >= 1000) return '${(v / 1000).toStringAsFixed(1)}k';
-    return v.toStringAsFixed(0);
+    // Keep mobile summary values consistent with the full-number format used
+    // throughout the portfolio UI instead of displaying M/k abbreviations.
+    return StringUtils.formatCurrencyExact(v, symbol: '', decimals: 0);
   }
 
   Widget _buildMetricColumn({

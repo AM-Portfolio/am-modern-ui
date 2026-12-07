@@ -61,20 +61,9 @@ final enrichedTradePortfoliosProvider =
   yield List.unmodifiable(cards);
   if (!ref.mounted) return;
 
-  final PortfolioOverviewDataSource dataSource;
-  try {
-    dataSource = await ref
-        .watch(portfolioOverviewDataSourceProvider.future)
-        .timeout(const Duration(seconds: 8));
-  } catch (_) {
-    if (ref.mounted) yield realized;
-    return;
-  }
-  if (!ref.mounted) return;
-
   final updates = Stream.fromFutures([
     for (var i = 0; i < realized.length; i++)
-      _loadLivePortfolio(ref, dataSource, realized[i])
+      _loadLivePortfolio(ref, realized[i])
           .then((card) => (index: i, card: card)),
   ]);
 
@@ -87,37 +76,22 @@ final enrichedTradePortfoliosProvider =
 
 Future<TradePortfolioViewModel> _loadLivePortfolio(
   Ref ref,
-  PortfolioOverviewDataSource dataSource,
   TradePortfolioViewModel card,
 ) async {
   try {
     final summary = await ref
         .watch(portfolioLiveSummaryProvider(card.id).future)
-        .timeout(const Duration(seconds: 20));
+        // Do not hold the portfolio discovery screen for a slow downstream
+        // summary service; the realized card remains usable as a fallback.
+        .timeout(const Duration(seconds: 5));
     card = mergeTradePortfolioWithLiveSummary(card, summary);
   } catch (_) {
     // Keep the Trade summary if the live summary is unavailable.
   }
-  if (!ref.mounted || !needsPortfolioCardHeal(card)) return card;
-
-  try {
-    final overlays = await dataSource
-        .getHoldingDayOverlays(card.id)
-        .timeout(const Duration(seconds: 15));
-    card = healLivePnlFromHoldingOverlays(card, overlays);
-  } catch (_) {
-    // Try Trade holdings next.
-  }
-  if (!ref.mounted || !needsPortfolioCardHeal(card)) return card;
-
-  try {
-    final holdings = await ref
-        .read(tradeHoldingsProvider(card.id).future)
-        .timeout(const Duration(seconds: 12));
-    return healLivePnlFromTradeHoldings(card, holdings);
-  } catch (_) {
-    return card;
-  }
+  // Do not synchronously fan out into overlays and full holdings for every
+  // portfolio card. Those fallback calls made the discovery page an N+1
+  // request tree; the Holdings page owns detailed enrichment when opened.
+  return card;
 }
 
 // ============================================================================

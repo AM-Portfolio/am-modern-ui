@@ -154,7 +154,8 @@ final tradePortfoliosProvider = FutureProvider<TradePortfolioList>((ref) async {
 });
 
 /// Provider for trade holdings
-final tradeHoldingsProvider = FutureProvider.family<TradeHoldings, String>((
+final tradeHoldingsProvider =
+    FutureProvider.autoDispose.family<TradeHoldings, String>((
   ref,
   params,
 ) async {
@@ -163,7 +164,8 @@ final tradeHoldingsProvider = FutureProvider.family<TradeHoldings, String>((
 });
 
 /// Provider for trade summary
-final tradeSummaryProvider = FutureProvider.family<TradeSummary, String>((
+final tradeSummaryProvider =
+    FutureProvider.autoDispose.family<TradeSummary, String>((
   ref,
   params,
 ) async {
@@ -172,7 +174,8 @@ final tradeSummaryProvider = FutureProvider.family<TradeSummary, String>((
 });
 
 /// Provider for trade calendar
-final tradeCalendarProvider = FutureProvider.family<TradeCalendar, String>((
+final tradeCalendarProvider =
+    FutureProvider.autoDispose.family<TradeCalendar, String>((
   ref,
   params,
 ) async {
@@ -183,11 +186,38 @@ final tradeCalendarProvider = FutureProvider.family<TradeCalendar, String>((
 
 /// Provider for watching trade holdings (stream) - returns view models.
 /// Emits Trade data immediately; Portfolio 1D overlay is best-effort and timed out.
-final tradeHoldingsStreamProvider =
-    StreamProvider.family<TradeHoldingsViewModel, String>(
-        (ref, portfolioId) async* {
+final tradeHoldingsStreamProvider = StreamProvider.autoDispose
+    .family<TradeHoldingsViewModel, String>((ref, portfolioId) async* {
   if (portfolioId.isEmpty) return;
   final useCase = await ref.watch(_getTradeHoldingsProvider.future);
+
+  // The household selector uses the stable sentinel "all". Build one
+  // holdings collection from every visible trade portfolio so the Holdings
+  // page can render the aggregate instead of showing the portfolio prompt.
+  if (portfolioId == 'all') {
+    final portfolios = await ref.watch(tradePortfoliosProvider.future);
+    final entities = await Future.wait(
+      portfolios.portfolios
+          .map((portfolio) => useCase.watch(portfolio.id).first),
+    );
+    final content = entities.expand((entity) => entity.content).toList();
+    yield TradeHoldingsViewModel.fromEntity(
+      TradeHoldings(
+        userId: portfolios.userId,
+        portfolioId: 'all',
+        content: content,
+        totalPages: 1,
+        last: true,
+        totalElements: content.length,
+        first: true,
+        size: content.length,
+        numberOfElements: content.length,
+        empty: content.isEmpty,
+      ),
+    );
+    return;
+  }
+
   await for (final entity in useCase.watch(portfolioId)) {
     final base = TradeHoldingsViewModel.fromEntity(entity);
     // Never block the spinner on am-portfolio — show Trade rows first.
@@ -249,7 +279,8 @@ final tradeHoldingsStreamProvider =
 });
 
 /// Provider for watching trade summary (stream)
-final tradeSummaryStreamProvider = StreamProvider.family<TradeSummary, String>((
+final tradeSummaryStreamProvider =
+    StreamProvider.autoDispose.family<TradeSummary, String>((
   ref,
   portfolioId,
 ) async* {
@@ -273,9 +304,8 @@ final tradePortfoliosStreamProvider =
 });
 
 /// Provider for watching trade calendar (stream) - returns view models
-final tradeCalendarStreamProvider =
-    StreamProvider.family<TradeCalendarViewModel, String>(
-        (ref, portfolioId) async* {
+final tradeCalendarStreamProvider = StreamProvider.autoDispose
+    .family<TradeCalendarViewModel, String>((ref, portfolioId) async* {
   if (portfolioId.isEmpty) return;
   final useCase = await ref.watch(_getTradeCalendarProvider.future);
   yield* useCase.watch(portfolioId).map(TradeCalendarViewModel.fromEntity);

@@ -163,7 +163,8 @@ class _TradePortfolioDiscoveryTemplateState
                   .bodyMedium
                   ?.copyWith(color: context.colors.textSecondary),
             ),
-            if (widget.onCreatePaperWallet != null && !widget.hasPaperWallet) ...[
+            if (widget.onCreatePaperWallet != null &&
+                !widget.hasPaperWallet) ...[
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: widget.onCreatePaperWallet,
@@ -199,18 +200,18 @@ class _TradePortfolioDiscoveryTemplateState
 
   // ─── HEADER ────────────────────────────────────────────────────────────────
   Widget _buildHeaderSection(BuildContext context) {
-    final liveSummaryPending = widget.portfolios.any((p) => p.isLiveSummaryLoading);
+    final liveSummaryPending =
+        widget.portfolios.any((p) => p.isLiveSummaryLoading);
     final totalValue =
         widget.portfolios.fold<double>(0.0, (sum, p) => sum + p.totalValue);
     final profitableCount = widget.portfolios.where((p) => p.isProfit).length;
     final totalTrades =
         widget.portfolios.fold<int>(0, (sum, p) => sum + p.totalTrades);
-    final hasClosedBooks =
-        widget.portfolios.any((p) => p.hasClosedTradeSignal);
+    final hasClosedBooks = widget.portfolios.any((p) => p.hasClosedTradeSignal);
     final totalNetProfitLoss = widget.portfolios
         .fold<double>(0.0, (sum, p) => sum + (p.netProfitLoss ?? 0.0));
-    final totalUnrealizedPnL = widget.portfolios
-        .fold<double>(0.0, (sum, p) => sum + p.totalGainLoss);
+    final totalUnrealizedPnL =
+        widget.portfolios.fold<double>(0.0, (sum, p) => sum + p.totalGainLoss);
     // Ribbon "Closed Win Rate" only averages books with closed trades.
     // Card Win Rate may still show live winners % via enrichment.
     final closedBooks =
@@ -273,7 +274,8 @@ class _TradePortfolioDiscoveryTemplateState
                     ],
                   ),
                   const Spacer(),
-                  if (widget.onCreatePaperWallet != null && !widget.hasPaperWallet)
+                  if (widget.onCreatePaperWallet != null &&
+                      !widget.hasPaperWallet)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: OutlinedButton.icon(
@@ -296,7 +298,8 @@ class _TradePortfolioDiscoveryTemplateState
                         label: Text('New Portfolio'),
                         style: FilledButton.styleFrom(
                           backgroundColor: ModuleColors.trade,
-                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                          foregroundColor:
+                              Theme.of(context).colorScheme.onPrimary,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 10),
                           shape: RoundedRectangleBorder(
@@ -330,7 +333,9 @@ class _TradePortfolioDiscoveryTemplateState
                   children: [
                     _metricCard(
                       title: 'Total Value',
-                      value: liveSummaryPending ? '…' : '₹${_formatNum(totalValue)}',
+                      value: liveSummaryPending
+                          ? '…'
+                          : '₹${_formatNum(totalValue)}',
                       subtitle: 'Across portfolios',
                       accent: ModuleColors.trade,
                       icon: Icons.account_balance_wallet_rounded,
@@ -391,8 +396,9 @@ class _TradePortfolioDiscoveryTemplateState
                       icon: totalUnrealizedPnL >= 0
                           ? Icons.show_chart_rounded
                           : Icons.trending_down_rounded,
-                      isPositive:
-                          totalUnrealizedPnL == 0 ? null : totalUnrealizedPnL > 0,
+                      isPositive: totalUnrealizedPnL == 0
+                          ? null
+                          : totalUnrealizedPnL > 0,
                     ),
                     const SizedBox(width: 8),
                     _metricCard(
@@ -423,9 +429,9 @@ class _TradePortfolioDiscoveryTemplateState
   }
 
   String _formatNum(double v) {
-    if (v.abs() >= 1000000) return '${(v / 1000000).toStringAsFixed(2)}M';
-    if (v.abs() >= 1000) return '${(v / 1000).toStringAsFixed(1)}k';
-    return v.toStringAsFixed(2);
+    // Trade portfolio summaries must use the same exact-number presentation
+    // as the other portfolio pages; do not abbreviate values as M/k here.
+    return StringUtils.formatCurrencyExact(v, symbol: '', decimals: 2);
   }
 
   Widget _metricCard({
@@ -536,8 +542,8 @@ class _TradePortfolioDiscoveryTemplateState
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                              color: ModuleColors.trade, width: 1.5),
+                          borderSide:
+                              BorderSide(color: ModuleColors.trade, width: 1.5),
                         ),
                       ),
                       onChanged: (value) => setState(() {
@@ -671,7 +677,8 @@ class _TradePortfolioDiscoveryTemplateState
           // Show 3 rows of cards per page
           itemsPerPage = crossAxisCount * 3;
 
-          final startIndex = (_currentPage * itemsPerPage).clamp(0, portfolios.length);
+          final startIndex =
+              (_currentPage * itemsPerPage).clamp(0, portfolios.length);
           final endIndex =
               (startIndex + itemsPerPage).clamp(0, portfolios.length);
           final paginatedPortfolios = portfolios.sublist(startIndex, endIndex);
@@ -721,7 +728,8 @@ class _TradePortfolioDiscoveryTemplateState
         final isMobile = constraints.maxWidth < 600;
 
         Widget listView = ListView.builder(
-          padding: EdgeInsets.fromLTRB(isMobile ? 16 : 20, 0, isMobile ? 16 : 20, isMobile ? 24 : 20),
+          padding: EdgeInsets.fromLTRB(
+              isMobile ? 16 : 20, 0, isMobile ? 16 : 20, isMobile ? 24 : 20),
           itemCount: paginatedPortfolios.length,
           itemBuilder: (context, index) {
             final portfolio = paginatedPortfolios[index];
@@ -753,7 +761,8 @@ class _TradePortfolioDiscoveryTemplateState
                     ? () => widget.onDeletePortfolio!(portfolio)
                     : null,
               )
-                  .animate(key: ValueKey('portfolio-list-enter-${portfolio.id}'))
+                  .animate(
+                      key: ValueKey('portfolio-list-enter-${portfolio.id}'))
                   .fadeIn(duration: 500.ms, delay: (80 * index).ms)
                   .slideX(
                       begin: 0.08,
@@ -872,9 +881,8 @@ class _TradePortfolioDiscoveryTemplateState
               color: isCurrent ? ModuleColors.trade : _getBadgeBg(context),
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
-                color: isCurrent
-                    ? ModuleColors.trade
-                    : _getBadgeBorder(context),
+                color:
+                    isCurrent ? ModuleColors.trade : _getBadgeBorder(context),
               ),
             ),
             alignment: Alignment.center,
@@ -940,7 +948,8 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
               end: Alignment.bottomRight,
               colors: [
                 context.cardColor.withValues(alpha: context.isDark ? 0.3 : 0.5),
-                context.cardColor.withValues(alpha: context.isDark ? 0.1 : 0.15),
+                context.cardColor
+                    .withValues(alpha: context.isDark ? 0.1 : 0.15),
               ],
             ),
             borderRadius: BorderRadius.circular(18),
@@ -989,10 +998,7 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                                   context.statusSuccess,
                                   context.statusSuccess.withValues(alpha: 0.85)
                                 ]
-                              : [
-                                  ModuleColors.trade,
-                                  ModuleColors.trade
-                                ],
+                              : [ModuleColors.trade, ModuleColors.trade],
                         ),
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -1202,9 +1208,8 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                         child: _metric(
                           icon: Icons.check_circle_outline_rounded,
                           iconColor: ModuleColors.trade,
-                          label: p.hasClosedTradeSignal
-                              ? 'Win Rate'
-                              : 'Live Win',
+                          label:
+                              p.hasClosedTradeSignal ? 'Win Rate' : 'Live Win',
                           value: p.displayWinRate,
                         ),
                       ),

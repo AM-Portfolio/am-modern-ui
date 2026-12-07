@@ -18,7 +18,8 @@ abstract class TradeRemoteDataSource {
   Future<TradePortfolioListDto> getTradePortfolios();
 
   /// Get trade holdings from remote API
-  Future<TradeHoldingsDto> getTradeHoldings(String portfolioId);
+  Future<TradeHoldingsDto> getTradeHoldings(String portfolioId,
+      {bool includeLivePrices = true});
 
   /// Get trade summary from remote API
   Future<TradePortfolioSummaryDto> getTradeSummary(String portfolioId);
@@ -236,7 +237,8 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
   }
 
   @override
-  Future<TradeHoldingsDto> getTradeHoldings(String portfolioId) async {
+  Future<TradeHoldingsDto> getTradeHoldings(String portfolioId,
+      {bool includeLivePrices = true}) async {
     AppLogger.methodEntry(
       'getTradeHoldings',
       tag: 'TradeRemoteDataSource',
@@ -252,7 +254,11 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
       Future<TradeHoldingsDto> loadPage(int page) =>
           _apiClient.get<TradeHoldingsDto>(
             uri,
-            queryParams: {'page': '$page', 'size': '$pageSize'},
+            queryParams: {
+              'page': '$page',
+              'size': '$pageSize',
+              'includeLivePrices': '$includeLivePrices',
+            },
             parser: (data) =>
                 TradeHoldingsDto.fromJson(data as Map<String, dynamic>),
           );
@@ -524,8 +530,10 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
     );
 
     try {
+      final baseUri =
+          _buildUri(_tradeConfig.baseUrl, 'v1/trades/calendar/latest-activity');
       final fullUri =
-          '${_buildUri(_tradeConfig.baseUrl, 'v1/trades/calendar/latest-activity')}?portfolioId=$portfolioId';
+          portfolioId == 'all' ? baseUri : '$baseUri?portfolioId=$portfolioId';
 
       final response = await _apiClient.get<CalendarLatestActivityDto?>(
         fullUri,
@@ -583,8 +591,9 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
         fullUri =
             '${_buildUri(_tradeConfig.baseUrl, resource.replaceAll('{portfolioId}', portfolioId))}?year=$year&month=$month';
       } else {
-        fullUri =
-            '${_buildUri(_tradeConfig.baseUrl, resource)}?portfolioId=$portfolioId&year=$year&month=$month';
+        fullUri = portfolioId == 'all'
+            ? '${_buildUri(_tradeConfig.baseUrl, resource)}?year=$year&month=$month'
+            : '${_buildUri(_tradeConfig.baseUrl, resource)}?portfolioId=$portfolioId&year=$year&month=$month';
       }
 
       AppLogger.info('Fetching calendar for year=$year, month=$month',
@@ -645,8 +654,9 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
         fullUri =
             '${_buildUri(_tradeConfig.baseUrl, resource.replaceAll('{portfolioId}', portfolioId))}?date=$formattedDate';
       } else {
-        fullUri =
-            '${_buildUri(_tradeConfig.baseUrl, resource)}?date=$formattedDate&portfolioId=$portfolioId';
+        fullUri = portfolioId == 'all'
+            ? '${_buildUri(_tradeConfig.baseUrl, resource)}?date=$formattedDate'
+            : '${_buildUri(_tradeConfig.baseUrl, resource)}?date=$formattedDate&portfolioId=$portfolioId';
       }
 
       AppLogger.info('Fetching calendar for date=$formattedDate',
@@ -712,8 +722,9 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
 
       // Using generic resource if available or hardcoded for now, but using _buildUri
       // "v1/trades/calendar/custom"
-      final fullUri =
-          '${_buildUri(_tradeConfig.baseUrl, 'v1/trades/calendar/custom')}?portfolioId=$portfolioId&startDate=$formattedStartDate&endDate=$formattedEndDate&page=0&size=50';
+      final fullUri = portfolioId == 'all'
+          ? '${_buildUri(_tradeConfig.baseUrl, 'v1/trades/calendar/custom')}?startDate=$formattedStartDate&endDate=$formattedEndDate&page=0&size=50&includeLivePrices=false'
+          : '${_buildUri(_tradeConfig.baseUrl, 'v1/trades/calendar/custom')}?portfolioId=$portfolioId&startDate=$formattedStartDate&endDate=$formattedEndDate&page=0&size=50&includeLivePrices=false';
 
       AppLogger.info(
         'Fetching calendar for date range=$formattedStartDate to $formattedEndDate',
@@ -776,8 +787,9 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
         fullUri =
             '${_buildUri(_tradeConfig.baseUrl, resource.replaceAll('{portfolioId}', portfolioId))}?year=$year&quarter=$quarter';
       } else {
-        fullUri =
-            '${_buildUri(_tradeConfig.baseUrl, resource)}?portfolioId=$portfolioId&year=$year&quarter=$quarter';
+        fullUri = portfolioId == 'all'
+            ? '${_buildUri(_tradeConfig.baseUrl, resource)}?year=$year&quarter=$quarter'
+            : '${_buildUri(_tradeConfig.baseUrl, resource)}?portfolioId=$portfolioId&year=$year&quarter=$quarter';
       }
 
       AppLogger.info('Fetching calendar for year=$year, quarter=$quarter',
@@ -837,8 +849,9 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
         fullUri =
             '${_buildUri(_tradeConfig.baseUrl, resource.replaceAll('{portfolioId}', portfolioId))}?financialYear=$financialYear';
       } else {
-        fullUri =
-            '${_buildUri(_tradeConfig.baseUrl, resource)}?portfolioId=$portfolioId&financialYear=$financialYear';
+        fullUri = portfolioId == 'all'
+            ? '${_buildUri(_tradeConfig.baseUrl, resource)}?financialYear=$financialYear'
+            : '${_buildUri(_tradeConfig.baseUrl, resource)}?portfolioId=$portfolioId&financialYear=$financialYear';
       }
 
       AppLogger.info('Fetching calendar for financial year=$financialYear',

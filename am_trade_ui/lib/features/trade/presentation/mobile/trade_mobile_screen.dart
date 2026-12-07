@@ -421,7 +421,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         return _buildPortfoliosView();
 
       case MobileTradeViewType.holdings:
-        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
+        if (_currentPortfolioId == null) {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.holdings);
         }
         final paper =
@@ -440,7 +440,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         return holdings;
 
       case MobileTradeViewType.calendar:
-        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
+        if (_currentPortfolioId == null) {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.calendar);
         }
         return TradeCalendarAnalyticsMobilePage(
