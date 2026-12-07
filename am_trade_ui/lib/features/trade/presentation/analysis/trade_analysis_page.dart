@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../internal/domain/entities/metrics/metrics_filter_request.dart';
 import '../../internal/domain/enums/metric_types.dart';
 import '../../providers/trade_metrics_providers.dart';
@@ -136,7 +137,7 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
       );
       picked = result?.range;
     } else {
-      picked = await CompactDateRangePickerDialog.show(
+      picked = await TradeCompactDateRangePickerDialog.show(
         context,
         initialDateRange: initial,
         accentColor: accent,

@@ -2,7 +2,9 @@ import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-/// Theme-aligned date and time selector backed by [CompactDateRangePickerDialog].
+import 'compact_date_range_picker.dart';
+
+/// Theme-aligned date and time selector backed by [TradeCompactDateRangePickerDialog].
 class ModernDateTimePicker extends StatefulWidget {
   const ModernDateTimePicker({
     required this.onDateTimeChanged,
@@ -35,7 +37,7 @@ class _ModernDateTimePickerState extends State<ModernDateTimePicker> {
   Future<void> _showCalendarPicker() async {
     final accent = ModuleColorProvider.maybeOf(context) ??
         Theme.of(context).colorScheme.primary;
-    final pickedDate = await CompactDateRangePickerDialog.showSingleDate(
+    final pickedDate = await TradeCompactDateRangePickerDialog.showSingleDate(
       context,
       initialDate: _currentDateTime,
       accentColor: accent,

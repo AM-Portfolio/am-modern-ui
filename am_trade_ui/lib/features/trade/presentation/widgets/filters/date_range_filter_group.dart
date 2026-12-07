@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../internal/domain/entities/filter_criteria.dart';
 import 'filter_group.dart';
 
@@ -71,7 +72,7 @@ class DateRangeFilterGroup extends FilterGroup {
       height: 40,
       child: InkWell(
         onTap: () async {
-          final picked = await CompactDateRangePickerDialog.showSingleDate(
+          final picked = await TradeCompactDateRangePickerDialog.showSingleDate(
             context,
             initialDate: value ?? DateTime.now(),
             accentColor: theme.colorScheme.primary,

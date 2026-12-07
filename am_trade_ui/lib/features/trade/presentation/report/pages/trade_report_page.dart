@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
+import '../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../internal/domain/entities/metrics/metrics_filter_request.dart';
 import '../../../internal/domain/entities/metrics_filter_config.dart';
 import '../../../internal/domain/entities/filter_criteria.dart';
@@ -86,7 +87,7 @@ class _TradeReportPageState extends ConsumerState<TradeReportPage> {
   }
 
   Future<void> _showDatePicker(BuildContext context) async {
-    final picked = await CompactDateRangePickerDialog.show(
+    final picked = await TradeCompactDateRangePickerDialog.show(
       context,
       accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
       initialDateRange: _currentConfig.dateRange != null

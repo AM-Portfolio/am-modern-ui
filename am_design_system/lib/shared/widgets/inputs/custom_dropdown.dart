@@ -2,10 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'dropdown_styles.dart';
-import '../../../core/module/module_color_provider.dart';
-import '../../../core/theme/app_colors_theme.dart';
 import '../../../core/theme/app_glassmorphism.dart';
-import '../../../core/theme/color_extensions.dart';
+
 
 /// A customizable dropdown widget that provides consistent styling and behavior
 /// across the application. Supports icons, hints, and custom styling.
@@ -29,7 +27,6 @@ class CustomDropdown<T> extends StatefulWidget {
     this.backgroundColor,
     this.menuBackgroundColor,
     this.borderColor,
-    this.menuBorderColor,
     this.textColor,
     this.enabled = true,
     this.enableGlass = false,
@@ -92,9 +89,6 @@ class CustomDropdown<T> extends StatefulWidget {
 
   /// Border color override
   final Color? borderColor;
-
-  /// Open-menu border color override. Defaults to theme border.
-  final Color? menuBorderColor;
 
   /// Text color override
   final Color? textColor;
@@ -169,22 +163,13 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>> {
     final renderBox = context.findRenderObject()! as RenderBox;
     final size = renderBox.size;
     final theme = Theme.of(context);
-    final dsColors = theme.extension<AppColorsTheme>();
-    final isDark = theme.brightness == Brightness.dark;
-    final effectiveAccent = widget.primaryColor ??
-        ModuleColorProvider.maybeOf(context) ??
-        dsColors?.actionPrimaryBg ??
-        theme.primaryColor;
-    final shadowColor = dsColors != null
-        ? context.shadow(isDark ? 0.35 : 0.12)
-        : Colors.black.withValues(alpha: isDark ? 0.35 : 0.14);
     final origin = renderBox.localToGlobal(Offset.zero);
     final screenWidth = MediaQuery.sizeOf(context).width;
     // Wide expanded form fields: open under the left edge (right-pin looks
     // detached on journal / full-width triggers). Compact chips still pin end
     // when near the screen edge so labels are not clipped.
-    final alignEnd =
-        size.width < 200 && origin.dx + size.width > screenWidth * 0.62;
+    final alignEnd = size.width < 200 &&
+        origin.dx + size.width > screenWidth * 0.62;
     // Prefer caller cap; else match wide expanded triggers; compact → 280.
     final defaultCap = widget.menuMaxWidth ??
         (widget.isExpanded && size.width >= 160
@@ -194,10 +179,10 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>> {
                 : 280.0));
     final maxMenuWidth = math.min(screenWidth - 24, defaultCap);
     // Never allow minWidth > maxWidth (wide expanded fields used to crash).
-    final preferredMin =
-        widget.isExpanded ? size.width : math.max(size.width, 160.0);
-    final menuMaxWidth =
-        math.min(maxMenuWidth, math.max(preferredMin, maxMenuWidth));
+    final preferredMin = widget.isExpanded
+        ? size.width
+        : math.max(size.width, 160.0);
+    final menuMaxWidth = math.min(maxMenuWidth, math.max(preferredMin, maxMenuWidth));
     final menuMinWidth = math.min(preferredMin, menuMaxWidth);
 
     return OverlayEntry(
@@ -238,21 +223,19 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>> {
                         )
                       : BoxDecoration(
                           color: widget.menuBackgroundColor ??
-                              dsColors?.cardSurface ??
                               theme.colorScheme.surface,
                           borderRadius: BorderRadius.circular(_menuRadius),
                           border: Border.all(
-                            color: widget.menuBorderColor ??
-                                dsColors?.border.withValues(alpha: 0.6) ??
-                                theme.colorScheme.outlineVariant
-                                    .withValues(alpha: 0.3),
+                            color: theme.colorScheme.outlineVariant
+                                .withValues(alpha: 0.3),
                             width: 1,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: shadowColor,
-                              blurRadius: 16,
-                              offset: const Offset(0, 8),
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: 24,
+                              spreadRadius: 2,
+                              offset: const Offset(0, 12),
                             ),
                           ],
                         ),
@@ -266,7 +249,8 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>> {
                         children: widget.items.map((item) {
                           if (!item.enabled) {
                             return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 4),
                               child: item.child,
                             );
                           }
@@ -283,11 +267,12 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>> {
                               padding: const EdgeInsets.only(bottom: 6),
                               child: _HoverableDropdownItemChild(
                                 isSelected: isSelected,
-                                accentColor: effectiveAccent,
+                                accentColor: widget.primaryColor ??
+                                    theme.primaryColor,
                                 child: DefaultTextStyle(
                                   style: DropdownStyles.createTextStyle(
                                     context,
-                                    primaryColor: effectiveAccent,
+                                    primaryColor: widget.primaryColor,
                                     textColor: widget.textColor,
                                     fontSize: widget.fontSize,
                                     enabled: true,
@@ -305,7 +290,8 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>> {
                                         Icon(
                                           Icons.check_circle_rounded,
                                           size: 16,
-                                          color: effectiveAccent,
+                                          color: widget.primaryColor ??
+                                              theme.primaryColor,
                                         ),
                                       ],
                                     ],
@@ -339,20 +325,16 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dsColors = theme.extension<AppColorsTheme>();
-    final effectivePrimaryColor = widget.primaryColor ??
-        ModuleColorProvider.maybeOf(context) ??
-        dsColors?.actionPrimaryBg ??
-        theme.primaryColor;
+    final effectivePrimaryColor = widget.primaryColor ?? theme.primaryColor;
 
     Widget? displayWidget;
     if (widget.selectedItemBuilder != null) {
       displayWidget = widget.selectedItemBuilder!(context, widget.value);
     } else if (widget.value != null) {
       final selectedItem = widget.items.cast<DropdownMenuItem<T>?>().firstWhere(
-            (item) => item?.value == widget.value,
-            orElse: () => null,
-          );
+        (item) => item?.value == widget.value,
+        orElse: () => null,
+      );
       if (selectedItem != null) {
         displayWidget = selectedItem.child;
       }
@@ -452,9 +434,7 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>> {
     return CompositedTransformTarget(
       link: _layerLink,
       child: MouseRegion(
-        cursor: widget.enabled
-            ? SystemMouseCursors.click
-            : SystemMouseCursors.basic,
+        cursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
           onTap: _toggleDropdown,
           behavior: HitTestBehavior.opaque,
@@ -475,44 +455,42 @@ extension DropdownItemHelper<T> on T {
     double iconSize = 16,
     double fontSize = 14,
     bool expandText = true,
-  }) =>
-      DropdownMenuItem<T>(
-        value: this,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: iconSize, color: iconColor),
-              const SizedBox(width: 8),
-            ],
-            if (expandText)
-              Flexible(
-                child: Text(
-                  text,
-                  style: TextStyle(fontSize: fontSize),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              )
-            else
-              Text(text, style: TextStyle(fontSize: fontSize)),
-          ],
-        ),
-      );
+  }) => DropdownMenuItem<T>(
+    value: this,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: iconSize, color: iconColor),
+          const SizedBox(width: 8),
+        ],
+        if (expandText)
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: fontSize),
+              overflow: TextOverflow.ellipsis,
+            ),
+          )
+        else
+          Text(text, style: TextStyle(fontSize: fontSize)),
+      ],
+    ),
+  );
 
   /// Creates a simple dropdown item with just text
   DropdownMenuItem<T> toSimpleDropdownItem({
     required String text,
     double fontSize = 14,
-  }) =>
-      DropdownMenuItem<T>(
-        value: this,
-        child: Text(
-          text,
-          style: TextStyle(fontSize: fontSize),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      );
+  }) => DropdownMenuItem<T>(
+    value: this,
+    child: Text(
+      text,
+      style: TextStyle(fontSize: fontSize),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
 }
 
 class _HoverableDropdownItemChild extends StatefulWidget {
@@ -531,18 +509,13 @@ class _HoverableDropdownItemChild extends StatefulWidget {
       _HoverableDropdownItemChildState();
 }
 
-class _HoverableDropdownItemChildState
-    extends State<_HoverableDropdownItemChild> {
+class _HoverableDropdownItemChildState extends State<_HoverableDropdownItemChild> {
   bool _isHovered = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dsColors = theme.extension<AppColorsTheme>();
-    final accent =
-        widget.accentColor ?? dsColors?.actionPrimaryBg ?? theme.primaryColor;
-    final defaultText = dsColors?.textPrimary ?? theme.colorScheme.onSurface;
-    final defaultIcon = dsColors?.textSecondary ?? theme.iconTheme.color;
+    final accent = widget.accentColor ?? theme.primaryColor;
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
@@ -579,12 +552,12 @@ class _HoverableDropdownItemChildState
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
           style: TextStyle(
-            color: _isHovered ? accent : defaultText,
+            color: _isHovered ? accent : theme.colorScheme.onSurface,
             fontWeight: _isHovered ? FontWeight.w600 : FontWeight.w500,
           ),
           child: IconTheme(
             data: IconThemeData(
-              color: _isHovered ? accent : defaultIcon,
+              color: _isHovered ? accent : theme.iconTheme.color,
             ),
             child: widget.child,
           ),

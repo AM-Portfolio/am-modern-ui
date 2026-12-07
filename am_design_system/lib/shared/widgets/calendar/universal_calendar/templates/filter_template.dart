@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:am_design_system/core/utils/common_logger.dart';
-import '../../../inputs/compact_date_range_picker.dart';
 import '../config.dart';
 import '../types.dart';
 
@@ -25,8 +24,7 @@ class CalendarFilterTemplate extends StatefulWidget {
 class _CalendarFilterTemplateState extends State<CalendarFilterTemplate> {
   /// Select a quick range filter
   void _selectQuickRange(QuickRangeType rangeType) {
-    CommonLogger.info('Quick range selected: ${rangeType.label}',
-        tag: 'CalendarFilterTemplate');
+    CommonLogger.info('Quick range selected: ${rangeType.label}', tag: 'CalendarFilterTemplate');
     final endDate = DateTime.now();
     final startDate = endDate.subtract(Duration(days: rangeType.days));
 
@@ -41,10 +39,10 @@ class _CalendarFilterTemplateState extends State<CalendarFilterTemplate> {
     widget.onSelectionChanged(selection);
   }
 
+
   /// Select a time period filter
   void _selectTimePeriod(TimePeriodType periodType) {
-    CommonLogger.info('Time period selected: ${periodType.label}',
-        tag: 'CalendarFilterTemplate');
+    CommonLogger.info('Time period selected: ${periodType.label}', tag: 'CalendarFilterTemplate');
     final now = DateTime.now();
     DateTime startDate;
     DateTime endDate;
@@ -111,10 +109,12 @@ class _CalendarFilterTemplateState extends State<CalendarFilterTemplate> {
     widget.onSelectionChanged(selection);
   }
 
+
+
   /// Select custom date range
   Future<void> _selectCustomRange(BuildContext context) async {
-    final picked = await CompactDateRangePickerDialog.show(
-      context,
+    final picked = await showDateRangePicker(
+      context: context,
       firstDate: widget.config.minDate ?? DateTime(2020),
       lastDate: widget.config.maxDate ?? DateTime.now(),
       initialDateRange: widget.currentSelection.hasDateRange
@@ -180,8 +180,7 @@ class _CalendarFilterTemplateState extends State<CalendarFilterTemplate> {
 
   @override
   Widget build(BuildContext context) {
-    CommonLogger.debug('Building CalendarFilterTemplate UI',
-        tag: 'CalendarFilterTemplate');
+    CommonLogger.debug('Building CalendarFilterTemplate UI', tag: 'CalendarFilterTemplate');
     // Implement a simple scrollable row of chips for quick ranges
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -190,21 +189,21 @@ class _CalendarFilterTemplateState extends State<CalendarFilterTemplate> {
         child: Row(
           children: [
             ..._availableQuickRanges.map((range) => Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: FilterChip(
-                    label: Text(range.label),
-                    selected: _isQuickRangeSelected(range),
-                    onSelected: (_) => _selectQuickRange(range),
-                  ),
-                )),
+              padding: const EdgeInsets.only(right: 8.0),
+              child: FilterChip(
+                label: Text(range.label),
+                selected: _isQuickRangeSelected(range),
+                onSelected: (_) => _selectQuickRange(range),
+              ),
+            )),
             ..._availableTimePeriods.map((period) => Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: FilterChip(
-                    label: Text(period.label),
-                    selected: _isTimePeriodSelected(period),
-                    onSelected: (_) => _selectTimePeriod(period),
-                  ),
-                )),
+              padding: const EdgeInsets.only(right: 8.0),
+              child: FilterChip(
+                label: Text(period.label),
+                selected: _isTimePeriodSelected(period),
+                onSelected: (_) => _selectTimePeriod(period),
+              ),
+            )),
             Padding(
               padding: const EdgeInsets.only(right: 8.0),
               child: ActionChip(
@@ -218,6 +217,7 @@ class _CalendarFilterTemplateState extends State<CalendarFilterTemplate> {
       ),
     );
   }
+
 
   // Expose methods for display template to use
   void selectQuickRange(QuickRangeType rangeType) =>

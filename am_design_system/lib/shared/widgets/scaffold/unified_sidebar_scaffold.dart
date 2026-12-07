@@ -5,9 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:am_common/am_common.dart'
     show MobileInlineSearchField, MobileSearchScope;
 import '../../../core/theme/app_glassmorphism_v2.dart';
-import '../../../core/theme/color_extensions.dart';
 import '../../../core/module/module_color_provider.dart';
 import '../../../core/module/module_type.dart';
+import '../../../core/theme/app_glassmorphism.dart'; // For GradientBorderPainter
 
 import '../navigation/secondary_sidebar.dart';
 import '../navigation/module_bottom_navigation.dart';
@@ -440,30 +440,15 @@ class _UnifiedSidebarScaffoldState extends State<UnifiedSidebarScaffold>
       );
     }
 
-    Color contrastForeground(Color background, Color preferredFg) {
-      final bgBrightness = ThemeData.estimateBrightnessForColor(background);
-      if (ThemeData.estimateBrightnessForColor(preferredFg) != bgBrightness) {
-        return preferredFg;
-      }
-      return bgBrightness == Brightness.dark ? Colors.white : Colors.black87;
-    }
-
     Widget buildSegment(SecondarySidebarItem item, {Key? key}) {
       final isSelected = item.isSelected;
-      final colors = context.colors;
       final itemColor = item.accentColor ?? _resolvedColor;
-      final selectedBg = itemColor.withValues(alpha: isDark ? 0.35 : 0.9);
-      // Composite translucent pill fill against its backdrop so dark themes
-      // with dark actionPrimaryFg (e.g. Imperial Gold, Cyber Neon) keep legible
-      // foreground ink instead of painting near-black text on a dark pill.
-      final effectiveSelectedBg = Color.alphaBlend(
-        selectedBg,
-        isDark ? colors.scaffoldBackground : colors.cardSurface,
-      );
-      final selectedFg =
-          contrastForeground(effectiveSelectedBg, colors.actionPrimaryFg);
-      final fg = isSelected ? selectedFg : colors.textPrimary;
-      final iconFg = isSelected ? selectedFg : colors.textSecondary;
+      final fg = isSelected
+          ? Colors.white
+          : (isDark ? Colors.white70 : Colors.black87);
+      final iconFg = isSelected
+          ? Colors.white
+          : (isDark ? Colors.white70 : Colors.black54);
 
       return GestureDetector(
         key: key,
@@ -480,13 +465,13 @@ class _UnifiedSidebarScaffoldState extends State<UnifiedSidebarScaffold>
           ),
           decoration: BoxDecoration(
             color: isSelected
-                ? itemColor.withValues(alpha: isDark ? 0.35 : 0.9)
+                ? itemColor.withOpacity(isDark ? 0.35 : 0.9)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
             boxShadow: isSelected && isDark
                 ? [
                     BoxShadow(
-                      color: itemColor.withValues(alpha: 0.35),
+                      color: itemColor.withOpacity(0.35),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
@@ -498,18 +483,16 @@ class _UnifiedSidebarScaffoldState extends State<UnifiedSidebarScaffold>
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.max,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  item.displayTitle,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: manyTabs ? 9.5 : 10.5,
-                    height: 1.05,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                    color: fg,
-                  ),
+              Text(
+                item.displayTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: manyTabs ? 9.5 : 10.5,
+                  height: 1.05,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: fg,
                 ),
               ),
               const SizedBox(height: 3),

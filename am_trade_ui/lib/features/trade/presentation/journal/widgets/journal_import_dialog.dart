@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../presentation/models/trade_holding_view_model.dart';
 import '../../../providers/trade_internal_providers.dart';
 import '../../cubit/journal/journal_cubit.dart';
@@ -133,7 +134,7 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
   }
 
   Future<void> _pickRange() async {
-    final picked = await CompactDateRangePickerDialog.show(
+    final picked = await TradeCompactDateRangePickerDialog.show(
       context,
       initialDateRange: _range,
       accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,

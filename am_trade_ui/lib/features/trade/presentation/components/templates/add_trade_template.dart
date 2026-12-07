@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:am_design_system/am_design_system.dart';
 
 import 'package:am_common/am_common.dart';
+import '../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../internal/domain/entities/trade_controller_entities.dart';
 import '../../../internal/domain/enums/broker_types.dart';
 import '../../../internal/domain/enums/derivative_types.dart';
@@ -1627,7 +1628,7 @@ class _AddTradeTemplateState extends State<AddTradeTemplate> {
   }) =>
       InkWell(
         onTap: () async {
-          final picked = await CompactDateRangePickerDialog.showSingleDate(
+          final picked = await TradeCompactDateRangePickerDialog.showSingleDate(
             context,
             initialDate: selectedDate,
             accentColor:

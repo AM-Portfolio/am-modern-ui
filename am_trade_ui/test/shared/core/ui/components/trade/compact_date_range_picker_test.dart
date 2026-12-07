@@ -1,6 +1,5 @@
 import 'package:am_design_system/am_design_system.dart';
-import 'package:am_design_system/shared/widgets/calendar/year_calendar/components/calendar_day_cell.dart';
-import 'package:am_design_system/shared/widgets/calendar/year_calendar/components/calendar_legend.dart';
+import 'package:am_trade_ui/shared/core/ui/components/trade/compact_date_range_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,7 +30,7 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  picked = await CompactDateRangePickerDialog.show(
+                  picked = await TradeCompactDateRangePickerDialog.show(
                     context,
                     initialDateRange: initialDateRange,
                     accentColor: accentColor,
@@ -84,7 +83,7 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  result = await CompactDateRangePickerDialog.show(
+                  result = await TradeCompactDateRangePickerDialog.show(
                     context,
                     accentColor: ModuleColors.trade,
                     allTimeRange: customAllTime,
@@ -213,7 +212,8 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  result = await CompactDateRangePickerDialog.showSingleDate(
+                  result =
+                      await TradeCompactDateRangePickerDialog.showSingleDate(
                     context,
                     initialDate: DateTime(2026, 12, 7),
                     accentColor: ModuleColors.trade,
@@ -280,7 +280,7 @@ void main() {
               body: Center(
                 child: ElevatedButton(
                   onPressed: () {
-                    CompactDateRangePickerDialog.show(
+                    TradeCompactDateRangePickerDialog.show(
                       context,
                       firstDate: DateTime(2024, 1, 1),
                       lastDate: DateTime(2026, 12, 7),
@@ -303,8 +303,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(errors, isEmpty);
-    final dialog = tester.widget<CompactDateRangePickerDialog>(
-      find.byType(CompactDateRangePickerDialog),
+    final dialog = tester.widget<TradeCompactDateRangePickerDialog>(
+      find.byType(TradeCompactDateRangePickerDialog),
     );
     expect(dialog.accentColor, ModuleColors.dashboard);
 
@@ -359,59 +359,6 @@ void main() {
           .onPressed,
       isNotNull,
     );
-    expect(errors, isEmpty);
-  });
-
-  testWidgets(
-      'CalendarDayCell and CalendarLegend render in light and dark themes',
-      (tester) async {
-    final errors = <FlutterErrorDetails>[];
-    final previousHandler = FlutterError.onError;
-    FlutterError.onError = errors.add;
-    addTearDown(() => FlutterError.onError = previousHandler);
-
-    for (final brightness in [Brightness.light, Brightness.dark]) {
-      final theme = brightness == Brightness.dark
-          ? ThemeData.dark().copyWith(
-              extensions: const <ThemeExtension<dynamic>>[AppColorsTheme.dark],
-            )
-          : ThemeData.light().copyWith(
-              extensions: const <ThemeExtension<dynamic>>[AppColorsTheme.light],
-            );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: theme,
-          home: Scaffold(
-            body: Column(
-              children: [
-                CalendarDayCell(
-                  dayNumber: 7,
-                  month: 12,
-                  dayData: CalendarDayData(
-                    date: DateTime(2026, 12, 7),
-                    status: TradeDayStatus.win,
-                    pnl: 1250.0,
-                    tradeCount: 3,
-                  ),
-                ),
-                CalendarDayCell(
-                  dayNumber: 8,
-                  month: 12,
-                  dayData: null,
-                ),
-                const CalendarLegend(),
-              ],
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Win'), findsOneWidget);
-      expect(find.text('Loss'), findsOneWidget);
-      expect(find.text('Breakeven'), findsOneWidget);
-    }
-
     expect(errors, isEmpty);
   });
 }

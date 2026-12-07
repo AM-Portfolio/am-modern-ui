@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/constants/ui_constants.dart';
-import '../../../core/module/module_color_provider.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -10,7 +9,6 @@ import '../../../core/theme/app_type_scale.dart';
 import '../../../core/theme/color_extensions.dart';
 import '../buttons/app_button.dart';
 import 'am_toggle_chip.dart';
-import 'compact_date_range_picker.dart';
 
 /// Result of [AmDateRangeBottomSheet.show].
 class AmDateRangeResult {
@@ -53,7 +51,6 @@ class AmDateRangeBottomSheet extends StatefulWidget {
     DateTimeRange? allTimeRange,
   }) {
     final colors = context.colors;
-    final resolvedAccent = accentColor ?? ModuleColorProvider.maybeOf(context);
     return showModalBottomSheet<AmDateRangeResult>(
       context: context,
       isScrollControlled: true,
@@ -66,7 +63,7 @@ class AmDateRangeBottomSheet extends StatefulWidget {
       ),
       builder: (ctx) => AmDateRangeBottomSheet(
         initialRange: initialRange,
-        accentColor: resolvedAccent,
+        accentColor: accentColor,
         allTimeRange: allTimeRange,
       ),
     );
@@ -103,8 +100,67 @@ class _AmDateRangeBottomSheetState extends State<AmDateRangeBottomSheet> {
     return DateTime(n.year, n.month, n.day);
   }
 
-  List<AmDateRangePreset> get _presets =>
-      amBuildDateRangePresets(allTimeRange: widget.allTimeRange);
+  List<({String label, DateTimeRange Function() range})> get _presets {
+    final today = _today();
+    final now = DateTime.now();
+    return [
+      (
+        label: 'Today',
+        range: () => DateTimeRange(start: today, end: today),
+      ),
+      (
+        label: 'Last 7 days',
+        range: () => DateTimeRange(
+          start: today.subtract(const Duration(days: 6)),
+          end: today,
+        ),
+      ),
+      (
+        label: 'Last 30 days',
+        range: () => DateTimeRange(
+          start: today.subtract(const Duration(days: 29)),
+          end: today,
+        ),
+      ),
+      (
+        label: 'This month',
+        range: () => DateTimeRange(
+          start: DateTime(now.year, now.month),
+          end: today,
+        ),
+      ),
+      (
+        label: 'Last month',
+        range: () {
+          final firstOfCurrent = DateTime(now.year, now.month);
+          final lastOfPrev =
+              firstOfCurrent.subtract(const Duration(days: 1));
+          final firstOfPrev = DateTime(lastOfPrev.year, lastOfPrev.month);
+          return DateTimeRange(start: firstOfPrev, end: lastOfPrev);
+        },
+      ),
+      (
+        label: 'Year to date',
+        range: () => DateTimeRange(start: DateTime(now.year), end: today),
+      ),
+      (
+        label: 'All time',
+        range: () {
+          final all = widget.allTimeRange;
+          if (all != null) {
+            return DateTimeRange(
+              start: _dateOnly(all.start),
+              end: _dateOnly(all.end),
+            );
+          }
+          return DateTimeRange(
+            start: DateTime(now.year - 20, now.month, now.day),
+            end: today,
+          );
+        },
+      ),
+    ];
+  }
 
   void _applyPreset(String label, DateTimeRange range) {
     setState(() {
@@ -319,7 +375,7 @@ class _AmDateRangeBottomSheetState extends State<AmDateRangeBottomSheet> {
             Builder(
               builder: (context) {
                 final preset = presets[i];
-                final range = preset.buildRange();
+                final range = preset.range();
                 return _PresetRow(
                   label: preset.label,
                   rangeLabel: _formatPresetRange(context, range),
@@ -374,17 +430,10 @@ class _AmDateRangeBottomSheetState extends State<AmDateRangeBottomSheet> {
               ),
               IconButton(
                 tooltip: 'Next month',
-                onPressed: DateTime(year, month + 1).isAfter(today)
-                    ? null
-                    : () => setState(() {
-                          _displayedMonth = DateTime(year, month + 1);
-                        }),
-                icon: Icon(
-                  Icons.chevron_right,
-                  color: DateTime(year, month + 1).isAfter(today)
-                      ? colors.textDisabled
-                      : colors.textSecondary,
-                ),
+                onPressed: () => setState(() {
+                  _displayedMonth = DateTime(year, month + 1);
+                }),
+                icon: Icon(Icons.chevron_right, color: colors.textSecondary),
               ),
             ],
           ),
@@ -443,17 +492,7 @@ class _AmDateRangeBottomSheetState extends State<AmDateRangeBottomSheet> {
 
               if (isStart || isEnd) {
                 bg = _accent;
-                final accentBrightness = ThemeData.estimateBrightnessForColor(
-                  bg,
-                );
-                fg = ThemeData.estimateBrightnessForColor(
-                          colors.actionPrimaryFg,
-                        ) !=
-                        accentBrightness
-                    ? colors.actionPrimaryFg
-                    : (accentBrightness == Brightness.dark
-                        ? Colors.white
-                        : Colors.black87);
+                fg = colors.actionPrimaryFg;
                 radius = AppRadii.chip;
               } else if (inRange) {
                 bg = _accent.withValues(alpha: 0.14);

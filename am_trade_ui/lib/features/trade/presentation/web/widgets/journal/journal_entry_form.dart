@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../../internal/domain/entities/journal_entry.dart';
 import '../../../../providers/trade_internal_providers.dart';
 import '../../../../trade_controller_providers.dart';
@@ -1984,7 +1985,7 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
         isUrlExpanded: _isUrlExpanded,
         urlPreview: _urlPreview,
         onDateSelect: () async {
-          final date = await CompactDateRangePickerDialog.showSingleDate(
+          final date = await TradeCompactDateRangePickerDialog.showSingleDate(
             context,
             initialDate: _entryDate,
             accentColor:

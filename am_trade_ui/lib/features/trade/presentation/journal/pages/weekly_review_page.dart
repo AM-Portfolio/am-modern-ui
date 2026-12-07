@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:intl/intl.dart';
 
+import '../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../internal/data/dtos/journal_entry_dto.dart';
 import '../../../internal/domain/entities/journal_entry.dart';
 import '../../cubit/journal/journal_cubit.dart';
@@ -118,9 +119,9 @@ class _WeeklyReviewPageState extends State<WeeklyReviewPage> {
   }
 
   Future<void> _pickWeekRange() async {
-    // Use the design-system compact dialog (popup), not Material's
+    // Use the local compact dialog (popup), not Material's
     // full-page showDateRangePicker which takes over the route on web.
-    final picked = await CompactDateRangePickerDialog.show(
+    final picked = await TradeCompactDateRangePickerDialog.show(
       context,
       initialDateRange: _weekRange,
       accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
@@ -357,8 +358,8 @@ class _WeeklyHero extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Builder(builder: (context) {
-                  final heroAccent =
-                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+                  final heroAccent = ModuleColorProvider.maybeOf(context) ??
+                      ModuleColors.trade;
                   return InkWell(
                     onTap: onPickRange,
                     borderRadius: BorderRadius.circular(AppRadii.sm),

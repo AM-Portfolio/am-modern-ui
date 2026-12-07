@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import '../platform_widget.dart';
 import '../../../core/config/design_system_provider.dart';
-import '../../../core/theme/color_extensions.dart';
+import '../../../core/utils/common_logger.dart';
+
 
 /// Button types for different visual styles
 enum AppButtonType { primary, secondary, text }
@@ -47,19 +48,10 @@ class AppButton extends PlatformWidget<Widget, Widget> {
     return type;
   }
 
-  static Color _contrastForeground(Color background, Color preferredFg) {
-    final bgBrightness = ThemeData.estimateBrightnessForColor(background);
-    if (ThemeData.estimateBrightnessForColor(preferredFg) != bgBrightness) {
-      return preferredFg;
-    }
-    return bgBrightness == Brightness.dark ? Colors.white : Colors.black87;
-  }
-
   @override
   Widget buildIosWidget(BuildContext context) {
     // Get Design Config
     final config = DesignSystemProvider.of(context);
-    final colors = context.colors;
     final effectiveType = _effectiveType;
 
     // Determine button color based on type or override
@@ -85,8 +77,8 @@ class AppButton extends PlatformWidget<Widget, Widget> {
       return SizedBox(
         width: width,
         child: CupertinoButton(
-          padding: padding ??
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding:
+              padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           onPressed: isLoading ? null : onPressed,
           child: _buildChild(context, textColor ?? CupertinoColors.activeBlue),
         ),
@@ -110,10 +102,7 @@ class AppButton extends PlatformWidget<Widget, Widget> {
           context,
           textColor ??
               (effectiveType == AppButtonType.primary
-                  ? _contrastForeground(
-                      buttonColor ?? config.primaryColor,
-                      colors.actionPrimaryFg,
-                    )
+                  ? CupertinoColors.white
                   : config.primaryColor),
         ),
       ),
@@ -123,12 +112,11 @@ class AppButton extends PlatformWidget<Widget, Widget> {
   @override
   Widget buildMaterialWidget(BuildContext context) {
     final config = DesignSystemProvider.of(context);
-    final colors = context.colors;
     final effectiveType = _effectiveType;
-    final effectivePrimaryBg = backgroundColor ?? config.primaryColor;
-    final txtColor = textColor ??
+    final txtColor =
+        textColor ??
         (effectiveType == AppButtonType.primary
-            ? _contrastForeground(effectivePrimaryBg, colors.actionPrimaryFg)
+            ? Colors.white
             : config.primaryColor);
 
     // Build the appropriate button based on type

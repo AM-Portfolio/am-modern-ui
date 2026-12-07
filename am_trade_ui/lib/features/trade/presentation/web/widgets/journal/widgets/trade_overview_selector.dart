@@ -2,6 +2,7 @@ import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../../models/trade_holding_view_model.dart';
 
 /// Period type for trade overview
@@ -371,7 +372,7 @@ class TradeOverviewSelector extends StatelessWidget {
   }
 
   Future<void> _selectDate(BuildContext context) async {
-    final picked = await CompactDateRangePickerDialog.showSingleDate(
+    final picked = await TradeCompactDateRangePickerDialog.showSingleDate(
       context,
       initialDate: selectedDate,
       accentColor: _accent(context),

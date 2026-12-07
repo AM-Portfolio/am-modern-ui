@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:am_design_system/am_design_system.dart';
 
+import '../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../../../shared/core/ui/components/trade/derivative_card.dart';
 import '../../../../../shared/core/ui/components/trade/direction_status_selector.dart';
 import '../../../../../shared/core/ui/components/trade/entry_exit_card.dart';
@@ -223,7 +224,7 @@ class TradeDetailsStep extends StatelessWidget {
   }
 
   Future<void> _selectExpiryDate(BuildContext context) async {
-    final picked = await CompactDateRangePickerDialog.showSingleDate(
+    final picked = await TradeCompactDateRangePickerDialog.showSingleDate(
       context,
       initialDate: expiryDate,
       accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
