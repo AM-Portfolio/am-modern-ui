@@ -21,6 +21,7 @@ class TradeOverviewSelector extends StatelessWidget {
     required this.onViewTrades,
     this.availableTrades = const [],
     this.readOnly = false,
+
     /// When true, omit inner card chrome — parent supplies
     /// [JournalFieldDecoration.borderLabel] (same as Notes / Title).
     this.embedded = false,
@@ -201,8 +202,8 @@ class TradeOverviewSelector extends StatelessWidget {
     // when the module sidebar expands.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final narrow = !constraints.maxWidth.isFinite ||
-            constraints.maxWidth < 280;
+        final narrow =
+            !constraints.maxWidth.isFinite || constraints.maxWidth < 280;
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: SegmentedButton<TradePeriodType>(
@@ -275,8 +276,8 @@ class TradeOverviewSelector extends StatelessWidget {
       case TradePeriodType.daily:
         return DateFormat('MMM dd, yyyy', locale).format(selectedDate);
       case TradePeriodType.weekly:
-        final weekStart = selectedDate
-            .subtract(Duration(days: selectedDate.weekday - 1));
+        final weekStart =
+            selectedDate.subtract(Duration(days: selectedDate.weekday - 1));
         final weekEnd = weekStart.add(const Duration(days: 6));
         return '${DateFormat('MMM dd', locale).format(weekStart)} - '
             '${DateFormat('MMM dd, yyyy', locale).format(weekEnd)}';
@@ -370,22 +371,12 @@ class TradeOverviewSelector extends StatelessWidget {
   }
 
   Future<void> _selectDate(BuildContext context) async {
-    final colors = context.colors;
-    final accent = _accent(context);
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await CompactDateRangePickerDialog.showSingleDate(
+      context,
       initialDate: selectedDate,
+      accentColor: _accent(context),
       firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(
-          colorScheme: Theme.of(ctx).colorScheme.copyWith(
-                primary: accent,
-                onPrimary: colors.actionPrimaryFg,
-              ),
-        ),
-        child: child!,
-      ),
+      title: 'Trade Date',
     );
 
     if (picked != null && picked != selectedDate) {

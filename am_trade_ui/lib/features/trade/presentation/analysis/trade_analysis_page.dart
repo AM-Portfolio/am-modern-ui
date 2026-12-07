@@ -122,7 +122,6 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
   }
 
   Future<void> _pickDateRange({required bool mobile}) async {
-    final colors = context.colors;
     final accent = _analysisAccent(context);
     final initial = DateTimeRange(start: _startDate, end: _endDate);
     final all = _allTimeRange;
@@ -137,19 +136,11 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
       );
       picked = result?.range;
     } else {
-      picked = await showDialog<DateTimeRange>(
-        context: context,
-        builder: (ctx) {
-          return Theme(
-            data: Theme.of(ctx).copyWith(
-              colorScheme: Theme.of(ctx).colorScheme.copyWith(
-                    primary: accent,
-                    onPrimary: colors.actionPrimaryFg,
-                  ),
-            ),
-            child: CompactDateRangePickerDialog(initialDateRange: initial),
-          );
-        },
+      picked = await CompactDateRangePickerDialog.show(
+        context,
+        initialDateRange: initial,
+        accentColor: accent,
+        allTimeRange: all,
       );
     }
     if (picked == null || !mounted) return;

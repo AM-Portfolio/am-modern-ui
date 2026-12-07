@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:am_auth_ui/am_auth_ui.dart';
+import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
 import '../../converters/year_calendar_converter.dart';
 import '../../../trade_calendar_providers.dart';
@@ -103,7 +104,7 @@ class _TradeCalendarAnalyticsMobilePageState
             TradeCalendarLoaded() => _buildCalendarState(
                 context,
                 cubit,
-                currentData: state as TradeCalendarLoaded,
+                currentData: state,
               ),
             TradeCalendarRefreshing(:final currentData) => _buildCalendarState(
                 context,
@@ -222,12 +223,18 @@ class _TradeCalendarAnalyticsMobilePageState
 
   void _showDayDetails(
       BuildContext context, DateTime date, CalendarDayData dayData) {
+    final currencySymbol = ref.read(userCurrencyProvider).symbol;
+    final colors = context.colors;
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: colors.cardSurface,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(20),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.xl),
+        ),
+      ),
+      builder: (sheetContext) => Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,33 +244,37 @@ class _TradeCalendarAnalyticsMobilePageState
               child: Container(
                 width: 40,
                 height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
+                margin: const EdgeInsets.only(bottom: AppSpacing.md),
                 decoration: BoxDecoration(
-                    color: Theme.of(context).dividerColor,
-                    borderRadius: BorderRadius.circular(2)),
+                  color: colors.border.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
               ),
             ),
             Text(
               '${date.day}/${date.month}/${date.year}',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: sheetContext.text.pageTitle(compact: true).copyWith(
+                    color: colors.textPrimary,
+                  ),
             ),
-            const SizedBox(height: 16),
-            _buildStatRow(context, 'Trades', dayData.tradeCount.toString(),
-                Icons.swap_horiz),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.md),
             _buildStatRow(
-              context,
+              sheetContext,
+              'Trades',
+              dayData.tradeCount.toString(),
+              Icons.swap_horiz,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _buildStatRow(
+              sheetContext,
               'P&L',
               dayData.pnl >= 0
-                  ? '+₹${dayData.pnl.toStringAsFixed(2)}'
-                  : '-₹${dayData.pnl.abs().toStringAsFixed(2)}',
+                  ? '+$currencySymbol${dayData.pnl.toStringAsFixed(2)}'
+                  : '-$currencySymbol${dayData.pnl.abs().toStringAsFixed(2)}',
               Icons.trending_up,
               color: dayData.pnl >= 0
-                  ? context.colors.marketPositiveIndicator
-                  : context.colors.marketNegativeIndicator,
+                  ? colors.marketPositiveIndicator
+                  : colors.marketNegativeIndicator,
             ),
           ],
         ),
@@ -280,15 +291,18 @@ class _TradeCalendarAnalyticsMobilePageState
               size: 20,
               color: color ??
                   (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)),
-          const SizedBox(width: 8),
-          Text(label, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(width: AppSpacing.sm),
+          Text(label,
+              style: context.text.body(compact: true).copyWith(
+                    color: context.colors.textSecondary,
+                  )),
           const Spacer(),
           Text(
             value,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontWeight: FontWeight.bold, color: color),
+            style: context.text.sectionTitle(compact: true).copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: color ?? context.colors.textPrimary,
+                ),
           ),
         ],
       );

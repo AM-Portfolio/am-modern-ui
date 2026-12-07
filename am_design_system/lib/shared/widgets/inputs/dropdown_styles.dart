@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors_theme.dart';
+
 /// Common styling constants for all dropdown components
 class DropdownStyles {
   const DropdownStyles._();
@@ -19,9 +21,14 @@ class DropdownStyles {
   static const double iconOpacity = 0.7;
   static const double hintOpacity = 0.7;
 
+  static AppColorsTheme? _colors(BuildContext context) =>
+      Theme.of(context).extension<AppColorsTheme>();
+
   /// Get effective primary color from context
   static Color getPrimaryColor(BuildContext context, Color? primaryColor) =>
-      primaryColor ?? Theme.of(context).primaryColor;
+      primaryColor ??
+      _colors(context)?.actionPrimaryBg ??
+      Theme.of(context).primaryColor;
 
   /// Get effective background color
   static Color getBackgroundColor(
@@ -30,10 +37,14 @@ class DropdownStyles {
     Color? backgroundColor,
     bool enabled = true,
   }) {
-    if (!enabled) return Colors.grey.shade100;
+    final ds = _colors(context);
+    if (!enabled) {
+      return (ds?.surface ?? Theme.of(context).colorScheme.surface)
+          .withValues(alpha: 0.5);
+    }
     if (backgroundColor != null) return backgroundColor;
     final effectivePrimaryColor = getPrimaryColor(context, primaryColor);
-    return effectivePrimaryColor.withOpacity(backgroundOpacity);
+    return effectivePrimaryColor.withValues(alpha: backgroundOpacity);
   }
 
   /// Get effective border color
@@ -43,10 +54,14 @@ class DropdownStyles {
     Color? borderColor,
     bool enabled = true,
   }) {
-    if (!enabled) return Colors.grey.shade300;
+    final ds = _colors(context);
+    if (!enabled) {
+      return (ds?.border ?? Theme.of(context).colorScheme.outline)
+          .withValues(alpha: 0.35);
+    }
     if (borderColor != null) return borderColor;
     final effectivePrimaryColor = getPrimaryColor(context, primaryColor);
-    return effectivePrimaryColor.withOpacity(borderOpacity);
+    return effectivePrimaryColor.withValues(alpha: borderOpacity);
   }
 
   /// Get effective text color
@@ -57,13 +72,18 @@ class DropdownStyles {
     bool isPlaceholder = false,
     bool enabled = true,
   }) {
-    if (!enabled) return Colors.grey.shade500;
+    final ds = _colors(context);
+    if (!enabled) {
+      return ds?.textDisabled ??
+          Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38);
+    }
     if (textColor != null) return textColor;
-    
-    final theme = Theme.of(context);
-    return isPlaceholder
-        ? theme.colorScheme.onSurface.withValues(alpha: 0.6)
-        : theme.colorScheme.onSurface;
+
+    if (isPlaceholder) {
+      return ds?.textSecondary ??
+          Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6);
+    }
+    return ds?.textPrimary ?? Theme.of(context).colorScheme.onSurface;
   }
 
   /// Get effective icon color
@@ -72,9 +92,13 @@ class DropdownStyles {
     Color? primaryColor,
     bool enabled = true,
   }) {
-    if (!enabled) return Colors.grey.shade400;
+    final ds = _colors(context);
+    if (!enabled) {
+      return ds?.textDisabled ??
+          Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38);
+    }
     final effectivePrimaryColor = getPrimaryColor(context, primaryColor);
-    return effectivePrimaryColor.withOpacity(iconOpacity);
+    return effectivePrimaryColor.withValues(alpha: iconOpacity);
   }
 
   /// Create standard dropdown decoration
@@ -85,23 +109,24 @@ class DropdownStyles {
     Color? borderColor,
     double borderRadius = defaultBorderRadius,
     bool enabled = true,
-  }) => BoxDecoration(
-    color: getBackgroundColor(
-      context,
-      primaryColor: primaryColor,
-      backgroundColor: backgroundColor,
-      enabled: enabled,
-    ),
-    borderRadius: BorderRadius.circular(borderRadius),
-    border: Border.all(
-      color: getBorderColor(
-        context,
-        primaryColor: primaryColor,
-        borderColor: borderColor,
-        enabled: enabled,
-      ),
-    ),
-  );
+  }) =>
+      BoxDecoration(
+        color: getBackgroundColor(
+          context,
+          primaryColor: primaryColor,
+          backgroundColor: backgroundColor,
+          enabled: enabled,
+        ),
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(
+          color: getBorderColor(
+            context,
+            primaryColor: primaryColor,
+            borderColor: borderColor,
+            enabled: enabled,
+          ),
+        ),
+      );
 
   /// Create standard text style
   static TextStyle createTextStyle(
@@ -112,17 +137,18 @@ class DropdownStyles {
     FontWeight fontWeight = FontWeight.w500,
     bool isPlaceholder = false,
     bool enabled = true,
-  }) => TextStyle(
-    color: getTextColor(
-      context,
-      primaryColor: primaryColor,
-      textColor: textColor,
-      isPlaceholder: isPlaceholder,
-      enabled: enabled,
-    ),
-    fontSize: fontSize,
-    fontWeight: fontWeight,
-  );
+  }) =>
+      TextStyle(
+        color: getTextColor(
+          context,
+          primaryColor: primaryColor,
+          textColor: textColor,
+          isPlaceholder: isPlaceholder,
+          enabled: enabled,
+        ),
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+      );
 }
 
 /// Predefined dropdown configurations for common use cases

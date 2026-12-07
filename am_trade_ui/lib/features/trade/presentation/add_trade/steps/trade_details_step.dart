@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:am_design_system/am_design_system.dart';
 
 import '../../../../../shared/core/ui/components/trade/derivative_card.dart';
 import '../../../../../shared/core/ui/components/trade/direction_status_selector.dart';
@@ -96,7 +97,8 @@ class TradeDetailsStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width > 1200;
-    final isTablet = MediaQuery.of(context).size.width > 600 && MediaQuery.of(context).size.width <= 1200;
+    final isTablet = MediaQuery.of(context).size.width > 600 &&
+        MediaQuery.of(context).size.width <= 1200;
     final isWeb = isDesktop || isTablet;
     final isMobile = !isWeb;
 
@@ -221,12 +223,14 @@ class TradeDetailsStep extends StatelessWidget {
   }
 
   Future<void> _selectExpiryDate(BuildContext context) async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: expiryDate ?? DateTime.now(),
+    final picked = await CompactDateRangePickerDialog.showSingleDate(
+      context,
+      initialDate: expiryDate,
+      accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
+      title: 'Expiry Date',
     );
-    if (date != null) onExpiryDateSelected(date);
+    if (picked != null) onExpiryDateSelected(picked);
   }
 }

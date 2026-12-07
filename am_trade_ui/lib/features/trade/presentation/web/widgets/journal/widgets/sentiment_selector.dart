@@ -47,7 +47,7 @@ class SentimentSelector extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: data['color'] as Color? ?? colors.textPrimary,
+                      color: colors.textPrimary,
                       fontWeight: FontWeight.w500,
                       fontSize: AppTypeScale.md,
                       height: 1.2,

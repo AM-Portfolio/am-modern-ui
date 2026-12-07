@@ -287,19 +287,10 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
           start: DateTime.now().subtract(const Duration(days: 365)),
           end: DateTime.now(),
         );
-    final picked = await showDialog<DateTimeRange>(
-      context: context,
-      barrierDismissible: true,
-      builder: (context) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(context).colorScheme.copyWith(
-                primary: ModuleColors.trade,
-              ),
-        ),
-        child: CompactDateRangePickerDialog(
-          initialDateRange: initial,
-        ),
-      ),
+    final picked = await CompactDateRangePickerDialog.show(
+      context,
+      initialDateRange: initial,
+      accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
     );
     if (picked == null || !mounted) return;
     setState(() => _dateRange = picked);

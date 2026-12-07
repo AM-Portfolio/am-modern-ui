@@ -418,7 +418,16 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
         title: 'Unified',
         subtitle: 'Trade Dashboard',
         icon: Icons.view_quilt_outlined,
-        page: const TradeUnifiedViewPage(),
+        page: (_currentPortfolioId == null || _currentPortfolioId == 'all')
+            ? PortfolioSelectionPrompt(
+                title: 'Unified',
+                icon: Icons.view_quilt_outlined,
+                onViewPortfolioList: () => _swipeController.navigateTo(0),
+              )
+            : TradeUnifiedViewPage(
+                key: ValueKey('unified_$_currentPortfolioId'),
+                portfolioId: _currentPortfolioId!,
+              ),
         accentColor: ModuleColors.trade,
       ),
       NavigationItem(

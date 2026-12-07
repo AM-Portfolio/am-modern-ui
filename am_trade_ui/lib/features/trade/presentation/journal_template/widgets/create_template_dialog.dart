@@ -123,10 +123,11 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
 
   Widget _buildHeader(BuildContext context) {
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: ModuleColors.trade.withValues(alpha: 0.08),
+        color: accent.withValues(alpha: 0.08),
         border: Border(
           bottom: BorderSide(color: colors.border.withValues(alpha: 0.5)),
         ),
@@ -226,6 +227,32 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
     );
   }
 
+  InputDecoration _dropdownDecoration(
+    BuildContext context, {
+    required Color fillColor,
+    String? labelText,
+    bool isDense = false,
+  }) {
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final enabledBorder = OutlineInputBorder(
+      borderRadius: AppRadii.input,
+      borderSide: BorderSide(color: colors.border.withValues(alpha: 0.4)),
+    );
+    return InputDecoration(
+      labelText: labelText,
+      isDense: isDense,
+      border: enabledBorder,
+      enabledBorder: enabledBorder,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: AppRadii.input,
+        borderSide: BorderSide(color: accent, width: 1.5),
+      ),
+      filled: true,
+      fillColor: fillColor,
+    );
+  }
+
   Widget _buildCategoryDropdown(BuildContext context) {
     final colors = context.colors;
     return Column(
@@ -238,14 +265,17 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
                 color: colors.textPrimary,
               ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         DropdownButtonFormField<JournalTemplateCategory>(
           value: _selectedCategory,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            filled: true,
+          dropdownColor: colors.cardSurface,
+          borderRadius: AppRadii.input,
+          iconEnabledColor: colors.textSecondary,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colors.textPrimary,
+              ),
+          decoration: _dropdownDecoration(
+            context,
             fillColor: colors.cardSurface.withValues(alpha: 0.35),
           ),
           items: JournalTemplateCategory.values.map((category) {
@@ -287,10 +317,17 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
                   _fieldsError = null;
                 });
               },
-              icon: Icon(Icons.add, size: 18, color: ModuleColors.trade),
+              icon: Icon(
+                Icons.add,
+                size: 18,
+                color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+              ),
               label: Text(
                 'Add field',
-                style: TextStyle(color: ModuleColors.trade),
+                style: TextStyle(
+                  color:
+                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                ),
               ),
             ),
           ],
@@ -358,20 +395,23 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 flex: 2,
                 child: DropdownButtonFormField<TemplateFieldType>(
                   value: draft.type,
                   isExpanded: true,
-                  decoration: InputDecoration(
+                  dropdownColor: colors.cardSurface,
+                  borderRadius: AppRadii.input,
+                  iconEnabledColor: colors.textSecondary,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                  decoration: _dropdownDecoration(
+                    context,
+                    fillColor: colors.surface.withValues(alpha: 0.5),
                     labelText: 'Type',
                     isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    filled: true,
-                    fillColor: colors.surface.withValues(alpha: 0.5),
                   ),
                   items: _v1FieldTypes
                       .map(
@@ -413,20 +453,24 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
           const SizedBox(height: 4),
           Align(
             alignment: Alignment.centerLeft,
-            child: FilterChip(
-              label: const Text('Required'),
-              selected: draft.required,
-              onSelected: (selected) {
-                setState(() => draft.required = selected);
+            child: Builder(
+              builder: (context) {
+                final accent =
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+                return FilterChip(
+                  label: const Text('Required'),
+                  selected: draft.required,
+                  onSelected: (selected) {
+                    setState(() => draft.required = selected);
+                  },
+                  selectedColor: accent.withValues(alpha: 0.15),
+                  checkmarkColor: accent,
+                  labelStyle: TextStyle(
+                    color: draft.required ? accent : colors.textSecondary,
+                    fontSize: AppTypeScale.sm,
+                  ),
+                );
               },
-              selectedColor: ModuleColors.trade.withValues(alpha: 0.15),
-              checkmarkColor: ModuleColors.trade,
-              labelStyle: TextStyle(
-                color: draft.required
-                    ? ModuleColors.trade
-                    : colors.textSecondary,
-                fontSize: 12,
-              ),
             ),
           ),
         ],
@@ -436,8 +480,9 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
 
   Widget _buildActions(BuildContext context) {
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: colors.cardSurface.withValues(alpha: 0.3),
         border: Border(
@@ -452,11 +497,11 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
             type: AppButtonType.text,
             onPressed: () => Navigator.of(context).pop(),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
           AppButton(
             text: 'Create Template',
             icon: Icons.add,
-            backgroundColor: ModuleColors.trade,
+            backgroundColor: accent,
             onPressed: _createTemplate,
           ),
         ],

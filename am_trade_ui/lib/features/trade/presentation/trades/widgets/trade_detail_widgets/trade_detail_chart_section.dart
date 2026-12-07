@@ -1,157 +1,143 @@
-import 'package:flutter/material.dart';
+import 'package:am_design_system/am_design_system.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+
 import '../../../models/trade_holding_view_model.dart';
 
-class TradeDetailChartSection extends StatefulWidget {
-  final TradeHoldingViewModel trade;
-
+/// Chart card for an individual trade holding.
+///
+/// Renders [LineChart] when real [pricePoints] are provided; otherwise shows a
+/// themed summary of recorded entry/exit/current prices without fabricated data.
+class TradeDetailChartSection extends StatelessWidget {
   const TradeDetailChartSection({
     required this.trade,
+    this.pricePoints,
     super.key,
   });
 
-  @override
-  State<TradeDetailChartSection> createState() => _TradeDetailChartSectionState();
-}
-
-class _TradeDetailChartSectionState extends State<TradeDetailChartSection> {
-  String _selectedRange = '1D';
-  final List<String> _ranges = ['1D', '1W', '1M', '1Y', 'ALL'];
+  final TradeHoldingViewModel trade;
+  final List<FlSpot>? pricePoints;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isProfit = widget.trade.isProfit;
-    
-    // Fallback to a nice blue if it's not strictly profit/loss driven, 
-    // but the mockup uses a beautiful primary color curve.
-    final chartColor = theme.colorScheme.primary;
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final chartColor = trade.isProfit
+        ? colors.marketPositiveIndicator
+        : colors.marketNegativeIndicator;
+    final hasSeries = pricePoints != null && pricePoints!.isNotEmpty;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-      height: 380,
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        0,
+      ),
+      height: 320,
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
-        ),
+        color: colors.cardSurface.withValues(alpha: 0.72),
+        borderRadius: AppRadii.card,
+        border: Border.all(color: colors.border.withValues(alpha: 0.45)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header with filters
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
             child: Row(
               children: [
-                // Ranges
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: _ranges.map((range) {
-                      final isSelected = _selectedRange == range;
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedRange = range),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isSelected ? theme.colorScheme.primaryContainer : Colors.transparent,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            range,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected 
-                                  ? theme.colorScheme.onPrimaryContainer 
-                                  : theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                            ),
-                          ),
+                Icon(Icons.show_chart_rounded, size: 18, color: accent),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    '${trade.displaySymbol} Price Trajectory',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.sectionTitle(compact: true).copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
                         ),
-                      );
-                    }).toList(),
                   ),
-                ),
-                const Spacer(),
-                // Tools
-                IconButton(
-                  icon: const Icon(Icons.candlestick_chart, size: 18),
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                  tooltip: 'Candlesticks',
-                  onPressed: () {},
-                ),
-                IconButton(
-                  icon: const Icon(Icons.fullscreen, size: 18),
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                  tooltip: 'Fullscreen',
-                  onPressed: () {},
                 ),
               ],
             ),
           ),
-          
-          // Chart
+          Divider(height: 1, color: colors.border.withValues(alpha: 0.3)),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 0, left: 0, top: 24, bottom: 0),
-              child: LineChart(
-                LineChartData(
-                  gridData: const FlGridData(
-                    show: false, // Clean look like the mockup
-                  ),
-                  titlesData: const FlTitlesData(
-                    show: false, // Clean look like the mockup
-                  ),
-                  borderData: FlBorderData(show: false),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: _generateDummyData(),
-                      isCurved: true,
-                      color: chartColor, 
-                      barWidth: 3,
-                      isStrokeCapRound: true,
-                      dotData: const FlDotData(show: false),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        gradient: LinearGradient(
-                          colors: [
-                            chartColor.withValues(alpha: 0.3),
-                            chartColor.withValues(alpha: 0.0),
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
+            child: hasSeries
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.md),
+                    child: LineChart(
+                      LineChartData(
+                        gridData: const FlGridData(show: false),
+                        titlesData: const FlTitlesData(show: false),
+                        borderData: FlBorderData(show: false),
+                        lineBarsData: [
+                          LineChartBarData(
+                            spots: pricePoints!,
+                            isCurved: true,
+                            color: chartColor,
+                            barWidth: 3,
+                            isStrokeCapRound: true,
+                            dotData: const FlDotData(show: false),
+                            belowBarData: BarAreaData(
+                              show: true,
+                              gradient: LinearGradient(
+                                colors: [
+                                  chartColor.withValues(alpha: 0.28),
+                                  chartColor.withValues(alpha: 0.0),
+                                ],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
+                  )
+                : Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.candlestick_chart_outlined,
+                            size: 36,
+                            color: colors.textTertiary,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            'Historical intraday chart not loaded',
+                            style: context.text.label().copyWith(
+                                  color: colors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Entry: ${trade.displayEntryPrice}  •  '
+                            'Current: ${trade.displayCurrentPrice}  •  '
+                            'Exit: ${trade.displayExitPrice}',
+                            textAlign: TextAlign.center,
+                            style: context.text.caption().copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
           ),
         ],
       ),
     );
-  }
-
-  List<FlSpot> _generateDummyData() {
-    // Generate a nice looking spline curve data that matches the vibe of the mockup
-    return const [
-      FlSpot(0, 3.5),
-      FlSpot(1, 3.2),
-      FlSpot(2, 2.5),
-      FlSpot(3, 2.8),
-      FlSpot(4, 5.0),
-      FlSpot(5, 7.5),
-      FlSpot(6, 6.0),
-      FlSpot(7, 4.0),
-      FlSpot(8, 4.5),
-      FlSpot(9, 6.0),
-      FlSpot(10, 6.8),
-    ];
   }
 }

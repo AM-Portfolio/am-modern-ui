@@ -205,7 +205,18 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
     );
   }
 
+  Color _contrastOn(Color background, Color preferredFg) {
+    final bgBrightness = ThemeData.estimateBrightnessForColor(background);
+    if (ThemeData.estimateBrightnessForColor(preferredFg) != bgBrightness) {
+      return preferredFg;
+    }
+    return bgBrightness == Brightness.dark ? Colors.white : Colors.black87;
+  }
+
   Widget _buildShell(BuildContext context, JournalCubit cubit) {
+    final accent =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final onAccent = _contrastOn(accent, context.colors.actionPrimaryFg);
     final showFab = _activeTab == _JournalMobileTab.entries && !_composerOpen;
     // Tabs + Log day | Trade journal stay on screen; form/list swaps beneath.
     final content = Column(
@@ -221,8 +232,8 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
             scale: _showFab ? 1.0 : 0.0,
             child: FloatingActionButton.extended(
               onPressed: () => _openComposer(trade: _createTradeMode),
-              backgroundColor: ModuleColors.trade,
-              foregroundColor: context.colors.actionPrimaryFg,
+              backgroundColor: accent,
+              foregroundColor: onAccent,
               icon: Icon(
                 _createTradeMode
                     ? Icons.candlestick_chart_outlined
@@ -264,6 +275,8 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
 
   Widget _buildSubnav(BuildContext context, JournalCubit cubit) {
     final colors = context.colors;
+    final accent =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Material(
       color: colors.surface,
       child: Column(
@@ -289,9 +302,7 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           fontWeight:
                               selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected
-                              ? ModuleColors.trade
-                              : colors.textSecondary,
+                          color: selected ? accent : colors.textSecondary,
                         ),
                   ),
                   selected: selected,
@@ -299,11 +310,11 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                  selectedColor: ModuleColors.trade.withValues(alpha: 0.16),
+                  selectedColor: accent.withValues(alpha: 0.16),
                   backgroundColor: colors.cardSurface,
                   side: BorderSide(
                     color: selected
-                        ? ModuleColors.trade.withValues(alpha: 0.45)
+                        ? accent.withValues(alpha: 0.45)
                         : colors.border.withValues(alpha: 0.4),
                   ),
                   onSelected: (_) async {
@@ -339,7 +350,12 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
           ),
           if (_activeTab == _JournalMobileTab.entries)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.sm + AppSpacing.xs,
+                0,
+                AppSpacing.sm + AppSpacing.xs,
+                AppSpacing.sm,
+              ),
               child: JournalCreateModeToggle(
                 selected: _createTradeMode,
                 onLogDay: () => _openComposer(trade: false),
@@ -365,10 +381,19 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
             if (!mounted) return;
             await _openComposer(trade: true);
             if (!mounted) return;
+            final snackAccent =
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+            final snackFg = _contrastOn(
+              snackAccent,
+              context.colors.actionPrimaryFg,
+            );
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: const Text('Playbook applied — continue below'),
-                backgroundColor: ModuleColors.trade,
+                content: Text(
+                  'Playbook applied — continue below',
+                  style: TextStyle(color: snackFg),
+                ),
+                backgroundColor: snackAccent,
               ),
             );
           },
@@ -407,6 +432,10 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
               onPressed: () => Navigator.pop(ctx, true),
               style: FilledButton.styleFrom(
                 backgroundColor: colors.statusError,
+                foregroundColor: _contrastOn(
+                  colors.statusError,
+                  colors.actionPrimaryFg,
+                ),
               ),
               child: const Text('Delete'),
             ),

@@ -133,11 +133,10 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
   }
 
   Future<void> _pickRange() async {
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+    final picked = await CompactDateRangePickerDialog.show(
+      context,
       initialDateRange: _range,
+      accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
     );
     if (picked == null || !mounted) return;
     setState(() => _range = picked);
@@ -153,9 +152,8 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
       );
       if (result == null || result.files.isEmpty) return;
       final file = result.files.first;
-      String? text = file.bytes != null
-          ? String.fromCharCodes(file.bytes!)
-          : null;
+      String? text =
+          file.bytes != null ? String.fromCharCodes(file.bytes!) : null;
       if (text == null && !kIsWeb && file.path != null) {
         // Path-based read not needed on web; desktop can paste manually.
         text = null;
@@ -177,7 +175,8 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
   Future<void> _import() async {
     final ids = _mergedIds;
     if (ids.isEmpty) {
-      setState(() => _error = 'Select fills and/or paste at least one trade ID');
+      setState(
+          () => _error = 'Select fills and/or paste at least one trade ID');
       return;
     }
     setState(() {
@@ -206,11 +205,21 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final viewport = MediaQuery.sizeOf(context);
+    final maxW = viewport.width - AppSpacing.xxl - AppSpacing.md;
+    final dialogWidth = maxW <= 240.0 ? maxW : maxW.clamp(240.0, 560.0);
+    final maxH = viewport.height * 0.62;
+    final dialogHeight = maxH <= 220.0 ? maxH : maxH.clamp(220.0, 480.0);
     final dateFmt = DateFormat('dd MMM yyyy');
     final mergedCount = _mergedIds.length;
 
     return AlertDialog(
       backgroundColor: colors.cardSurface,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.lg,
+      ),
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -220,7 +229,7 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             'Link portfolio trades as journal stubs',
             style: theme.textTheme.bodySmall?.copyWith(
@@ -230,16 +239,16 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
         ],
       ),
       content: SizedBox(
-        width: 560,
-        height: 480,
+        width: dialogWidth.toDouble(),
+        height: dialogHeight.toDouble(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TabBar(
               controller: _tabs,
-              labelColor: ModuleColors.trade,
+              labelColor: accent,
               unselectedLabelColor: colors.textSecondary,
-              indicatorColor: ModuleColors.trade,
+              indicatorColor: accent,
               tabs: const [
                 Tab(text: 'Browse'),
                 Tab(text: 'Paste / CSV'),
@@ -250,8 +259,8 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
               child: TabBarView(
                 controller: _tabs,
                 children: [
-                  _buildBrowseTab(theme, colors, dateFmt),
-                  _buildPasteTab(theme, colors),
+                  _buildBrowseTab(theme, colors, dateFmt, accent),
+                  _buildPasteTab(theme, colors, accent),
                 ],
               ),
             ),
@@ -283,13 +292,17 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
         FilledButton(
           onPressed: _busy || mergedCount == 0 ? null : _import,
           style: FilledButton.styleFrom(
-            backgroundColor: ModuleColors.trade,
+            backgroundColor: accent,
+            foregroundColor: colors.actionPrimaryFg,
           ),
           child: _busy
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: colors.actionPrimaryFg,
+                  ),
                 )
               : const Text('Create journal stubs'),
         ),
@@ -297,10 +310,18 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
     );
   }
 
+  ButtonStyle _secondaryButtonStyle(AppColorsTheme colors) =>
+      OutlinedButton.styleFrom(
+        foregroundColor: colors.textPrimary,
+        side: BorderSide(color: colors.border),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.button),
+      );
+
   Widget _buildBrowseTab(
     ThemeData theme,
     AppColorsTheme colors,
     DateFormat dateFmt,
+    Color accent,
   ) {
     if (!_canBrowse) {
       return Center(
@@ -328,7 +349,8 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: _busy ? null : _pickRange,
-                icon: const Icon(Icons.date_range, size: 16),
+                style: _secondaryButtonStyle(colors),
+                icon: Icon(Icons.date_range, size: 16, color: accent),
                 label: Text(
                   '${dateFmt.format(_range.start)} – ${dateFmt.format(_range.end)}',
                   overflow: TextOverflow.ellipsis,
@@ -350,7 +372,7 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
             hintText: 'Filter by symbol or trade ID',
             isDense: true,
             prefixIcon: const Icon(Icons.search, size: 18),
-            border: OutlineInputBorder(borderRadius: AppRadii.card),
+            border: OutlineInputBorder(borderRadius: AppRadii.input),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -384,7 +406,7 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
-        Expanded(child: _buildTradeList(theme, colors, filtered)),
+        Expanded(child: _buildTradeList(theme, colors, filtered, accent)),
       ],
     );
   }
@@ -393,6 +415,7 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
     ThemeData theme,
     AppColorsTheme colors,
     List<TradeHoldingViewModel> filtered,
+    Color accent,
   ) {
     if (_loadingTrades) {
       return const Center(child: CircularProgressIndicator(strokeWidth: 2));
@@ -472,7 +495,7 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
                 color: colors.textSecondary,
               ),
             ),
-            activeColor: ModuleColors.trade,
+            activeColor: accent,
             controlAffinity: ListTileControlAffinity.leading,
           );
         },
@@ -480,7 +503,7 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
     );
   }
 
-  Widget _buildPasteTab(ThemeData theme, AppColorsTheme colors) {
+  Widget _buildPasteTab(ThemeData theme, AppColorsTheme colors, Color accent) {
     final count = _pasteIds.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -496,7 +519,8 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
             onPressed: _busy ? null : _pickCsvFile,
-            icon: const Icon(Icons.upload_file, size: 16),
+            style: _secondaryButtonStyle(colors),
+            icon: Icon(Icons.upload_file, size: 16, color: accent),
             label: const Text('Choose CSV file'),
           ),
         ),
@@ -508,8 +532,9 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
             expands: true,
             textAlignVertical: TextAlignVertical.top,
             decoration: InputDecoration(
-              border: OutlineInputBorder(borderRadius: AppRadii.card),
-              hintText: 'trade-id-1\ntrade-id-2\n\nor CSV:\ntradeId,symbol\nt-1,RELIANCE',
+              border: OutlineInputBorder(borderRadius: AppRadii.input),
+              hintText:
+                  'trade-id-1\ntrade-id-2\n\nor CSV:\ntradeId,symbol\nt-1,RELIANCE',
               alignLabelWithHint: true,
             ),
           ),
