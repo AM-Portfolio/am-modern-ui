@@ -112,11 +112,9 @@ class TradeRepositoryImpl implements TradeRepository {
           trade.tradeId,
     }.toList();
     final valuations = <String, TradeValuation>{};
-    const batchSize = 250;
-    for (var offset = 0; offset < ids.length; offset += batchSize) {
-      final batch = ids.skip(offset).take(batchSize).toList();
+    if (ids.isNotEmpty) {
       try {
-        valuations.addAll(await _remoteDataSource.getOpenTradeValuations(batch));
+        valuations.addAll(await _remoteDataSource.getOpenTradeValuations(ids));
       } catch (error) {
         AppLogger.warning('Could not refresh trade valuations: ${error.runtimeType}',
             tag: 'TradeRepository');
