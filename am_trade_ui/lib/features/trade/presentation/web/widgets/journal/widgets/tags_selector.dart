@@ -120,12 +120,15 @@ class TagsSelector extends StatelessWidget {
     List<Map<String, dynamic>> catalog,
     List<String> extras,
   ) async {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final colors = context.colors;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: colors.cardSurface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.lg)),
       ),
       builder: (sheetCtx) {
         return _TagsPickerSheet(
@@ -133,6 +136,7 @@ class TagsSelector extends StatelessWidget {
           extras: extras,
           selectedTags: selectedTags,
           onTagToggled: onTagToggled,
+          accentColor: accent,
         );
       },
     );
@@ -146,12 +150,14 @@ class _TagsPickerSheet extends StatefulWidget {
     required this.extras,
     required this.selectedTags,
     required this.onTagToggled,
+    required this.accentColor,
   });
 
   final List<Map<String, dynamic>> catalog;
   final List<String> extras;
   final Set<String> selectedTags;
   final ValueChanged<String> onTagToggled;
+  final Color accentColor;
 
   @override
   State<_TagsPickerSheet> createState() => _TagsPickerSheetState();
@@ -223,8 +229,7 @@ class _TagsPickerSheetState extends State<_TagsPickerSheet> {
                     Text(
                       '${_selected.length} selected',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: ModuleColorProvider.maybeOf(context) ??
-                            ModuleColors.trade,
+                        color: widget.accentColor,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -237,37 +242,31 @@ class _TagsPickerSheetState extends State<_TagsPickerSheet> {
               child: SingleChildScrollView(
                 controller: scrollController,
                 padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Builder(
-                  builder: (context) {
-                    final sheetAccent = ModuleColorProvider.maybeOf(context) ??
-                        ModuleColors.trade;
-                    return Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: [
-                        ...widget.catalog.map((tagData) {
-                          final tag = tagData['label'] as String;
-                          final color = tagData['color'] as Color;
-                          return AmToggleChip(
-                            label: tag,
-                            selected: _selected.contains(tag),
-                            compact: true,
-                            accentColor: color,
-                            onTap: () => _toggle(tag),
-                          );
-                        }),
-                        ...widget.extras.map(
-                          (tag) => AmToggleChip(
-                            label: tag,
-                            selected: _selected.contains(tag),
-                            compact: true,
-                            accentColor: sheetAccent,
-                            onTap: () => _toggle(tag),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    ...widget.catalog.map((tagData) {
+                      final tag = tagData['label'] as String;
+                      final color = tagData['color'] as Color;
+                      return AmToggleChip(
+                        label: tag,
+                        selected: _selected.contains(tag),
+                        compact: true,
+                        accentColor: color,
+                        onTap: () => _toggle(tag),
+                      );
+                    }),
+                    ...widget.extras.map(
+                      (tag) => AmToggleChip(
+                        label: tag,
+                        selected: _selected.contains(tag),
+                        compact: true,
+                        accentColor: widget.accentColor,
+                        onTap: () => _toggle(tag),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -281,8 +280,7 @@ class _TagsPickerSheetState extends State<_TagsPickerSheet> {
               ),
               child: AppButton(
                 text: 'Done',
-                backgroundColor: ModuleColorProvider.maybeOf(context) ??
-                    ModuleColors.trade,
+                backgroundColor: widget.accentColor,
                 onPressed: () => Navigator.of(context).pop(),
                 height: 44,
               ),

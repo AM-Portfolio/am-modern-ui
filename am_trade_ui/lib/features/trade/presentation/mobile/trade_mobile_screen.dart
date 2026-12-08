@@ -130,8 +130,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         widget.initialView != _selectedView) {
       setState(() => _selectedView = widget.initialView);
     }
-    if (widget.selectedPortfolioId != oldWidget.selectedPortfolioId &&
-        widget.selectedPortfolioId != null) {
+    if (widget.selectedPortfolioId != oldWidget.selectedPortfolioId) {
       _currentPortfolioId = widget.selectedPortfolioId;
       _currentPortfolioName = widget.selectedPortfolioName;
     }
@@ -223,7 +222,9 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
   @override
   Widget build(BuildContext context) {
     final isAddTrade = _selectedView == MobileTradeViewType.addTrade;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final onSurface = context.colors.textPrimary;
+    final accent =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return UnifiedSidebarScaffold(
       module: ModuleType.trade,
@@ -236,7 +237,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
       mobilePillTrailing: isAddTrade
           ? null
           : SyncQuickActionsControl(
-              accentColor: ModuleColors.trade,
+              accentColor: accent,
               iconColor: onSurface,
               actions: buildGlobalAddMenuActions(_handleQuickAdd),
               showSubtitles: false,
@@ -249,28 +250,28 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                 title: 'Portfolios',
                 icon: Icons.account_balance_wallet,
                 isSelected: _selectedView == MobileTradeViewType.portfolios,
-                accentColor: ModuleColors.trade,
+                accentColor: accent,
                 onTap: () => _onViewChanged(MobileTradeViewType.portfolios),
               ),
               SecondarySidebarItem(
                 title: 'Holdings',
                 icon: Icons.dashboard_outlined,
                 isSelected: _selectedView == MobileTradeViewType.holdings,
-                accentColor: ModuleColors.trade,
+                accentColor: accent,
                 onTap: () => _onViewChanged(MobileTradeViewType.holdings),
               ),
               SecondarySidebarItem(
                 title: 'Calendar',
                 icon: Icons.calendar_today_outlined,
                 isSelected: _selectedView == MobileTradeViewType.calendar,
-                accentColor: ModuleColors.trade,
+                accentColor: accent,
                 onTap: () => _onViewChanged(MobileTradeViewType.calendar),
               ),
               SecondarySidebarItem(
                 title: 'Journal',
                 icon: Icons.book_outlined,
                 isSelected: _selectedView == MobileTradeViewType.journal,
-                accentColor: ModuleColors.trade,
+                accentColor: accent,
                 onTap: () => _onViewChanged(MobileTradeViewType.journal),
               ),
               if (ref.watch(tradeMetricsMobileEnabledProvider))
@@ -278,7 +279,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                   title: 'Analysis',
                   icon: Icons.analytics_outlined,
                   isSelected: _selectedView == MobileTradeViewType.analysis,
-                  accentColor: ModuleColors.trade,
+                  accentColor: accent,
                   onTap: () => _onViewChanged(MobileTradeViewType.analysis),
                 ),
             ],
@@ -314,6 +315,11 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
 
   Widget _buildFamilyAwareMobilePicker(List<TradePortfolioViewModel> source) {
     final hub = ref.watch(accountsHubProvider).asData?.value;
+    final familyByPortfolioId = <String, String?>{
+      for (final portfolio in hub?.portfolios ?? const [])
+        if ((portfolio.portfolioId?.trim().isNotEmpty ?? false))
+          portfolio.portfolioId!.trim(): portfolio.familyMemberId,
+    };
     final members = <({String id, String name})>[
       for (final m in hub?.familyMembers ?? const [])
         if ((m.id?.trim().isNotEmpty ?? false))
@@ -328,43 +334,12 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
       members.map((m) => (id: m.id, name: m.name)),
     );
     final filterKey = ref.watch(familyPortfolioFilterProvider);
-    final memberNameById = {for (final m in members) m.id: m.name};
-    final enriched = <TradePortfolioViewModel>[];
-    for (final p in source) {
-      final famId = p.familyMemberId?.trim();
-      final needsName = famId != null &&
-          famId.isNotEmpty &&
-          (p.familyMemberName == null || p.familyMemberName!.trim().isEmpty);
-      enriched.add(
-        needsName ? p.copyWith(familyMemberName: memberNameById[famId]) : p,
-      );
-    }
-    final portfolios = applyFamilyPortfolioFilter<TradePortfolioViewModel>(
-      items: enriched,
-      filterKey: filterKey,
-      showFamilyUi: showFamily,
-      familyMemberIdOf: (p) => p.familyMemberId,
-      familyMemberNameOf: (p) => p.familyMemberName,
-      baseNameOf: (p) => p.name,
-      copyWithName: (p, labeled) => p.copyWith(name: labeled),
-    );
+    final portfolios =
+        _filterTradePortfolios(source, members, filterKey, familyByPortfolioId);
 
     if (portfolios.isEmpty && !showFamily) return const SizedBox.shrink();
 
-    var currentId = _currentPortfolioId;
-    if (currentId != null &&
-        currentId != 'all' &&
-        !portfolios.any((p) => p.id == currentId)) {
-      final fallback = portfolios.isNotEmpty ? portfolios.first : null;
-      currentId = fallback?.id;
-      if (fallback != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _onPortfolioSelected(fallback.id, fallback.name);
-        });
-      }
-    }
-
+    final currentId = _currentPortfolioId;
     final currentName = portfolios
             .where((p) => p.id == currentId)
             .map((p) => p.name)
@@ -383,31 +358,57 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
       members: members,
       onFamilySelected: (key) {
         ref.read(familyPortfolioFilterProvider.notifier).select(key);
-        final next = applyFamilyPortfolioFilter<TradePortfolioViewModel>(
-          items: enriched,
-          filterKey: key,
-          showFamilyUi: showFamily,
-          familyMemberIdOf: (p) => p.familyMemberId,
-          familyMemberNameOf: (p) => p.familyMemberName,
-          baseNameOf: (p) => p.name,
-          copyWithName: (p, labeled) => p.copyWith(name: labeled),
-        );
         final id = _currentPortfolioId;
-        final stillValid =
-            id == null || id == 'all' || next.any((p) => p.id == id);
-        if (!stillValid && next.isNotEmpty) {
-          _onPortfolioSelected(next.first.id, next.first.name);
+        final staysInFamily = id == null ||
+            id == 'all' ||
+            matchesFamilyPortfolioFilter(
+              familyMemberId: portfolios
+                  .where((portfolio) => portfolio.id == id)
+                  .map((portfolio) => portfolio.familyMemberId)
+                  .firstOrNull,
+              filterKey: key,
+            );
+        if (!staysInFamily) {
+          _onPortfolioSelected(
+              'all',
+              allPortfoliosLabel(
+                filterKey: key,
+                memberName: members
+                    .where((member) => member.id == key)
+                    .map((member) => member.name)
+                    .firstOrNull,
+              ));
         }
       },
       layout: FamilyAwarePortfolioPickerLayout.row,
       compact: true,
       currentPortfolioId: currentId,
-      currentPortfolioName: currentName,
+      currentPortfolioName: currentId == 'all'
+          ? allPortfoliosLabel(
+              filterKey: filterKey,
+              memberName: members
+                  .where((member) => member.id == filterKey)
+                  .map((member) => member.name)
+                  .firstOrNull,
+            )
+          : currentName,
       portfolios: portfolios,
-      onPortfolioSelected: _onPortfolioSelected,
+      onPortfolioSelected: (id, name) {
+        if (id == 'all') {
+          setState(() {
+            _currentPortfolioId = 'all';
+            _currentPortfolioName = name;
+            _selectedView = MobileTradeViewType.portfolios;
+          });
+          widget.onPortfolioChanged?.call('all', name);
+          widget.onTabChanged?.call(MobileTradeViewType.portfolios.index);
+          return;
+        }
+        _onPortfolioSelected(id, name);
+      },
       idExtractor: (p) => p.id,
       nameExtractor: (p) => p.name,
-      accentColor: ModuleColors.trade,
+      accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
     );
   }
 
@@ -456,16 +457,17 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         );
 
       case MobileTradeViewType.analysis:
-        if (_currentPortfolioId == null) {
+        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.analysis);
         }
         return TradeAnalysisPage(
           portfolioId: _currentPortfolioId!,
+          portfolioName: _currentPortfolioName,
           embedded: true,
         );
 
       case MobileTradeViewType.addTrade:
-        if (_currentPortfolioId == null) {
+        if (_currentPortfolioId == null || _currentPortfolioId == 'all') {
           return _buildSelectPortfolioPrompt(MobileTradeViewType.addTrade);
         }
         final tradeControllerCubitAsync =
@@ -523,8 +525,31 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
             data: (portfolios) {
               final omsCubit = ref.watch(omsCubitProvider).asData?.value;
               final paper = omsCubit?.state.paperWallet;
+              final hub = ref.watch(accountsHubProvider).asData?.value;
+              final filterKey = ref.watch(familyPortfolioFilterProvider);
+              final members = <({String id, String name})>[
+                for (final member in hub?.familyMembers ?? const [])
+                  if ((member.id?.trim().isNotEmpty ?? false))
+                    (
+                      id: member.id!.trim(),
+                      name: (member.name?.trim().isNotEmpty ?? false)
+                          ? member.name!.trim()
+                          : member.id!.trim(),
+                    ),
+              ];
+              final familyByPortfolioId = <String, String?>{
+                for (final item in hub?.portfolios ?? const [])
+                  if ((item.portfolioId?.trim().isNotEmpty ?? false))
+                    item.portfolioId!.trim(): item.familyMemberId,
+              };
+              final visiblePortfolios = _filterTradePortfolios(
+                mergePaperWallet(portfolios, paper),
+                members,
+                filterKey,
+                familyByPortfolioId,
+              );
               return TradePortfolioDiscoveryTemplate(
-                portfolios: mergePaperWallet(portfolios, paper),
+                portfolios: visiblePortfolios,
                 isLoading: false,
                 hasPaperWallet: paper != null,
                 onPortfolioSelected: (portfolio) {
@@ -546,6 +571,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                       if (service == null) {
                         throw Exception('Portfolio service not ready');
                       }
+
                       final request = PortfolioUpdateRequestDto(
                         name: name,
                         description: desc,
@@ -642,9 +668,10 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                     },
                   );
                   if (confirm == true && mounted) {
-                    final service = ref.read(portfolioServiceProvider).value;
-                    if (service == null) return;
                     try {
+                      final service =
+                          await ref.read(portfolioServiceProvider.future);
+                      if (!mounted) return;
                       await service.deletePortfolio(
                         portfolio.id,
                         deleteTrades: deleteTrades,
@@ -695,68 +722,105 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         },
       );
 
-  /// Build prompt to select a portfolio
-  Widget _buildSelectPortfolioPrompt(MobileTradeViewType viewType) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                switch (viewType) {
-                  MobileTradeViewType.holdings => Icons.dashboard_outlined,
-                  MobileTradeViewType.analysis => Icons.analytics_outlined,
-                  _ => Icons.calendar_today_outlined,
-                },
-                size: 80,
-                color: ModuleColors.trade.withOpacity(0.3),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'No Portfolio Selected',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withOpacity(0.7),
-                      fontWeight: FontWeight.w600,
-                    ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                switch (viewType) {
-                  MobileTradeViewType.holdings =>
-                    'Select a portfolio from the Portfolios tab to view detailed holdings and analytics',
-                  MobileTradeViewType.analysis =>
-                    'Select a portfolio from the Portfolios tab to view metrics and analysis',
-                  _ =>
-                    'Select a portfolio from the Portfolios tab to explore calendar analytics and trade events',
-                },
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withOpacity(0.6),
-                    ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.account_balance_wallet),
-                label: const Text('Browse Portfolios'),
-                style: ElevatedButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                ),
-                onPressed: () {
-                  setState(() {
-                    _selectedView = MobileTradeViewType.portfolios;
-                  });
-                },
-              ),
-            ],
-          ),
-        ),
+  List<TradePortfolioViewModel> _filterTradePortfolios(
+    List<TradePortfolioViewModel> source,
+    List<({String id, String name})> members,
+    String filterKey,
+    Map<String, String?> familyByPortfolioId,
+  ) {
+    final memberNames = {for (final member in members) member.id: member.name};
+    final enriched = source.map((portfolio) {
+      final candidateId =
+          (portfolio.familyMemberId ?? familyByPortfolioId[portfolio.id])
+              ?.trim();
+      final valid = candidateId != null && memberNames.containsKey(candidateId);
+      return portfolio.copyWith(
+        clearFamilyMember: !valid,
+        familyMemberId: valid ? candidateId : null,
+        familyMemberName: valid
+            ? ((portfolio.familyMemberName?.trim().isNotEmpty ?? false)
+                ? portfolio.familyMemberName!.trim()
+                : memberNames[candidateId])
+            : null,
       );
+    }).toList();
+    return applyFamilyPortfolioFilter<TradePortfolioViewModel>(
+      items: enriched,
+      filterKey: filterKey,
+      showFamilyUi: members.isNotEmpty,
+      familyMemberIdOf: (portfolio) => portfolio.familyMemberId,
+      familyMemberNameOf: (portfolio) => portfolio.familyMemberName,
+      baseNameOf: (portfolio) => portfolio.name,
+      copyWithName: (portfolio, name) => portfolio.copyWith(name: name),
+      alwaysKeep: (portfolio) => portfolio.id == 'all',
+    );
+  }
+
+  /// Build prompt to select a portfolio
+  Widget _buildSelectPortfolioPrompt(MobileTradeViewType viewType) {
+    final colors = context.colors;
+    final accent =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              switch (viewType) {
+                MobileTradeViewType.holdings => Icons.dashboard_outlined,
+                MobileTradeViewType.analysis => Icons.analytics_outlined,
+                _ => Icons.calendar_today_outlined,
+              },
+              size: 80,
+              color: accent.withValues(alpha: 0.3),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'No Portfolio Selected',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+            Text(
+              switch (viewType) {
+                MobileTradeViewType.holdings =>
+                  'Select a portfolio from the Portfolios tab to view detailed holdings and analytics',
+                MobileTradeViewType.analysis =>
+                  'Select a portfolio from the Portfolios tab to view metrics and analysis',
+                _ =>
+                  'Select a portfolio from the Portfolios tab to explore calendar analytics and trade events',
+              },
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.account_balance_wallet),
+              label: const Text('Browse Portfolios'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: colors.actionPrimaryFg,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm + AppSpacing.xs,
+                ),
+              ),
+              onPressed: () {
+                setState(() {
+                  _selectedView = MobileTradeViewType.portfolios;
+                });
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

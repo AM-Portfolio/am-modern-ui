@@ -98,7 +98,8 @@ class _AvatarFace extends StatelessWidget {
                 width: 2,
               ),
             ),
-            child: const Icon(Icons.edit_rounded, size: 14, color: Colors.white),
+            child:
+                const Icon(Icons.edit_rounded, size: 14, color: Colors.white),
           ),
         ),
       ],
@@ -139,6 +140,10 @@ class _AvatarFace extends StatelessWidget {
           return Image.network(
             url,
             fit: BoxFit.cover,
+            // Flutter web's image loader can be blocked for cross-origin
+            // provider photos (e.g. Google). Fall back to a plain HTML image
+            // there, so the photo still shows instead of silent initials.
+            webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
             errorBuilder: (_, __, ___) => _initials(context),
           );
         }

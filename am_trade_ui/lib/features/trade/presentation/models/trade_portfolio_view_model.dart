@@ -15,6 +15,7 @@ class TradePortfolioViewModel {
     this.isPaper = false,
     this.familyMemberId,
     this.familyMemberName,
+    this.isLiveSummaryLoading = false,
     // Trade metrics
     this.totalTrades = 0,
     this.netProfitLoss,
@@ -26,28 +27,31 @@ class TradePortfolioViewModel {
   });
 
   /// Factory from domain entity
-  factory TradePortfolioViewModel.fromEntity(TradePortfolio entity) => TradePortfolioViewModel(
-    id: entity.id,
-    name: entity.name,
-    ownerId: entity.ownerId,
-    totalValue: (entity.totalValue != null && entity.totalValue != 0.0) 
-        ? entity.totalValue! 
-        : (entity.netProfitLoss ?? 0.0),
-    totalGainLoss: entity.totalGainLoss ?? 0.0,
-    totalGainLossPercentage: entity.totalGainLossPercentage ?? 0.0,
-    holdingsCount: entity.holdingsCount,
-    description: entity.description,
-    lastUpdated: entity.lastUpdated,
-    isPaper: false,
-    // Trade metrics
-    totalTrades: entity.totalTrades,
-    netProfitLoss: entity.netProfitLoss,
-    netProfitLossPercentage: entity.netProfitLossPercentage,
-    winRate: entity.winRate,
-    winningTrades: entity.winningTrades,
-    losingTrades: entity.losingTrades,
-    openPositions: entity.openPositions,
-  );
+  factory TradePortfolioViewModel.fromEntity(TradePortfolio entity) =>
+      TradePortfolioViewModel(
+        id: entity.id,
+        name: entity.name,
+        ownerId: entity.ownerId,
+        familyMemberId: entity.familyMemberId,
+        familyMemberName: entity.familyMemberName,
+        totalValue: (entity.totalValue != null && entity.totalValue != 0.0)
+            ? entity.totalValue!
+            : (entity.netProfitLoss ?? 0.0),
+        totalGainLoss: entity.totalGainLoss ?? 0.0,
+        totalGainLossPercentage: entity.totalGainLossPercentage ?? 0.0,
+        holdingsCount: entity.holdingsCount,
+        description: entity.description,
+        lastUpdated: entity.lastUpdated,
+        isPaper: false,
+        // Trade metrics
+        totalTrades: entity.totalTrades,
+        netProfitLoss: entity.netProfitLoss,
+        netProfitLossPercentage: entity.netProfitLossPercentage,
+        winRate: entity.winRate,
+        winningTrades: entity.winningTrades,
+        losingTrades: entity.losingTrades,
+        openPositions: entity.openPositions,
+      );
 
   final String id;
   final String name;
@@ -61,6 +65,7 @@ class TradePortfolioViewModel {
   final bool isPaper;
   final String? familyMemberId;
   final String? familyMemberName;
+  final bool isLiveSummaryLoading;
 
   // Trade metrics
   final int totalTrades;
@@ -73,14 +78,27 @@ class TradePortfolioViewModel {
 
   /// Computed properties for UI
   String get displayName => name;
-  String get displayValue => '₹${totalValue.toStringAsFixed(2)}';
-  String get displayGainLoss => '₹${totalGainLoss.toStringAsFixed(2)}';
-  String get displayGainLossPercentage => '${totalGainLossPercentage.toStringAsFixed(2)}%';
+  String get displayValue =>
+      isLiveSummaryLoading ? '…' : '₹${totalValue.toStringAsFixed(2)}';
+  String get displayGainLoss =>
+      isLiveSummaryLoading ? '…' : '₹${totalGainLoss.toStringAsFixed(2)}';
+  String get displayGainLossPercentage => isLiveSummaryLoading
+      ? '…'
+      : '${totalGainLossPercentage.toStringAsFixed(2)}%';
   String get displayHoldingsCount => '$holdingsCount holdings';
   bool get isProfit => totalGainLoss >= 0;
 
   // Trade metrics computed properties
   String get displayTotalTrades => '$totalTrades';
+
+  /// Broker demat books have no trade ledger — show holdings count instead of "0".
+  bool get showHoldingsInsteadOfTrades => totalTrades <= 0 && holdingsCount > 0;
+
+  String get activityMetricLabel =>
+      showHoldingsInsteadOfTrades ? 'Holdings' : 'Trades';
+
+  String get displayActivityMetric =>
+      showHoldingsInsteadOfTrades ? '$holdingsCount' : displayTotalTrades;
 
   /// True when at least one closed trade contributed to realized metrics.
   bool get hasClosedTradeSignal =>
@@ -94,12 +112,15 @@ class TradePortfolioViewModel {
   String get displayNetProfitLossPercentage => hasClosedTradeSignal
       ? '${(netProfitLossPercentage ?? 0.0).toStringAsFixed(2)}%'
       : '—';
-  String get displayWinRate => '${((winRate ?? 0.0) * 100).toStringAsFixed(1)}%';
+  String get displayWinRate => isLiveSummaryLoading && !hasClosedTradeSignal
+      ? '…'
+      : '${((winRate ?? 0.0) * 100).toStringAsFixed(1)}%';
   String get displayOpenPositions => '$openPositions';
   String get displayWinLossRecord => '$winningTrades W / $losingTrades L';
   bool get isTradeProfit => (netProfitLoss ?? 0.0) >= 0;
 
-  static List<TradePortfolioViewModel> fromEntityList(List<TradePortfolio> entities) =>
+  static List<TradePortfolioViewModel> fromEntityList(
+          List<TradePortfolio> entities) =>
       entities.map(TradePortfolioViewModel.fromEntity).toList();
 
   /// Creates a copy of this view model with the specified fields replaced.
@@ -121,11 +142,18 @@ class TradePortfolioViewModel {
     bool? isPaper,
     String? familyMemberId,
     String? familyMemberName,
+    bool clearFamilyMember = false,
+    bool? isLiveSummaryLoading,
   }) =>
       TradePortfolioViewModel(
         id: id,
         name: name ?? this.name,
         ownerId: ownerId,
+        familyMemberId:
+            clearFamilyMember ? null : familyMemberId ?? this.familyMemberId,
+        familyMemberName: clearFamilyMember
+            ? null
+            : familyMemberName ?? this.familyMemberName,
         totalValue: totalValue ?? this.totalValue,
         totalGainLoss: totalGainLoss ?? this.totalGainLoss,
         totalGainLossPercentage:
@@ -141,25 +169,26 @@ class TradePortfolioViewModel {
         losingTrades: losingTrades,
         openPositions: openPositions,
         isPaper: isPaper ?? this.isPaper,
-        familyMemberId: familyMemberId ?? this.familyMemberId,
-        familyMemberName: familyMemberName ?? this.familyMemberName,
+        isLiveSummaryLoading: isLiveSummaryLoading ?? this.isLiveSummaryLoading,
       );
 }
 
 /// View model for portfolio list
 class TradePortfolioListViewModel {
-  const TradePortfolioListViewModel({required this.portfolios, this.totalCount = 0});
+  const TradePortfolioListViewModel(
+      {required this.portfolios, this.totalCount = 0});
 
   /// Factory from domain entity
-  factory TradePortfolioListViewModel.fromEntity(TradePortfolioList entity) => TradePortfolioListViewModel(
-    portfolios: TradePortfolioViewModel.fromEntityList(entity.portfolios),
-    totalCount: entity.totalCount,
-  );
+  factory TradePortfolioListViewModel.fromEntity(TradePortfolioList entity) =>
+      TradePortfolioListViewModel(
+        portfolios: TradePortfolioViewModel.fromEntityList(entity.portfolios),
+        totalCount: entity.totalCount,
+      );
 
   factory TradePortfolioListViewModel.empty() =>
       TradePortfolioListViewModel(portfolios: []);
 
-    final List<TradePortfolioViewModel> portfolios;
+  final List<TradePortfolioViewModel> portfolios;
   final int totalCount;
 
   /// Computed properties

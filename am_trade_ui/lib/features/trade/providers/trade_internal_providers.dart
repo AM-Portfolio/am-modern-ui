@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:am_common/core/config/config_service.dart';
 import 'package:am_common/core/config/app_config.dart';
+import 'package:am_common/core/telemetry/boot_trace.dart';
 
 import 'package:am_library/am_library.dart';
 import '../internal/data/datasources/trade_remote_data_source.dart';
@@ -14,7 +14,6 @@ import '../internal/domain/entities/trade_summary.dart';
 import '../internal/domain/repositories/trade_repository.dart';
 import 'package:get_it/get_it.dart';
 import 'package:am_common/core/di/network_providers.dart';
-import 'package:am_library/am_library.dart';
 import '../internal/domain/usecases/get_calendar_latest_activity.dart';
 import '../internal/domain/usecases/get_trade_calendar.dart';
 import '../internal/domain/usecases/get_trade_calendar_by_date_range.dart';
@@ -141,6 +140,7 @@ final getCalendarLatestActivityProvider =
 /// Invalidates trade data providers so the next watch triggers fresh API calls.
 void invalidateTradeData(WidgetRef ref) {
   ref.invalidate(tradeRepositoryProvider);
+  ref.invalidate(portfolioOverviewDataSourceProvider);
   ref.invalidate(tradePortfoliosProvider);
   ref.invalidate(tradePortfoliosStreamProvider);
 }
@@ -152,7 +152,8 @@ final tradePortfoliosProvider = FutureProvider<TradePortfolioList>((ref) async {
 });
 
 /// Provider for trade holdings
-final tradeHoldingsProvider = FutureProvider.family<TradeHoldings, String>((
+final tradeHoldingsProvider =
+    FutureProvider.autoDispose.family<TradeHoldings, String>((
   ref,
   params,
 ) async {
@@ -161,7 +162,8 @@ final tradeHoldingsProvider = FutureProvider.family<TradeHoldings, String>((
 });
 
 /// Provider for trade summary
-final tradeSummaryProvider = FutureProvider.family<TradeSummary, String>((
+final tradeSummaryProvider =
+    FutureProvider.autoDispose.family<TradeSummary, String>((
   ref,
   params,
 ) async {
@@ -170,7 +172,8 @@ final tradeSummaryProvider = FutureProvider.family<TradeSummary, String>((
 });
 
 /// Provider for trade calendar
-final tradeCalendarProvider = FutureProvider.family<TradeCalendar, String>((
+final tradeCalendarProvider =
+    FutureProvider.autoDispose.family<TradeCalendar, String>((
   ref,
   params,
 ) async {
@@ -180,57 +183,102 @@ final tradeCalendarProvider = FutureProvider.family<TradeCalendar, String>((
 });
 
 /// Provider for watching trade holdings (stream) - returns view models.
-/// Emits Trade data immediately; Portfolio 1D overlay is best-effort and timed out.
-final tradeHoldingsStreamProvider =
-    StreamProvider.family<TradeHoldingsViewModel, String>(
-        (ref, portfolioId) async* {
+/// Emits saved Trade rows immediately, then updates open positions with Trade valuations.
+final tradeHoldingsStreamProvider = StreamProvider.autoDispose
+    .family<TradeHoldingsViewModel, String>((ref, portfolioId) async* {
   if (portfolioId.isEmpty) return;
   final useCase = await ref.watch(_getTradeHoldingsProvider.future);
-  await for (final entity in useCase.watch(portfolioId)) {
-    final base = TradeHoldingsViewModel.fromEntity(entity);
-    // Never block the spinner on am-portfolio — show Trade rows first.
-    yield base;
+  final repository = await ref.watch(tradeRepositoryProvider.future);
 
-    try {
-      final overviewDs = await ref
-          .read(portfolioOverviewDataSourceProvider.future)
-          .timeout(const Duration(seconds: 3));
-      final overlays = await overviewDs
-          .getHoldingDayOverlays(portfolioId)
-          .timeout(const Duration(seconds: 4), onTimeout: () => const {});
-      if (overlays.isEmpty) continue;
-
-      final needsOverlay = base.holdings.any((h) => h.todayProfitLoss == null);
-      if (!needsOverlay) continue;
-
-      yield TradeHoldingsViewModel(
-        portfolioId: base.portfolioId,
-        holdings: [
-          for (final h in base.holdings)
-            h.copyWith(
-              todayProfitLoss: h.todayProfitLoss ??
-                  overlays[h.symbol.toUpperCase()]?.todayChange,
-              todayProfitLossPercentage: h.todayProfitLossPercentage ??
-                  overlays[h.symbol.toUpperCase()]?.todayChangePercentage,
-              currentPrice: h.currentPrice ??
-                  overlays[h.symbol.toUpperCase()]?.currentPrice,
-              currentValue: h.currentValue ??
-                  overlays[h.symbol.toUpperCase()]?.currentValue,
-            ),
-        ],
-        totalElements: base.totalElements,
-        totalPages: base.totalPages,
-        currentPage: base.currentPage,
-        hasMore: base.hasMore,
-      );
-    } catch (_) {
-      // Keep base yield — overlay is optional.
-    }
+  // The household selector uses the stable sentinel "all". Build one
+  // holdings collection from every visible trade portfolio so the Holdings
+  // page can render the aggregate instead of showing the portfolio prompt.
+  if (portfolioId == 'all') {
+    final portfolios = await ref.watch(tradePortfoliosProvider.future);
+    final entities = await Future.wait(
+      portfolios.portfolios
+          .map((portfolio) => useCase(portfolio.id)),
+    );
+    final content = entities.expand((entity) => entity.content).toList();
+    if (!ref.mounted) return;
+    yield* _holdingsWithValuations(
+      ref,
+      repository,
+      Stream.value(TradeHoldings(
+        userId: portfolios.userId,
+        portfolioId: 'all',
+        content: content,
+        totalPages: 1,
+        last: true,
+        totalElements: content.length,
+        first: true,
+        size: content.length,
+        numberOfElements: content.length,
+        empty: content.isEmpty,
+      )),
+    );
+    return;
   }
+
+  if (!ref.mounted) return;
+  yield* _holdingsWithValuations(ref, repository, useCase.watch(portfolioId));
 });
 
+Stream<TradeHoldingsViewModel> _holdingsWithValuations(
+  Ref ref,
+  TradeRepository repository,
+  Stream<TradeHoldings> holdings,
+) {
+  final views = StreamController<TradeHoldingsViewModel>();
+  TradeHoldings? latest;
+  TradeHoldings? pending;
+  var updating = false;
+
+  Future<void> refreshValuations() async {
+    if (updating || views.isClosed) return;
+    updating = true;
+    try {
+      while (pending != null && !views.isClosed) {
+        final snapshot = pending!;
+        pending = null;
+        final valuations = await repository.getOpenTradeValuations(snapshot.content);
+        if (views.isClosed || !identical(latest, snapshot) || valuations.isEmpty) continue;
+        views.add(TradeHoldingsViewModel.fromEntity(snapshot.copyWith(content: [
+          for (final trade in snapshot.content)
+            valuations[trade.tradeId]?.applyTo(trade) ?? trade,
+        ])));
+      }
+    } catch (error) {
+      AppLogger.warning('Could not update holdings valuations: ${error.runtimeType}',
+          tag: 'TradeHoldings');
+    } finally {
+      updating = false;
+    }
+  }
+
+  Timer? refreshTimer;
+  final subscription = holdings.listen((snapshot) {
+    latest = snapshot;
+    views.add(TradeHoldingsViewModel.fromEntity(snapshot));
+    pending = snapshot;
+    unawaited(refreshValuations());
+    refreshTimer ??= Timer.periodic(const Duration(seconds: 45), (_) {
+      pending = latest;
+      unawaited(refreshValuations());
+    });
+  }, onError: views.addError);
+
+  ref.onDispose(() {
+    refreshTimer?.cancel();
+    unawaited(subscription.cancel());
+    unawaited(views.close());
+  });
+  return views.stream;
+}
+
 /// Provider for watching trade summary (stream)
-final tradeSummaryStreamProvider = StreamProvider.family<TradeSummary, String>((
+final tradeSummaryStreamProvider =
+    StreamProvider.autoDispose.family<TradeSummary, String>((
   ref,
   portfolioId,
 ) async* {
@@ -241,17 +289,21 @@ final tradeSummaryStreamProvider = StreamProvider.family<TradeSummary, String>((
 
 /// Provider for watching trade portfolios (stream) - returns view models
 final tradePortfoliosStreamProvider =
-    StreamProvider<List<TradePortfolioViewModel>>((ref) async* {
+    StreamProvider.autoDispose<List<TradePortfolioViewModel>>((ref) async* {
   final useCase = await ref.watch(_getTradePortfoliosProvider.future);
-  yield* useCase
-      .watch()
-      .map((list) => TradePortfolioViewModel.fromEntityList(list.portfolios));
+  var first = true;
+  await for (final list in useCase.watch()) {
+    if (first) {
+      BootTrace.instance.mark('portfolio_list_done');
+      first = false;
+    }
+    yield TradePortfolioViewModel.fromEntityList(list.portfolios);
+  }
 });
 
 /// Provider for watching trade calendar (stream) - returns view models
-final tradeCalendarStreamProvider =
-    StreamProvider.family<TradeCalendarViewModel, String>(
-        (ref, portfolioId) async* {
+final tradeCalendarStreamProvider = StreamProvider.autoDispose
+    .family<TradeCalendarViewModel, String>((ref, portfolioId) async* {
   if (portfolioId.isEmpty) return;
   final useCase = await ref.watch(_getTradeCalendarProvider.future);
   yield* useCase.watch(portfolioId).map(TradeCalendarViewModel.fromEntity);

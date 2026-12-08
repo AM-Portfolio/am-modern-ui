@@ -66,7 +66,11 @@ class EquityHoldingDto {
     this.hasInvestmentCost = false,
     this.hasGainLoss = false,
     this.hasTodayGainLoss = false,
-  });
+    // Whether the API actually supplied a daily percentage. Defaults to a
+    // non-zero value for callers that build the DTO directly.
+    bool? hasTodayGainLossPercentage,
+  }) : hasTodayGainLossPercentage =
+           hasTodayGainLossPercentage ?? todayGainLossPercentage != 0;
 
   /// Create from JSON response
   factory EquityHoldingDto.fromJson(Map<String, dynamic> json) =>
@@ -90,7 +94,10 @@ class EquityHoldingDto {
         percentageChange: _parseDoubleOrNull(json['percentageChange']) ?? 0.0,
         hasInvestmentCost: json['investmentCost'] != null,
         hasGainLoss: json['gainLoss'] != null,
-        hasTodayGainLoss: json['todayGainLoss'] != null,
+        hasTodayGainLoss: json['todayGainLoss'] != null ||
+            json['todayGainLossPercentage'] != null ||
+            json['percentageChange'] != null,
+        hasTodayGainLossPercentage: json['todayGainLossPercentage'] != null,
         brokerPortfolios: json['brokerPortfolios'] is List
             ? (json['brokerPortfolios'] as List)
                   .map(
@@ -125,6 +132,7 @@ class EquityHoldingDto {
   final bool hasInvestmentCost;
   final bool hasGainLoss;
   final bool hasTodayGainLoss;
+  final bool hasTodayGainLossPercentage;
 
   /// Helper method to safely parse double values from API
   static double _parseDouble(dynamic value) {

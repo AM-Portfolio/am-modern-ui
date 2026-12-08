@@ -1,9 +1,6 @@
-import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
 import 'package:am_library/am_library.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-/// Portfolio list path used by portfolio module ([PortfolioEndpoints.list]).
-const _portfolioListPath = '/v1/portfolios/list';
 
 bool isDemoPortfolioEntry({String? kind, String? name, bool? isDummy}) {
   if (isDummy == true) return true;
@@ -77,18 +74,12 @@ bool parseHasRealPortfolio(dynamic data) {
 /// On API/auth failure the keepAlive link is closed so a later rebuild can retry
 /// (avoids permanently caching `false` from a pre-token race).
 final hasDemoPortfolioProvider = FutureProvider<bool>((ref) async {
-  final keepAliveLink = ref.keepAlive();
   try {
-    final client = await ref.watch(portfolioApiClientProvider.future);
-    final data = await client.get<dynamic>(
-      _portfolioListPath,
-      parser: (raw) => raw,
-    );
+    final data = await ref.watch(dashboardPortfolioListRawProvider.future);
     final hasDemo = parseHasDemoPortfolio(data) && !parseHasRealPortfolio(data);
     AppLogger.info('hasDemoPortfolioProvider → $hasDemo', tag: 'DemoAccount');
     return hasDemo;
   } catch (e, st) {
-    keepAliveLink.close();
     AppLogger.warning(
       'hasDemoPortfolioProvider failed; hiding demo badge (will retry)',
       error: e,

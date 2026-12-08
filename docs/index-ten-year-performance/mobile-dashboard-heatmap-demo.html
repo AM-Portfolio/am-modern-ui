@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Dashboard · Heatmap demo</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #080b0d; color: #f3f6f7; font: 14px system-ui, sans-serif; }
+  main { max-width: 392px; margin: auto; padding: 12px; }
+  main.wide { max-width: 1200px; }
+  .preview { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .panel { min-width: 0; padding: 10px; margin-bottom: 12px; border: 1px solid #30373a; border-radius: 14px; background: #141819; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+  h1, h2 { font-size: 15px; margin: 0; }
+  small { color: #bbc6ca; }
+  button { font: inherit; color: inherit; border: 1px solid #405159; background: #1b292f; border-radius: 8px; padding: 6px 9px; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #53d6ee; outline-offset: 2px; }
+  .strip, .months { overflow-x: auto; scrollbar-color: #53717a #192427; }
+  .strip { display: grid; grid-auto-columns: 100%; grid-auto-flow: column; gap: 6px; touch-action: pan-x pan-y; }
+  .strip { scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .group, .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-content: start; }
+  .wide .grid { grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); }
+  .wide #toggle { display: none; }
+  .tile { min-width: 0; height: 54px; display: grid; align-content: center; gap: 3px; padding: 3px; font-size: 11px; font-weight: 700; background: #112822; border-color: #176352; }
+  .tile span { color: #43e5bb; }
+  .tile.loss { background: #2c2020; border-color: #714247; }
+  .tile.loss span { color: #ff989e; }
+  .pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; }
+  .pager[hidden] { display: none; }
+  #result { min-height: 18px; margin: 0 0 8px; color: #b0c5cb; font-size: 12px; }
+  .matrix { display: flex; min-width: 0; }
+  .months { flex: 1; }
+  .years { flex: 0 0 49px; border-right: 1px solid #405159; }
+  .years div, th, td { height: 32px; text-align: center; font-size: 12px; }
+  .years div { display: grid; place-items: center; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { min-width: 57px; padding: 2px 5px; }
+  td { color: #43e5bb; }
+  td.loss { color: #ff989e; }
+  .years div, td { height: 44px; }
+  .years div:first-child, th { height: 36px; }
+</style>
+<main id="dashboard">
+  <div class="preview"><small>Layout demo · sample data</small><button id="width">Wide preview</button></div>
+  <section class="panel" aria-labelledby="heatmap-title">
+    <header id="heatmap-header">
+      <h1 id="heatmap-title">Heatmap: NIFTY 50</h1>
+      <small>50 stocks</small>
+      <button id="toggle" aria-controls="stocks" aria-expanded="false">⤢ Expand</button>
+    </header>
+    <div id="stocks"></div>
+    <nav class="pager" id="pager" aria-label="Heatmap pages" hidden>
+      <button id="prev" aria-label="Previous page">‹</button>
+      <small id="page"></small>
+      <button id="next" aria-label="Next page">›</button>
+    </nav>
+  </section>
+  <section class="panel" aria-labelledby="monthly-title">
+    <header><h2 id="monthly-title">Historical Monthly Performance</h2></header>
+    <p id="result" role="status">Swipe the tiles or month columns sideways.</p>
+    <div class="matrix">
+      <div class="years" id="years"></div>
+      <div class="months" tabindex="0" aria-label="Scrollable monthly returns"><table id="months"></table></div>
+    </div>
+  </section>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  const symbols = 'HCLTECH KOTAKBANK AXISBANK TECHM APOLLOHOSP TCS HINDUNILVR ASIANPAINT ITC INFY BSE ICICIBANK HDFCLIFE SBIN NESTLEIND INDIGO CIPLA ADANIENT HDFCBANK EICHERMOT HINDALCO BHARTIARTL LT COALINDIA GRASIM SUNPHARMA SBILIFE TMPV MARUTI ADANIPORTS ONGC JSWSTEEL BEL ASIANPAINT2 WIPRO POWERGRID M&M RELIANCE DRREDDY NTPC TATASTEEL BAJFINANCE ULTRACEMCO ETERNAL SHRIRAMFIN JIOFIN BAJAJ-AUTO MAXHEALTH BAJAJFINSV TRENT'.replace('ASIANPAINT2', 'TATACONSUM').split(' ');
+  const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  let expanded = false, wide = false, page = 0, offset = 0;
+  const percent = n => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
+
+  function tile(symbol, i) {
+    const button = document.createElement('button');
+    button.className = 'tile' + (i >= 19 ? ' loss' : '');
+    const value = document.createElement('span');
+    value.textContent = percent(3.91 - i * 0.21);
+    button.append(symbol, value);
+    button.onclick = () => {
+      el('result').textContent = symbol + ' selected · demo stock tap';
+    };
+    return button;
+  }
+
+  function enableDrag(strip) {
+    let start, position, moved = false;
+    strip.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      start = event.clientX;
+      position = strip.scrollLeft;
+      moved = false;
+    });
+    strip.addEventListener('pointermove', event => {
+      if (start === undefined || !event.buttons) return;
+      const delta = event.clientX - start;
+      if (Math.abs(delta) > 5) moved = true;
+      if (moved) strip.scrollLeft = position - delta;
+    });
+    strip.addEventListener('pointerup', () => { start = undefined; });
+    strip.addEventListener('pointerleave', () => { start = undefined; });
+    strip.addEventListener('click', event => {
+      if (moved) { event.preventDefault(); event.stopPropagation(); moved = false; }
+    }, true);
+  }
+
+  function renderHeatmap() {
+    const stocks = el('stocks'), full = wide || expanded;
+    stocks.className = full ? 'grid' : 'strip';
+    stocks.replaceChildren();
+    if (full) {
+      const start = page * 40;
+      stocks.append(...symbols.slice(start, start + 40).map((symbol, i) => tile(symbol, start + i)));
+      stocks.removeAttribute('tabindex');
+    } else {
+      for (let start = 0; start < symbols.length; start += 12) {
+        const group = document.createElement('div');
+        group.className = 'group';
+        group.append(...symbols.slice(start, start + 12).map((symbol, i) => tile(symbol, start + i)));
+        stocks.append(group);
+      }
+      stocks.tabIndex = 0;
+      stocks.scrollLeft = offset;
+    }
+    el('toggle').textContent = expanded ? '⤡ Collapse' : '⤢ Expand';
+    el('toggle').setAttribute('aria-expanded', expanded);
+    el('pager').hidden = !full;
+    el('page').textContent = (page * 40 + 1) + '–' + Math.min((page + 1) * 40, symbols.length) + ' of ' + symbols.length;
+    el('prev').disabled = page === 0;
+    el('next').disabled = (page + 1) * 40 >= symbols.length;
+  }
+
+  function renderMonths() {
+    const years = Array.from({length: 10}, (_, i) => 2026 - i);
+    el('years').innerHTML = '<div>Year</div>' + years.map(year => '<div>' + year + '</div>').join('');
+    el('months').innerHTML = '<thead><tr>' + [...months, 'Year %'].map(month => '<th scope="col">' + month + '</th>').join('') +
+      '</tr></thead><tbody>' + years.map((year, row) => '<tr>' + Array.from({length: 13}, (_, col) => {
+        const n = Math.sin((row + 1) * (col + 3)) * 4;
+        return '<td class="' + (n < 0 ? 'loss' : '') + '">' + percent(n) + '</td>';
+      }).join('') + '</tr>').join('') + '</tbody>';
+  }
+
+  el('toggle').onclick = () => {
+    if (!expanded) offset = el('stocks').scrollLeft;
+    expanded = !expanded;
+    renderHeatmap();
+    if (!expanded && el('heatmap-header').getBoundingClientRect().top < 0) {
+      el('heatmap-header').scrollIntoView({block: 'start'});
+    }
+  };
+  el('prev').onclick = () => { page--; renderHeatmap(); };
+  el('next').onclick = () => { page++; renderHeatmap(); };
+  el('width').onclick = () => {
+    if (!wide && !expanded) offset = el('stocks').scrollLeft;
+    wide = !wide;
+    el('dashboard').classList.toggle('wide', wide);
+    el('width').textContent = wide ? 'Phone preview' : 'Wide preview';
+    renderHeatmap();
+  };
+  enableDrag(el('stocks'));
+  enableDrag(document.querySelector('.months'));
+  renderHeatmap();
+  renderMonths();
+</script>
+</html>

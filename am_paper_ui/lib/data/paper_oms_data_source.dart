@@ -78,14 +78,18 @@ class PaperOmsDataSource {
       'productMode': productMode,
       'amo': amo,
     };
-    if (limitPrice != null && limitPrice.isNotEmpty) body['limitPrice'] = limitPrice;
+    if (limitPrice != null && limitPrice.isNotEmpty)
+      body['limitPrice'] = limitPrice;
     if (triggerPrice != null && triggerPrice.isNotEmpty) {
       body['triggerPrice'] = triggerPrice;
     }
-    if (targetPrice != null && targetPrice.isNotEmpty) body['targetPrice'] = targetPrice;
+    if (targetPrice != null && targetPrice.isNotEmpty)
+      body['targetPrice'] = targetPrice;
     if (stopLoss != null && stopLoss.isNotEmpty) body['stopLoss'] = stopLoss;
-    if (trailJump != null && trailJump.isNotEmpty) body['trailJump'] = trailJump;
-    if (entryType != null && entryType.isNotEmpty) body['entryType'] = entryType;
+    if (trailJump != null && trailJump.isNotEmpty)
+      body['trailJump'] = trailJump;
+    if (entryType != null && entryType.isNotEmpty)
+      body['entryType'] = entryType;
 
     return _apiClient.post<OmsOrder>(
       _uri(_config.ordersResource),
@@ -116,6 +120,27 @@ class PaperOmsDataSource {
   Future<OmsOrder> cancelOrder(String orderId) {
     return _apiClient.post<OmsOrder>(
       _uri(_config.ordersResource, '/$orderId/cancel'),
+      parser: OmsOrder.fromEnvelope,
+    );
+  }
+
+  Future<OmsOrder> updateOrder({
+    required String orderId,
+    required String walletId,
+    required DateTime updatedAt,
+    required String idempotencyKey,
+    String? limitPrice,
+    String? quantity,
+  }) {
+    return _apiClient.patch<OmsOrder>(
+      _uri(_config.ordersResource, '/$orderId'),
+      body: {
+        'walletId': walletId,
+        'updatedAt': updatedAt.toUtc().toIso8601String(),
+        'idempotencyKey': idempotencyKey,
+        if (limitPrice != null) 'limitPrice': limitPrice,
+        if (quantity != null) 'quantity': quantity,
+      },
       parser: OmsOrder.fromEnvelope,
     );
   }

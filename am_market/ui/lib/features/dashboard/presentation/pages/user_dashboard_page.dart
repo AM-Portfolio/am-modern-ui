@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'dart:async'; // Required for Timer-based staggered preloading of background historical base prices
+import 'dart:async';
 import 'package:provider/provider.dart' hide Consumer;
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Provider;
 import 'package:go_router/go_router.dart';
@@ -22,6 +22,27 @@ import '../widgets/dashboard_analysis_heatmap_panel.dart';
 import 'package:am_market_common/services/api_service.dart';
 import 'package:am_market_ui/features/dashboard/presentation/widgets/selected_index_performance_matrix.dart';
 import 'package:am_market_ui/features/equity_insider/providers/equity_insider_provider.dart';
+
+({List<TopMoverStock> gainers, List<TopMoverStock> losers}) rankDashboardMovers(
+    Iterable<TopMoverStock> candidates) {
+  List<TopMoverStock> rank(bool gains) {
+    final rows = candidates.where((row) {
+      final value = row.changePercent;
+      return !row.changeUnavailable &&
+          value.isFinite &&
+          (gains ? value > 0 : value < 0);
+    }).toList()
+      ..sort((a, b) {
+        final order = a.changePercent.compareTo(b.changePercent);
+        return order == 0
+            ? a.symbol.compareTo(b.symbol)
+            : (gains ? -order : order);
+      });
+    return rows.take(5).toList();
+  }
+
+  return (gainers: rank(true), losers: rank(false));
+}
 
 /// User Dashboard page with API-driven features
 class UserDashboardPage extends ConsumerStatefulWidget {
@@ -45,6 +66,36 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   @override
   bool get wantKeepAlive => true;
   late final ApiService _apiService;
+  bool _isDashboardActive = true;
+
+  /// The Market shell keeps this page mounted for fast tab switching. Stop
+  /// dashboard-only polling while another surface (for example Paper) is
+  /// visible; keeping the widget alive must not keep its network work alive.
+  void setDashboardActive(bool active) {
+    if (_isDashboardActive == active) return;
+    _isDashboardActive = active;
+    if (!active) {
+      _moversRefreshTimer?.cancel();
+      _moversRefreshTimer = null;
+      _liveRankTimer?.cancel();
+      _liveRankTimer = null;
+      return;
+    }
+
+    if (mounted && !_moversRequestPending) {
+      unawaited(_loadTopMovers(background: true));
+    }
+    final isOpen = ref.read(marketIsOpenProvider).asData?.value == true;
+    if (isOpen) {
+      _moversRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (!_isDashboardActive) return;
+        _updateLiveRanking();
+        if (!_moversRequestPending) {
+          unawaited(_loadTopMovers(background: true));
+        }
+      });
+    }
+  }
 
   void _onStockTap(String rawSymbol) {
     final symbol = rawSymbol.trim().toUpperCase();
@@ -100,29 +151,66 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   late final AnimationController _popoverAnimationController;
   String _popoverSearchQuery = '';
 
-  // Cache for all timeframe base prices
-  final Map<String, Map<String, double>> allTimeframeBasePrices = {
-    '1D': {}, // Empty, since 1D uses data.pChange directly
-  };
-  bool isLoadingAllTimeframes = false;
-
-  /// [SIP Optimization] Tracks which historical timeframes have been fully loaded and cached in memory.
-  /// Initialized with '1D' because daily calculations are processed in real-time.
-  final Set<String> _loadedTimeframes = {'1D'};
-
-  /// [SIP Optimization] The queue of historical timeframes remaining to be preloaded in the background.
-  final List<String> _preloadingQueue = ['1W', '1M', '3M', '6M', '1Y', '5Y'];
-
-  /// [SIP Optimization] The active timer used to manage the staggered preloading intervals.
-  Timer? _preloadTimer;
-
-  /// [SIP Optimization] Indicates whether a background preloading network request is actively in-flight.
-  bool _isPreloadingActive = false;
   StreamSubscription<Map<String, dynamic>>? _livePriceSubscription;
+  Timer? _moversRefreshTimer;
+  Timer? _liveRankTimer;
+  int _moversRequestId = 0;
+  bool _moversRequestPending = false;
+  bool _showingLiveRanking = false;
+  List<TopMoverStock> _snapshotGainers = [];
+  List<TopMoverStock> _snapshotLosers = [];
+  Map<String, double> _moverRangeBaselines = {};
+  bool _moverBaselinesRequested = false;
 
-  /// Ensures sparkline + SIP preload run once when indices arrive — never from [build].
+  void _onMoversMarketStatus(bool? previous, bool? isOpen) {
+    if (!_isDashboardActive) {
+      _moversRefreshTimer?.cancel();
+      _moversRefreshTimer = null;
+      return;
+    }
+    if (isOpen == null || isOpen == previous) return;
+    _moversRefreshTimer?.cancel();
+    if (isOpen) {
+      if (previous == false) {
+        _moverRangeBaselines = {};
+        _moverBaselinesRequested = false;
+      }
+      if (previous == false && !_moversRequestPending) {
+        unawaited(_loadTopMovers(background: true));
+      }
+      _moversRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        _updateLiveRanking();
+        if (!_moversRequestPending) unawaited(_loadTopMovers(background: true));
+      });
+    } else if (previous == true) {
+      _liveRankTimer?.cancel();
+      ++_moversRequestId;
+      _moversRequestPending = false;
+      // Let the last intraday movers cache entry expire before settling.
+      _moversRefreshTimer = Timer(const Duration(seconds: 31), () {
+        if (!_moversRequestPending) {
+          unawaited(_loadTopMovers(background: true, retryClose: true));
+        }
+      });
+    }
+  }
+
+  /// Ensures visible chart/card history is loaded once when indices arrive.
   bool _dashboardWarmupStarted = false;
   MarketProvider? _marketProvider;
+  bool _desktopIndices = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final desktop = MediaQuery.sizeOf(context).width >= 768;
+    if (_desktopIndices == desktop) return;
+    _desktopIndices = desktop;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final provider = _marketProvider;
+      if (mounted && provider != null) _publishDashboardSurface(provider);
+    });
+  }
 
   void _onMarketProviderChanged() {
     final provider = _marketProvider;
@@ -131,14 +219,78 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     if (_dashboardWarmupStarted) return;
     if (provider.allIndicesData.isEmpty) return;
     _dashboardWarmupStarted = true;
-    _triggerBasePricesLoadingIfNeeded(provider);
+    unawaited(_loadDashboardHistory(provider));
+  }
+
+  Future<void> _loadDashboardHistory(MarketProvider provider,
+      {String? range}) async {
+    final selectedRange = range ?? _selectedTimeframe;
+    final visibleCardSymbols = _desktopIndices
+        ? const <String>[]
+        : provider.allIndicesData
+            .take(12)
+            .map((item) => item.indexSymbol)
+            .toList();
+    final requested = <String>{
+      ...visibleCardSymbols,
+      ...selectedIndicesForChart,
+    };
+    if (requested.isEmpty) return;
+
+    // Shared with _loadHistoricalData: whichever chart load started last owns
+    // the chart state, so an older response cannot overwrite a newer range.
+    final requestId = ++_historyRequestId;
+
+    if (mounted) {
+      setState(() {
+        isLoadingChart = true;
+        chartError = null;
+      });
+    }
+
+    // One on-demand request for the union. The provider caches raw points and
+    // lets chart and sparkline consumers reuse the same response.
+    final history = await provider.loadSharedHistoricalData(
+      requested,
+      selectedRange,
+    );
+    if (!mounted) return;
+    if (requestId == _historyRequestId) {
+      final chartData = <String, List<Map<String, dynamic>>>{};
+      for (final symbol in selectedIndicesForChart) {
+        var points = history[symbol];
+        if (points == null) {
+          for (final entry in history.entries) {
+            if (entry.key.toUpperCase() == symbol.toUpperCase()) {
+              points = entry.value;
+              break;
+            }
+          }
+        }
+        if (points != null && points.isNotEmpty) {
+          chartData[symbol] = points;
+        }
+      }
+      setState(() {
+        if (chartData.isNotEmpty) historicalData = chartData;
+        isLoadingChart = false;
+        chartError = chartData.isEmpty ? 'Failed to load chart data' : null;
+      });
+    }
+    // Sparklines belong to the active range only; a superseded range must not
+    // start its own sparkline load.
+    if (visibleCardSymbols.isNotEmpty && selectedRange == _selectedTimeframe) {
+      unawaited(provider.ensureIndexSparklines(
+        visibleCardSymbols,
+        range: selectedRange,
+      ));
+    }
   }
 
   void _publishDashboardSurface(MarketProvider provider) {
-    final indexSymbols = provider.allIndicesData
-        .take(12)
-        .map((item) => item.indexSymbol)
-        .toList();
+    final roster = PinnedIndicesGrid.uniqueIndices(provider.allIndicesData);
+    final indexSymbols = (_desktopIndices ? roster : roster.take(12))
+        .map((item) => item.indexSymbol);
     final symbols = <String>{
       ...indexSymbols,
       ...selectedIndicesForChart,
@@ -157,257 +309,16 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     ));
   }
 
-  /// [SIP Optimization] Triggers the background preloading process after a 2-second idle delay.
-  /// It targets only the top 6 pinned indices that are visible in the dashboard grid,
-  /// reducing the initial startup network load by 80% (from 30 symbols down to 6).
-  void _triggerBasePricesLoadingIfNeeded(MarketProvider provider) {
-    if (provider.allIndicesData.isEmpty) return;
-
-    final pinnedSymbols =
-        provider.allIndicesData.take(12).map((e) => e.indexSymbol).toList();
-    unawaited(provider.ensureIndexSparklines(
-      pinnedSymbols,
-      range: provider.selectedIndicesTimeframe,
-    ));
-
-    if (_preloadTimer == null && _preloadingQueue.isNotEmpty) {
-      // Delay the start of background fetches by 2.0 seconds. This ensures that
-      // the initial page rendering and main chart data queries complete without contention.
-      _preloadTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted) {
-          _preloadNextInQueue(pinnedSymbols);
-        }
-      });
-    }
-  }
-
-  /// [SIP Optimization] Recursively processes the preloading queue one timeframe at a time.
-  /// Throttles API requests at a 1.5-second interval to prevent server thread exhaustion.
-  Future<void> _preloadNextInQueue(List<String> symbols) async {
-    if (_isPreloadingActive || _preloadingQueue.isEmpty || !mounted) return;
-
-    // Retrieve the next timeframe from the queue
-    final String nextTf = _preloadingQueue.first;
-
-    // If the timeframe has already been loaded via an on-demand priority click, skip it
-    if (_loadedTimeframes.contains(nextTf)) {
-      _preloadingQueue.removeAt(0);
-      _preloadNextInQueue(symbols);
-      return;
-    }
-
-    setState(() {
-      _isPreloadingActive = true;
-    });
-
-    try {
-      // Fetch base prices for the single targeted timeframe
-      await _loadBasePricesForTimeframe(symbols, nextTf);
-      _loadedTimeframes.add(nextTf);
-    } catch (e) {
-      CommonLogger.error('SIP background preloader error for timeframe $nextTf',
-          tag: 'UserDashboardPage', error: e);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isPreloadingActive = false;
-          _preloadingQueue.removeAt(0);
-        });
-
-        // Schedule the next preloading task after a 1.5-second cooling period
-        _preloadTimer = Timer(const Duration(milliseconds: 1500), () {
-          if (mounted) {
-            _preloadNextInQueue(symbols);
-          }
-        });
-      }
-    }
-  }
-
-  /// [SIP Optimization] Executes the actual historical API request for a specific list of symbols and timeframe.
-  Future<void> _loadBasePricesForTimeframe(
-      List<String> symbols, String tf) async {
-    if (symbols.isEmpty) return;
-
-    final now = DateTime.now();
-    DateTime fromDate;
-
-    // Calculate the from-date based on the requested timeframe.
-    // Daily historical timeframes are computed using standard lookback offsets.
-    switch (tf) {
-      case '1W':
-        fromDate = now.subtract(const Duration(days: 7));
-        break;
-      case '1M':
-        fromDate = DateTime(now.year, now.month - 1, now.day);
-        break;
-      case '3M':
-        fromDate = DateTime(now.year, now.month - 3, now.day);
-        break;
-      case '6M':
-        fromDate = DateTime(now.year, now.month - 6, now.day);
-        break;
-      case '1Y':
-        fromDate = DateTime(now.year - 1, now.month, now.day);
-        break;
-      case '5Y':
-        fromDate = DateTime(now.year - 5, now.month, now.day);
-        break;
-      default:
-        fromDate = now.subtract(const Duration(days: 7));
-    }
-
-    DateTime toDate;
-
-    // Calculate the to-date to fetch a small window of data points at the start
-    // of the timeframe to find the reference base price.
-    switch (tf) {
-      case '1W':
-        toDate = fromDate.add(const Duration(days: 3));
-        break;
-      case '1M':
-        toDate = fromDate.add(const Duration(days: 5));
-        break;
-      case '3M':
-        toDate = fromDate.add(const Duration(days: 7));
-        break;
-      case '6M':
-        toDate = fromDate.add(const Duration(days: 7));
-        break;
-      case '1Y':
-        toDate = fromDate.add(const Duration(days: 10));
-        break;
-      case '5Y':
-        toDate = fromDate.add(const Duration(days: 10));
-        break;
-      default:
-        toDate = fromDate.add(const Duration(days: 3));
-    }
-
-    if (toDate.isAfter(now)) {
-      toDate = now;
-    }
-
-    final fromStr = fromDate.toIso8601String().split('T')[0];
-    final toStr = toDate.toIso8601String().split('T')[0];
-
-    // Fetch the historical candles/data points from the api service
-    final history = await _apiService.fetchHistoricalData(
-      symbols: symbols,
-      from: fromStr,
-      to: toStr,
-      interval: '1d',
-      isIndexSymbol: true,
-    );
-
-    final Map<String, double> basePrices = {};
-    if (history.containsKey('data')) {
-      final dataMap = history['data'] as Map<String, dynamic>;
-      dataMap.forEach((sym, val) {
-        if (val is Map && val.containsKey('dataPoints')) {
-          final points = List.from(val['dataPoints']);
-          if (points.isNotEmpty) {
-            // Find the first valid positive close price to use as the historical baseline
-            for (int i = 0; i < points.length; i++) {
-              final point = points[i];
-              final p = point['close'] ?? point['lastPrice'] ?? point['price'];
-              if (p != null && (p as num) > 0) {
-                basePrices[sym] = p.toDouble();
-                break;
-              }
-            }
-          }
-        }
-      });
-    }
-
-    // Cache the base prices in our memory map.
-    // If the map already has entries for other symbols in this timeframe, preserve them.
-    if (allTimeframeBasePrices.containsKey(tf)) {
-      allTimeframeBasePrices[tf]!.addAll(basePrices);
-    } else {
-      allTimeframeBasePrices[tf] = basePrices;
-    }
-
-    // [SIP Optimization] Push newly fetched base prices directly to the MarketProvider cache
-    if (mounted) {
-      context.read<MarketProvider>().updateTimeframeBasePrices(tf, basePrices);
-    }
-  }
-
-  /// [SIP Optimization] Instantly triggers a prioritized, on-demand fetch of a timeframe
-  /// if the user clicks a tab before the background preloader has processed it.
-  /// Temporarily pauses the background preloader timer to avoid network queue congestion.
-  Future<void> _loadTimeframeOnDemand(List<String> symbols, String tf) async {
-    // If all target symbols are already cached for this timeframe, exit early
-    final cachedForTf = allTimeframeBasePrices[tf] ?? {};
-    final bool allCached = symbols.every((sym) => cachedForTf.containsKey(sym));
-    if (allCached) {
-      _loadedTimeframes.add(tf);
-      // [SIP Optimization] Ensure the MarketProvider is in sync with our local cache when bypassing fetch
-      if (mounted) {
-        context
-            .read<MarketProvider>()
-            .updateTimeframeBasePrices(tf, cachedForTf);
-      }
-      return;
-    }
-
-    // Pause the active staggered background preloader timer
-    _preloadTimer?.cancel();
-
-    try {
-      // Perform the priority fetch for the requested symbols
-      await _loadBasePricesForTimeframe(symbols, tf);
-      if (!mounted) return;
-
-      // If we fetched the main pinned symbols, mark this timeframe as loaded for them
-      final pinnedSymbols = context
-          .read<MarketProvider>()
-          .allIndicesData
-          .take(6)
-          .map((e) => e.indexSymbol)
-          .toSet();
-      final bool containsAllPinned =
-          symbols.every((sym) => pinnedSymbols.contains(sym));
-      if (containsAllPinned) {
-        _loadedTimeframes.add(tf);
-        _preloadingQueue.remove(tf);
-      }
-    } catch (e) {
-      CommonLogger.error('On-demand priority load error for timeframe $tf',
-          tag: 'UserDashboardPage', error: e);
-    } finally {
-      if (mounted) {
-        setState(() {});
-
-        // Resume the staggered background preloading queue for remaining timeframes after a 1.5s delay
-        if (_preloadingQueue.isNotEmpty) {
-          final provider = context.read<MarketProvider>();
-          final pinnedList = provider.allIndicesData
-              .take(6)
-              .map((e) => e.indexSymbol)
-              .toList();
-          _preloadTimer = Timer(const Duration(milliseconds: 1500), () {
-            if (mounted) {
-              _preloadNextInQueue(pinnedList);
-            }
-          });
-        }
-      }
-    }
-  }
-
   String get _selectedTimeframe => ref.read(appTimeFrameProvider).code;
 
   void _onGlobalTimeFrameChanged(String tf, MarketProvider provider) {
-    provider.setIndicesTimeframe(tf);
-    _loadHistoricalData();
+    unawaited(provider.setIndicesTimeframe(tf).then((_) {
+      // A newer selection may have replaced this one while the baseline loaded.
+      if (mounted && tf == _selectedTimeframe) {
+        unawaited(_loadDashboardHistory(provider, range: tf));
+      }
+    }));
     _loadTopMovers();
-    final pinnedSymbols =
-        provider.allIndicesData.take(12).map((e) => e.indexSymbol).toList();
-    unawaited(provider.ensureIndexSparklines(pinnedSymbols, range: tf));
-    _loadTimeframeOnDemand(pinnedSymbols.take(6).toList(), tf);
   }
 
   /// Opens the All Indices panel (from the app bar chip on mobile).
@@ -421,23 +332,12 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     }
   }
 
-  /// [SIP Optimization] Opens the desktop drawer and lazy-loads the base prices
-  /// for the remaining 24 non-pinned indices for the current timeframe so they display correct percentages.
   void _openDrawer() {
     setState(() {
       _isDrawerVisible = true;
       _drawerBlocksHits = true;
     });
     _drawerController.forward();
-
-    // Fetch base prices for all 30 indices on-demand. Since this only requests 1 timeframe,
-    // it is very lightweight and runs only when the user explicitly opens the drawer.
-    final provider = context.read<MarketProvider>();
-    final allSymbols = [
-      ...provider.allIndicesData.map((e) => e.indexSymbol),
-      ...provider.globalIndicesData.map((e) => e.indexSymbol),
-    ];
-    _loadTimeframeOnDemand(allSymbols, _selectedTimeframe);
   }
 
   void _closeDrawer() {
@@ -450,16 +350,8 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     _drawerController.reverse();
   }
 
-  /// [SIP Optimization] Opens the mobile bottom sheet and lazy-loads the base prices
-  /// for all indices for the current timeframe so they display correct percentages.
   Future<void> _showMobileAllIndicesBottomSheet(
       BuildContext context, MarketProvider provider) async {
-    final allSymbols = [
-      ...provider.allIndicesData.map((e) => e.indexSymbol),
-      ...provider.globalIndicesData.map((e) => e.indexSymbol),
-    ];
-    _loadTimeframeOnDemand(allSymbols, _selectedTimeframe);
-
     GlobalBottomNavVisibility.pushModalLock();
     try {
       await showModalBottomSheet(
@@ -471,36 +363,28 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
           return ListenableBuilder(
             listenable: provider,
             builder: (context, _) {
-              return Consumer(
-                builder: (context, ref, _) {
-                  final tf = ref.watch(appTimeFrameProvider).code;
-                  return DraggableScrollableSheet(
-                    initialChildSize: 0.75,
-                    minChildSize: 0.4,
-                    maxChildSize: 0.92,
-                    expand: false,
-                    builder: (context, scrollController) =>
-                        AllIndicesBottomSheet(
-                      scrollController: scrollController,
-                      initialTimeframe: tf,
-                      indices: provider.allIndicesData,
-                      globalIndices: provider.globalIndicesData,
-                      availableIndices: provider.availableIndices,
-                      selectedIndexSymbol: selectedIndexForMovers,
-                      onNeedGlobal: () {
-                        if (provider.globalIndicesData.isEmpty) {
-                          provider.loadGlobalIndicesData();
-                        }
-                      },
-                      onIndexSelected: (data) {
-                        if (!provider.isGlobalSymbol(data.indexSymbol)) {
-                          _onDashboardIndexSelected(data);
-                        }
-                        Navigator.pop(context);
-                      },
-                    ),
-                  );
-                },
+              return DraggableScrollableSheet(
+                initialChildSize: 0.92,
+                minChildSize: 0.6,
+                maxChildSize: 0.96,
+                expand: false,
+                builder: (context, scrollController) => AllIndicesBottomSheet(
+                  scrollController: scrollController,
+                  indices: provider.allIndicesData,
+                  globalIndices: provider.globalIndicesData,
+                  selectedIndexSymbol: selectedIndexForMovers,
+                  onNeedGlobal: () {
+                    if (provider.globalIndicesData.isEmpty) {
+                      provider.loadGlobalIndicesData();
+                    }
+                  },
+                  onIndexSelected: (data) {
+                    if (!provider.isGlobalSymbol(data.indexSymbol)) {
+                      _onDashboardIndexSelected(data);
+                    }
+                    Navigator.pop(context);
+                  },
+                ),
               );
             },
           );
@@ -513,13 +397,13 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
 
   @override
   void dispose() {
+    _moversRefreshTimer?.cancel();
+    _liveRankTimer?.cancel();
     // REMOVED: _indicesScrollController.dispose();
-    // [SIP Optimization] Cancel the background preloading timer to prevent memory leaks or state updates after widget disposal.
     _marketProvider?.removeListener(_onMarketProviderChanged);
     _marketProvider = null;
     _livePriceSubscription?.cancel();
     _livePriceSubscription = null;
-    _preloadTimer?.cancel();
     if (_popoverController.isShowing) {
       _popoverController.hide();
     }
@@ -532,6 +416,9 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   void initState() {
     super.initState();
     _apiService = ApiService();
+    ref.listenManual(marketIsOpenProvider, (previous, next) {
+      _onMoversMarketStatus(previous?.asData?.value, next.asData?.value);
+    }, fireImmediately: true);
 
     _drawerController = AnimationController(
       vsync: this,
@@ -563,12 +450,21 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
       provider.selectIndex(selectedIndexForMovers);
       _onMarketProviderChanged();
       _loadTopMovers();
-      _loadHistoricalData();
     });
   }
 
   void _applyLiveMoverUpdates(Map<String, dynamic> quotes) {
-    if (!mounted || quotes.isEmpty) return;
+    if (!mounted ||
+        !_isDashboardActive ||
+        quotes.isEmpty ||
+        ref.read(marketIsOpenProvider).asData?.value != true ||
+        isLoadingMovers) {
+      return;
+    }
+    if (!(_liveRankTimer?.isActive ?? false)) {
+      _liveRankTimer = Timer(const Duration(seconds: 1), _updateLiveRanking);
+    }
+    if (_showingLiveRanking) return;
 
     List<TopMoverStock> update(List<TopMoverStock> items) {
       return items.map((item) {
@@ -581,13 +477,10 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
           return parsed != null && parsed.isFinite ? parsed : null;
         }
 
-        final livePercent = number('changePercent') ?? number('pChange');
-        return item.copyWith(
-          lastPrice: number('lastPrice'),
-          change: number('change'),
-          changePercent: livePercent,
-          changeUnavailable: livePercent == null,
-        );
+        final lastPrice = number('lastPrice');
+        return lastPrice != null && lastPrice > 0
+            ? item.copyWith(lastPrice: lastPrice)
+            : item;
       }).toList();
     }
 
@@ -596,10 +489,7 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     bool changed(List<TopMoverStock> before, List<TopMoverStock> after) {
       if (before.length != after.length) return true;
       for (var i = 0; i < before.length; i++) {
-        if (before[i].lastPrice != after[i].lastPrice ||
-            before[i].change != after[i].change ||
-            before[i].changePercent != after[i].changePercent ||
-            before[i].changeUnavailable != after[i].changeUnavailable) {
+        if (before[i].lastPrice != after[i].lastPrice) {
           return true;
         }
       }
@@ -614,23 +504,123 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     }
   }
 
+  void _updateLiveRanking() {
+    final provider = _marketProvider;
+    if (!mounted ||
+        provider == null ||
+        isLoadingMovers ||
+        ref.read(marketIsOpenProvider).asData?.value != true) {
+      return;
+    }
+    final index = provider.currentIndexData;
+    if (index == null ||
+        index.indexSymbol != selectedIndexForMovers ||
+        index.stocks.isEmpty) {
+      _restoreMoverSnapshot();
+      return;
+    }
+    final cutoff = DateTime.now().subtract(const Duration(minutes: 2));
+    final isDaily = _selectedTimeframe == '1D';
+    final candidates = <String, TopMoverStock>{};
+    for (final stock in index.stocks) {
+      final symbol = stock.symbol.trim().toUpperCase();
+      final quote = provider.getPrice(symbol);
+      final quoteTime = provider.getQuoteTime(symbol);
+      final price = quote?['lastPrice'];
+      final previousClose =
+          isDaily ? (quote?['previousClose']) : _moverRangeBaselines[symbol];
+      if (symbol.isEmpty ||
+          quoteTime == null ||
+          quoteTime.isBefore(cutoff) ||
+          price is! num ||
+          !price.isFinite ||
+          price <= 0 ||
+          previousClose is! num ||
+          !previousClose.isFinite ||
+          previousClose <= 0) {
+        _restoreMoverSnapshot();
+        return;
+      }
+      final change = (price - previousClose).toDouble();
+      candidates[symbol] = TopMoverStock(
+        symbol: symbol,
+        companyName: stock.companyName ?? symbol,
+        lastPrice: price.toDouble(),
+        change: change,
+        changePercent: change / previousClose * 100,
+        volume: 0,
+      );
+    }
+    final expectedCount = RegExp(r'\b(50|100|150|200|250|500)\b')
+        .firstMatch(selectedIndexForMovers)
+        ?.group(1);
+    if ((expectedCount != null &&
+            candidates.length != int.parse(expectedCount)) ||
+        [..._snapshotGainers, ..._snapshotLosers].any(
+          (row) => !candidates.containsKey(row.symbol.trim().toUpperCase()),
+        )) {
+      _restoreMoverSnapshot();
+      return;
+    }
+    final ranked = rankDashboardMovers(candidates.values);
+    setState(() {
+      _showingLiveRanking = true;
+      topGainers = ranked.gainers;
+      topLosers = ranked.losers;
+    });
+  }
+
+  void _restoreMoverSnapshot() {
+    if (!_showingLiveRanking) return;
+    setState(() {
+      _showingLiveRanking = false;
+      topGainers = _snapshotGainers;
+      topLosers = _snapshotLosers;
+    });
+  }
+
   /// Load top gainers and losers for selected index
-  Future<void> _loadTopMovers() async {
-    if (!mounted) return;
+  Future<void> _loadTopMovers({
+    bool background = false,
+    bool retryClose = false,
+  }) async {
+    if (!mounted || !_isDashboardActive) return;
+    final requestId = ++_moversRequestId;
+    final index = selectedIndexForMovers;
+    final range = _selectedTimeframe;
+    _moversRequestPending = true;
 
     setState(() {
-      isLoadingMovers = true;
+      if (!background) {
+        isLoadingMovers = true;
+        _showingLiveRanking = false;
+        _snapshotGainers = [];
+        _snapshotLosers = [];
+        _moverRangeBaselines = {};
+        _moverBaselinesRequested = false;
+        topGainers = [];
+        topLosers = [];
+      }
       moversError = null;
     });
+
+    if (range != '1D' &&
+        !_moverBaselinesRequested &&
+        ref.read(marketIsOpenProvider).asData?.value == true) {
+      _moverBaselinesRequested = true;
+      unawaited(_loadMoverRangeBaselines(index, range, _moverRangeBaselines));
+    }
 
     final sw = Stopwatch()..start();
     try {
       // Unified call for both gainers and losers
-      final unifiedData = await _apiService.fetchMoversUnified(
-        limit: 5,
-        indexSymbol: selectedIndexForMovers,
-        timeFrame: _selectedTimeframe,
-      );
+      final unifiedData = await _apiService
+          .fetchMoversUnified(
+            limit: 5,
+            indexSymbol: index,
+            timeFrame: range,
+          )
+          .timeout(const Duration(seconds: 15));
       sw.stop();
       ProductTelemetry.instance.widgetTiming(
         widget: 'market_top_movers',
@@ -639,7 +629,7 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
         technicalArea: 'market',
       );
 
-      if (!mounted) return;
+      if (!mounted || requestId != _moversRequestId) return;
 
       final gainers = (unifiedData['gainers'] ?? [])
           .map((e) => TopMoverStock.fromJson(e))
@@ -652,8 +642,14 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
       }
 
       setState(() {
-        topGainers = gainers;
-        topLosers = losers;
+        _snapshotGainers = gainers;
+        _snapshotLosers = losers;
+        if (!_showingLiveRanking ||
+            ref.read(marketIsOpenProvider).asData?.value != true) {
+          _showingLiveRanking = false;
+          topGainers = gainers;
+          topLosers = losers;
+        }
         isLoadingMovers = false;
         moversError = null;
       });
@@ -661,6 +657,7 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
       if (provider != null) _publishDashboardSurface(provider);
     } catch (e) {
       sw.stop();
+      if (!mounted || requestId != _moversRequestId) return;
       ProductTelemetry.instance.widgetTiming(
         widget: 'market_top_movers',
         durationMs: sw.elapsedMilliseconds,
@@ -671,10 +668,54 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
       if (!mounted) return;
       setState(() {
         isLoadingMovers = false;
-        moversError = 'Could not load top movers';
+        if (!background || (topGainers.isEmpty && topLosers.isEmpty)) {
+          moversError = 'Could not load top movers';
+        }
       });
       CommonLogger.error('Error loading top movers',
           tag: 'UserDashboardPage', error: e);
+      if (retryClose && ref.read(marketIsOpenProvider).asData?.value == false) {
+        _moversRefreshTimer = Timer(const Duration(seconds: 30), () {
+          if (_moversRequestId == requestId && !_moversRequestPending) {
+            unawaited(_loadTopMovers(background: true));
+          }
+        });
+      }
+    } finally {
+      if (requestId == _moversRequestId) _moversRequestPending = false;
+    }
+  }
+
+  Future<void> _loadMoverRangeBaselines(
+    String index,
+    String range,
+    Map<String, double> baselines,
+  ) async {
+    try {
+      final rows = await _apiService
+          .fetchIndexPerformance(
+            indexSymbol: index,
+            timeFrame: range,
+          )
+          .timeout(const Duration(seconds: 15));
+      if (!mounted ||
+          !identical(baselines, _moverRangeBaselines) ||
+          index != selectedIndexForMovers ||
+          range != _selectedTimeframe) {
+        return;
+      }
+      for (final row in rows) {
+        final symbol = row['symbol']?.toString().trim().toUpperCase();
+        final baseline = double.tryParse('${row['previousClose']}');
+        if (symbol != null &&
+            baseline != null &&
+            baseline.isFinite &&
+            baseline > 0) {
+          baselines[symbol] = baseline;
+        }
+      }
+    } on TimeoutException {
+      // Keep the ranked snapshot while the range baseline is unavailable.
     }
   }
 
@@ -711,7 +752,8 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
 
     final sw = Stopwatch()..start();
     try {
-      final data = await _apiService.fetchHistoryBatch(series, tf);
+      final provider = context.read<MarketProvider>();
+      final data = await provider.loadSharedHistoricalData(series, tf);
       sw.stop();
       ProductTelemetry.instance.widgetTiming(
         widget: 'market_history_chart',
@@ -728,8 +770,9 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
       }
 
       setState(() {
-        historicalData = data;
+        if (data.isNotEmpty) historicalData = data;
         isLoadingChart = false;
+        chartError = data.isEmpty ? 'Failed to load chart data' : null;
       });
     } catch (e) {
       sw.stop();
@@ -1273,7 +1316,6 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
                     marketProvider.loadGlobalIndicesData();
                   }
                 },
-                initialTimeframe: selectedTimeframe,
                 selectedIndexSymbol: selectedIndexForMovers,
                 onIndexSelected: (data) {
                   if (!marketProvider.isGlobalSymbol(data.indexSymbol)) {

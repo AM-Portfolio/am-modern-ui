@@ -16,6 +16,9 @@ class AdvancedHoldingsTable extends StatelessWidget {
     this.onRowTap,
     this.onSymbolTap,
     this.showCostColumns = true,
+    this.showSectorColumn = true,
+    this.showGroupWeightColumn = false,
+    this.groupAccentColor,
   });
 
   final List<AdvancedHoldingRow> holdings;
@@ -26,6 +29,9 @@ class AdvancedHoldingsTable extends StatelessWidget {
   final ValueChanged<AdvancedHoldingRow>? onRowTap;
   final ValueChanged<String>? onSymbolTap;
   final bool showCostColumns;
+  final bool showSectorColumn;
+  final bool showGroupWeightColumn;
+  final Color? groupAccentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -48,12 +54,15 @@ class AdvancedHoldingsTable extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: showGroupWeightColumn ? 9 : 12,
+        ),
         child: Row(
           children: [
             _headerCell(context, 'Symbol', 2, 0),
             _headerCell(context, 'Company', 2, 1),
-            _headerCell(context, 'Sector', 1, 2),
+            if (showSectorColumn) _headerCell(context, 'Sector', 1, 2),
             _headerCell(context, 'Qty', 1, 3, isNumeric: true),
             if (showCostColumns)
               _headerCell(context, 'Avg Price', 1, 4, isNumeric: true),
@@ -64,7 +73,15 @@ class AdvancedHoldingsTable extends StatelessWidget {
               _headerCell(context, 'P&L %', 1, 8, isNumeric: true),
             ],
             _headerCell(context, '1D %', 1, 9, isNumeric: true),
-            _headerCell(context, 'Weight', 1, 10, isNumeric: true),
+            if (showGroupWeightColumn)
+              _headerCell(context, '% GRP', 1, 11, isNumeric: true),
+            _headerCell(
+              context,
+              showGroupWeightColumn ? '% PF' : 'Weight',
+              1,
+              10,
+              isNumeric: true,
+            ),
           ],
         ),
       );
@@ -81,28 +98,38 @@ class AdvancedHoldingsTable extends StatelessWidget {
     return Expanded(
       flex: flex,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: () => onSort(columnIndex, isSorted ? !sortAscending : true),
-        child: Row(
-          mainAxisAlignment:
-              isNumeric ? MainAxisAlignment.end : MainAxisAlignment.start,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+          child: Row(
+            mainAxisAlignment:
+                isNumeric ? MainAxisAlignment.end : MainAxisAlignment.start,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: isSorted
+                        ? accent
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            if (isSorted)
-              Icon(
-                sortAscending ? Icons.arrow_upward : Icons.arrow_downward,
-                size: 14,
-              ),
-          ],
+              if (isSorted) ...[
+                const SizedBox(width: 2),
+                Icon(
+                  sortAscending ? Icons.arrow_upward : Icons.arrow_downward,
+                  size: 14,
+                  color: accent,
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -119,7 +146,10 @@ class AdvancedHoldingsTable extends StatelessWidget {
     return InkWell(
       onTap: onRowTap != null ? () => onRowTap!(holding) : null,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: showGroupWeightColumn ? 6 : 12,
+        ),
         decoration: BoxDecoration(
           color: index.isEven
               ? theme.colorScheme.surface
@@ -145,18 +175,21 @@ class AdvancedHoldingsTable extends StatelessWidget {
             Expanded(
               flex: 2,
               child: Text(
-                holding.displayCompanyName,
+                holding.hasDistinctCompanyName
+                    ? holding.displayCompanyName
+                    : '—',
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 13),
               ),
             ),
-            Expanded(
-              child: Text(
-                holding.displaySector,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
+            if (showSectorColumn)
+              Expanded(
+                child: Text(
+                  holding.displaySector,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
-            ),
             Expanded(
               child: Text(
                 holding.displayQuantity,
@@ -212,13 +245,29 @@ class AdvancedHoldingsTable extends StatelessWidget {
             Expanded(
               child: Align(
                 alignment: Alignment.centerRight,
-                child: _pnlPctCell(
-                  context,
-                  holding.displayTodayChangePercentage,
-                  holding.isTodayUp,
-                ),
+                child: holding.hasTodayChange
+                    ? _pnlPctCell(
+                        context,
+                        holding.displayTodayChangePercentage,
+                        holding.isTodayUp,
+                      )
+                    : Text(
+                        holding.displayTodayChangePercentage,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.45),
+                        ),
+                      ),
               ),
             ),
+            if (showGroupWeightColumn)
+              Expanded(
+                child: _groupWeightCell(context, holding),
+              ),
             Expanded(
               child: Text(
                 holding.displayWeight,
@@ -233,12 +282,48 @@ class AdvancedHoldingsTable extends StatelessWidget {
     );
   }
 
-  Widget _symbolCell(BuildContext context, AdvancedHoldingRow holding) => Row(
+  Widget _groupWeightCell(BuildContext context, AdvancedHoldingRow holding) {
+    final tint = groupAccentColor ?? accent;
+    final pct = (holding.groupWeight ?? 0).clamp(0.0, 100.0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          holding.displayGroupWeight,
+          textAlign: TextAlign.right,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: tint,
+          ),
+        ),
+        const SizedBox(height: 3),
+        SizedBox(
+          width: 44,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: LinearProgressIndicator(
+              value: (pct / 100).clamp(0.0, 1.0),
+              minHeight: 3,
+              backgroundColor: tint.withValues(alpha: 0.14),
+              color: tint,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _symbolCell(BuildContext context, AdvancedHoldingRow holding) {
+    final badgeSize = showGroupWeightColumn ? 26.0 : 32.0;
+    return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 32,
-            height: 32,
+            width: badgeSize,
+            height: badgeSize,
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
@@ -289,6 +374,7 @@ class AdvancedHoldingsTable extends StatelessWidget {
           ),
         ],
       );
+  }
 
   Widget _pnlCell(BuildContext context, String value, bool isPositive) => Row(
         mainAxisSize: MainAxisSize.min,

@@ -12,6 +12,10 @@ abstract class TradeControllerRepository {
   /// Emits updates whenever trade data changes
   Stream<List<TradeDetails>> watchTradeDetailsByPortfolio(String portfolioId);
 
+  /// Lightweight mutation signal emitting mutated portfolio IDs (or `'*'`)
+  /// without fetching portfolio trade details.
+  Stream<String> watchPortfolioMutations();
+
   /// Add a new trade
   /// Returns the created trade details with server-generated fields
   Future<TradeDetails> addTrade(TradeDetails tradeDetails);

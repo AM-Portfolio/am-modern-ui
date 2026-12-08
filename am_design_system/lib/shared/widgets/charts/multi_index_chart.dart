@@ -644,6 +644,17 @@ class _MultiIndexChartState extends State<MultiIndexChart>
     final Map<String, double> baselinePrices = {};
     if (!widget.preNormalizedPercent) {
       for (final symbol in _activeIndices) {
+        if (widget.timeFrameCode?.toUpperCase() == '1D') {
+          final livePrice = widget.priceLookup?.call(symbol);
+          final livePct = widget.changePctLookup?.call(symbol);
+          if (livePrice != null &&
+              livePrice > 0 &&
+              livePct != null &&
+              (1 + livePct / 100.0) > 0) {
+            baselinePrices[symbol] = livePrice / (1 + livePct / 100.0);
+            continue;
+          }
+        }
         final data = widget._resolvedHistoricalData[symbol];
         if (data != null && data.isNotEmpty) {
           for (final timestamp in sortedTimestamps) {

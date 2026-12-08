@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../../../internal/domain/entities/journal_entry.dart';
 import '../../../../providers/trade_internal_providers.dart';
 import '../../../../trade_controller_providers.dart';
@@ -48,20 +49,27 @@ class JournalEntryForm extends ConsumerStatefulWidget {
   final JournalCubit cubit;
   final String portfolioId;
   final JournalEntry? entry;
+
   /// When true, form shows its own template CTA (prefer header CTA in layout).
   final bool showTemplateActions;
+
   /// Used when creating a new entry (e.g. DAILY / TRADE_NOTE / SESSION).
   final String? defaultEntryType;
+
   /// Custom notebook folder id when creating from a user folder.
   final String? defaultFolderId;
+
   /// Apply once on create (Playbooks → Log Day).
   final JournalTemplateSelection? initialTemplate;
   final ValueChanged<String>? onCreated;
   final VoidCallback? onBrowseTemplates;
+
   /// Dismiss create mode without saving (Log day flow).
   final VoidCallback? onCancelCreate;
+
   /// Notifies the detail chrome when view ↔ edit toggles (double-click unlock).
   final ValueChanged<bool>? onEditModeChanged;
+
   /// When true, enables mobile-optimized compact selectors and actions.
   final bool compact;
 
@@ -157,7 +165,9 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
     _isEditMode = widget.entry == null;
 
     _titleController = TextEditingController();
-    _quillController = quill.QuillController(document: quill.Document(), selection: const TextSelection.collapsed(offset: 0));
+    _quillController = quill.QuillController(
+        document: quill.Document(),
+        selection: const TextSelection.collapsed(offset: 0));
     _tradeIdController = TextEditingController();
     _urlController = TextEditingController();
     _planningBehaviorController = TextEditingController();
@@ -272,7 +282,7 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
     _entryDate = widget.entry?.entryDate ?? DateTime.now();
 
     final customFields = widget.entry?.customFields ?? {};
-    
+
     _planningBehaviorController.text = customFields['planningBehavior'] ?? '';
     _planningMood = customFields['planningMood'];
     _planningSentiment = customFields['planningSentiment'];
@@ -284,19 +294,24 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
     _endBehaviorController.text = customFields['endBehavior'] ?? '';
     _endMood = customFields['endMood'] ??
         (widget.entry?.behaviorPatternSummaries.isNotEmpty == true
-            ? JournalHelpers.mapMoodFromEntry(widget.entry!.behaviorPatternSummaries.first.mood)
+            ? JournalHelpers.mapMoodFromEntry(
+                widget.entry!.behaviorPatternSummaries.first.mood)
             : null);
     _endSentiment = customFields['endSentiment'] ??
         (widget.entry?.behaviorPatternSummaries.isNotEmpty == true
-            ? JournalHelpers.mapSentimentFromValue(widget.entry!.behaviorPatternSummaries.first.marketSentiment)
+            ? JournalHelpers.mapSentimentFromValue(
+                widget.entry!.behaviorPatternSummaries.first.marketSentiment)
             : null);
 
     _selectedTags.clear();
     if (widget.entry?.behaviorPatternSummaries.isNotEmpty == true) {
-      _selectedTags.addAll(widget.entry!.behaviorPatternSummaries.expand((pattern) => pattern.tags).toSet());
+      _selectedTags.addAll(widget.entry!.behaviorPatternSummaries
+          .expand((pattern) => pattern.tags)
+          .toSet());
     }
 
-    if (widget.entry?.attachments != null && widget.entry!.attachments.isNotEmpty) {
+    if (widget.entry?.attachments != null &&
+        widget.entry!.attachments.isNotEmpty) {
       _imageUrls = widget.entry!.attachments.map((a) => a.fileUrl).toList();
     } else if (widget.entry?.imageUrls != null) {
       _imageUrls = List.from(widget.entry!.imageUrls);
@@ -542,9 +557,9 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
   }
 
   List<TradeMiniReviewRow> get _linkedReviewRows => [
-    for (final id in _relatedTradeIds)
-      if (_reviewRows[id] != null) _reviewRows[id]!,
-  ];
+        for (final id in _relatedTradeIds)
+          if (_reviewRows[id] != null) _reviewRows[id]!,
+      ];
 
   /// Applies a template into the classic journal form (title, Quill body, tags, planning).
   void applyTemplate(JournalTemplateSelection selection) {
@@ -653,27 +668,28 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
   // ---------------------------------------------------------------------------
 
   String _draftFingerprint() => [
-    _titleController.text,
-    _quillController.document.toPlainText(),
-    _planningBehaviorController.text,
-    _midBehaviorController.text,
-    _endBehaviorController.text,
-    _planningMood,
-    _midMood,
-    _endMood,
-    _planningSentiment,
-    _midSentiment,
-    _endSentiment,
-    _entryDate.toIso8601String().split('T').first,
-    _relatedTradeIds.join(','),
-    (_selectedTags.toList()..sort()).join(','),
-    _checklistItems.join(','),
-    (_completedChecklistItems.toList()..sort()).join(','),
-    _answersFromControllers(_fieldControllers).entries
-        .map((e) => '${e.key}=${e.value}')
-        .join('|'),
-    _imageUrls.join(','),
-  ].join('\u241F');
+        _titleController.text,
+        _quillController.document.toPlainText(),
+        _planningBehaviorController.text,
+        _midBehaviorController.text,
+        _endBehaviorController.text,
+        _planningMood,
+        _midMood,
+        _endMood,
+        _planningSentiment,
+        _midSentiment,
+        _endSentiment,
+        _entryDate.toIso8601String().split('T').first,
+        _relatedTradeIds.join(','),
+        (_selectedTags.toList()..sort()).join(','),
+        _checklistItems.join(','),
+        (_completedChecklistItems.toList()..sort()).join(','),
+        _answersFromControllers(_fieldControllers)
+            .entries
+            .map((e) => '${e.key}=${e.value}')
+            .join('|'),
+        _imageUrls.join(','),
+      ].join('\u241F');
 
   bool get _draftHasContent =>
       _titleController.text.trim().isNotEmpty ||
@@ -729,7 +745,8 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
     final fingerprint = _draftFingerprint();
     if (fingerprint == _lastSavedFingerprint) return;
     try {
-      final id = await _persistDayEntry(journalStatus: _autosaveJournalStatus());
+      final id =
+          await _persistDayEntry(journalStatus: _autosaveJournalStatus());
       _draftEntryId = id;
       try {
         await _syncNewAttachments(id);
@@ -755,7 +772,8 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
         await _autosaveFuture;
       } catch (_) {}
       if (_draftFingerprint() == _lastSavedFingerprint) return true;
-      final id = await _persistDayEntry(journalStatus: _autosaveJournalStatus());
+      final id =
+          await _persistDayEntry(journalStatus: _autosaveJournalStatus());
       _draftEntryId = id;
       try {
         await _syncNewAttachments(id);
@@ -957,22 +975,26 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
 
   void _onUrlChanged() {
     final text = _urlController.text.trim();
-    if (text.isNotEmpty && (text.startsWith('http://') || text.startsWith('https://'))) {
+    if (text.isNotEmpty &&
+        (text.startsWith('http://') || text.startsWith('https://'))) {
       setState(() => _urlPreview = text);
     } else {
       setState(() => _urlPreview = null);
     }
   }
 
-  Future<void> _loadTradesForPeriod(DateTime date, TradePeriodType period) async {
+  Future<void> _loadTradesForPeriod(
+      DateTime date, TradePeriodType period) async {
     try {
       DateTime startDate;
       DateTime endDate;
 
       switch (period) {
         case TradePeriodType.daily:
-          final getTradeCalendarByDay = await ref.read(getTradeCalendarByDayProvider.future);
-          final calendar = await getTradeCalendarByDay(widget.portfolioId, date: date);
+          final getTradeCalendarByDay =
+              await ref.read(getTradeCalendarByDayProvider.future);
+          final calendar =
+              await getTradeCalendarByDay(widget.portfolioId, date: date);
           final trades = calendar.allTrades;
           if (mounted) {
             setState(() {
@@ -997,8 +1019,11 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
           break;
 
         case TradePeriodType.monthly:
-          final getTradeCalendarByMonth = await ref.read(getTradeCalendarByMonthProvider.future);
-          final calendar = await getTradeCalendarByMonth(widget.portfolioId, year: date.year,
+          final getTradeCalendarByMonth =
+              await ref.read(getTradeCalendarByMonthProvider.future);
+          final calendar = await getTradeCalendarByMonth(
+            widget.portfolioId,
+            year: date.year,
             month: date.month,
           );
           final trades = calendar.allTrades;
@@ -1016,7 +1041,8 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
       }
 
       // For weekly and yearly, use date range
-      final getTradeCalendarByDateRange = await ref.read(getTradeCalendarByDateRangeProvider.future);
+      final getTradeCalendarByDateRange =
+          await ref.read(getTradeCalendarByDateRangeProvider.future);
       final calendar = await getTradeCalendarByDateRange(
         widget.portfolioId,
         startDate: startDate,
@@ -1051,10 +1077,12 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
 
       try {
         // Load trades by their IDs using the trade controller provider
-        final tradeDetails = await ref.read(tradeDetailsByIdsProvider(_relatedTradeIds).future);
+        final tradeDetails =
+            await ref.read(tradeDetailsByIdsProvider(_relatedTradeIds).future);
 
         // Convert TradeDetails to TradeHoldingViewModel
-        final linkedTrades = tradeDetails.map(TradeHoldingViewModel.fromEntity).toList();
+        final linkedTrades =
+            tradeDetails.map(TradeHoldingViewModel.fromEntity).toList();
 
         // Close loading indicator
         if (mounted) {
@@ -1259,8 +1287,7 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
     final summaries = <BehaviorPatternSummary>[];
 
     // Aggregate all behavior data into one summary
-    final hasAnyData =
-        _planningBehaviorController.text.isNotEmpty ||
+    final hasAnyData = _planningBehaviorController.text.isNotEmpty ||
         _midBehaviorController.text.isNotEmpty ||
         _endBehaviorController.text.isNotEmpty ||
         _planningMood != null ||
@@ -1290,11 +1317,17 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
         : 'Behavior tracking for ${_titleController.text}';
 
     // Use the most recent mood/sentiment (end > mid > planning)
-    final mood = JournalHelpers.getMoodString(_endMood ?? _midMood ?? _planningMood);
-    final sentiment = JournalHelpers.getSentimentValue(_endSentiment ?? _midSentiment ?? _planningSentiment);
+    final mood =
+        JournalHelpers.getMoodString(_endMood ?? _midMood ?? _planningMood);
+    final sentiment = JournalHelpers.getSentimentValue(
+        _endSentiment ?? _midSentiment ?? _planningSentiment);
 
     summaries.add(
-      BehaviorPatternSummary(summary: summary, mood: mood, marketSentiment: sentiment, tags: _selectedTags.toList()),
+      BehaviorPatternSummary(
+          summary: summary,
+          mood: mood,
+          marketSentiment: sentiment,
+          tags: _selectedTags.toList()),
     );
 
     return summaries;
@@ -1320,149 +1353,150 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !_hasUnsavedChanges,
-    onPopInvokedWithResult: (didPop, _) async {
-      if (didPop) return;
-      final leave = await confirmLeaveIfUnsaved();
-      if (leave && mounted && context.mounted) {
-        Navigator.of(context).maybePop();
-      }
-    },
-    child: Form(
-      key: _formKey,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Desktop always Notes | meta (Entry Date / trades on the RIGHT).
-          // Only [compact] mobile stacks. Widths are explicit so sidebar
-          // changes cannot shove the right column off-screen.
-          final useTwoColumn = !widget.compact;
-          final isCompact = widget.compact;
-          final denseTwoCol = useTwoColumn && constraints.maxWidth < 1000;
-          final showSticky = _isEditMode || widget.entry == null;
-          final showDraftLine =
-              showSticky && widget.entry == null && _lastDraftSavedAt != null;
-          final hPad = isCompact ? AppSpacing.md : AppSpacing.md;
-          final vPad = isCompact ? AppSpacing.sm : AppSpacing.md;
+        canPop: !_hasUnsavedChanges,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          final leave = await confirmLeaveIfUnsaved();
+          if (leave && mounted && context.mounted) {
+            Navigator.of(context).maybePop();
+          }
+        },
+        child: Form(
+          key: _formKey,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Desktop always Notes | meta (Entry Date / trades on the RIGHT).
+              // Only [compact] mobile stacks. Widths are explicit so sidebar
+              // changes cannot shove the right column off-screen.
+              final useTwoColumn = !widget.compact;
+              final isCompact = widget.compact;
+              final denseTwoCol = useTwoColumn && constraints.maxWidth < 1000;
+              final showSticky = _isEditMode || widget.entry == null;
+              final showDraftLine = showSticky &&
+                  widget.entry == null &&
+                  _lastDraftSavedAt != null;
+              final hPad = AppSpacing.md;
+              const vPad = AppSpacing.md;
 
-          Widget scrollBody(double bottomInset) {
-            // Use outer pane width — LayoutBuilder inside a vertical
-            // ScrollView can report infinite maxWidth on web.
-            final contentW = constraints.maxWidth.isFinite
-                ? (constraints.maxWidth - hPad * 2).clamp(0.0, double.infinity)
-                : 800.0;
-            final gap = AppSpacing.md;
-            final Widget columns;
-            if (!useTwoColumn || contentW < 520) {
-              columns = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildLeftColumn(context, isCompact: true),
-                  const SizedBox(height: AppSpacing.lg),
-                  _buildRightColumn(isCompact: true),
-                ],
-              );
-            } else {
-              // ~38% meta rail on the RIGHT; Notes take the rest.
-              final rightW = (contentW * 0.38).clamp(180.0, 360.0);
-              final leftW = contentW - rightW - gap;
-              columns = Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: leftW,
-                    child: _buildLeftColumn(
-                      context,
-                      isCompact: denseTwoCol,
+              Widget scrollBody(double bottomInset) {
+                // Use outer pane width — LayoutBuilder inside a vertical
+                // ScrollView can report infinite maxWidth on web.
+                final contentW = constraints.maxWidth.isFinite
+                    ? (constraints.maxWidth - hPad * 2)
+                        .clamp(0.0, double.infinity)
+                    : 800.0;
+                final gap = AppSpacing.md;
+                final Widget columns;
+                if (!useTwoColumn || contentW < 520) {
+                  columns = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildLeftColumn(context, isCompact: true),
+                      const SizedBox(height: AppSpacing.lg),
+                      _buildRightColumn(isCompact: true),
+                    ],
+                  );
+                } else {
+                  // ~38% meta rail on the RIGHT; Notes take the rest.
+                  final rightW = (contentW * 0.38).clamp(180.0, 360.0);
+                  final leftW = contentW - rightW - gap;
+                  columns = Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: leftW,
+                        child: _buildLeftColumn(
+                          context,
+                          isCompact: denseTwoCol,
+                        ),
+                      ),
+                      SizedBox(width: gap),
+                      SizedBox(
+                        width: rightW,
+                        child: _buildRightColumn(isCompact: denseTwoCol),
+                      ),
+                    ],
+                  );
+                }
+
+                return SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(hPad, vPad, hPad, bottomInset),
+                  child: SizedBox(width: contentW, child: columns),
+                );
+              }
+
+              // Column(Expanded + sticky) is correct when the parent height is
+              // tight. AnimatedSwitcher / some embeds pass loose height so the
+              // sticky paints over the last fields — Stack + scroll inset is the
+              // same contract used by template mobile composers.
+              if (!showSticky) {
+                // Existing entry in view mode: double-click / double-tap unlocks edit.
+                // Wrap the scroll body (not a full-screen overlay) so scrolling still works.
+                return GestureDetector(
+                  onDoubleTap: enterEditMode,
+                  child: scrollBody(vPad),
+                );
+              }
+
+              Widget shell(double bottomInset) {
+                return Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: [
+                    Positioned.fill(child: scrollBody(bottomInset)),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _buildStickyActions(context, isCompact: isCompact),
                     ),
+                  ],
+                );
+              }
+
+              // Desktop sticky (also when dense two-col under 1000px).
+              if (!widget.compact) {
+                return shell(
+                  _stickyActionsReserve(
+                    isCompact: denseTwoCol,
+                    navOrKeyboardInset: 0,
+                    showDraftLine: showDraftLine,
                   ),
-                  SizedBox(width: gap),
-                  SizedBox(
-                    width: rightW,
-                    child: _buildRightColumn(isCompact: denseTwoCol),
+                );
+              }
+
+              final navReserveFull =
+                  PlatformConstants.globalBottomNavReserve(context);
+              final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+
+              if (navReserveFull <= 0) {
+                return shell(
+                  _stickyActionsReserve(
+                    isCompact: true,
+                    navOrKeyboardInset: keyboardInset,
+                    showDraftLine: showDraftLine,
                   ),
-                ],
-              );
-            }
+                );
+              }
 
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(hPad, vPad, hPad, bottomInset),
-              child: SizedBox(width: contentW, child: columns),
-            );
-          }
-
-          // Column(Expanded + sticky) is correct when the parent height is
-          // tight. AnimatedSwitcher / some embeds pass loose height so the
-          // sticky paints over the last fields — Stack + scroll inset is the
-          // same contract used by template mobile composers.
-          if (!showSticky) {
-            // Existing entry in view mode: double-click / double-tap unlocks edit.
-            // Wrap the scroll body (not a full-screen overlay) so scrolling still works.
-            return GestureDetector(
-              onDoubleTap: enterEditMode,
-              child: scrollBody(vPad),
-            );
-          }
-
-          Widget shell(double bottomInset) {
-            return Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                Positioned.fill(child: scrollBody(bottomInset)),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: _buildStickyActions(context, isCompact: isCompact),
-                ),
-              ],
-            );
-          }
-
-          // Desktop sticky (also when dense two-col under 1000px).
-          if (!widget.compact) {
-            return shell(
-              _stickyActionsReserve(
-                isCompact: denseTwoCol,
-                navOrKeyboardInset: 0,
-                showDraftLine: showDraftLine,
-              ),
-            );
-          }
-
-          final navReserveFull =
-              PlatformConstants.globalBottomNavReserve(context);
-          final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-
-          if (navReserveFull <= 0) {
-            return shell(
-              _stickyActionsReserve(
-                isCompact: true,
-                navOrKeyboardInset: keyboardInset,
-                showDraftLine: showDraftLine,
-              ),
-            );
-          }
-
-          return ValueListenableBuilder<double>(
-            valueListenable: GlobalBottomNavVisibility.factor,
-            builder: (context, navFactor, _) {
-              final t = navFactor.clamp(0.0, 1.0);
-              final inset = keyboardInset > 0
-                  ? keyboardInset
-                  : navReserveFull * t;
-              return shell(
-                _stickyActionsReserve(
-                  isCompact: true,
-                  navOrKeyboardInset: inset,
-                  showDraftLine: showDraftLine,
-                ),
+              return ValueListenableBuilder<double>(
+                valueListenable: GlobalBottomNavVisibility.factor,
+                builder: (context, navFactor, _) {
+                  final t = navFactor.clamp(0.0, 1.0);
+                  final inset =
+                      keyboardInset > 0 ? keyboardInset : navReserveFull * t;
+                  return shell(
+                    _stickyActionsReserve(
+                      isCompact: true,
+                      navOrKeyboardInset: inset,
+                      showDraftLine: showDraftLine,
+                    ),
+                  );
+                },
               );
             },
-          );
-        },
-      ),
-    ),
-  );
+          ),
+        ),
+      );
 
   Widget _buildStickyActions(BuildContext context, {bool isCompact = false}) {
     final colors = context.colors;
@@ -1497,8 +1531,8 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
                       'Draft saved ${TimeOfDay.fromDateTime(_lastDraftSavedAt!).format(context)}',
                       textAlign: TextAlign.end,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                            color: colors.textSecondary,
+                          ),
                     ),
                   ),
                 JournalFormActions(
@@ -1569,8 +1603,8 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
                   'Draft saved ${TimeOfDay.fromDateTime(_lastDraftSavedAt!).format(context)}',
                   textAlign: TextAlign.end,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colors.textSecondary,
-                  ),
+                        color: colors.textSecondary,
+                      ),
                 ),
               ),
             JournalFormActions(
@@ -1628,8 +1662,7 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
 
   Widget _buildNotesSection(BuildContext context, {required bool isCompact}) {
     final theme = Theme.of(context);
-    final accent =
-        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final hasTemplateChrome = _isEditMode && _appliedTemplateName != null;
     final hasChecklist = _checklistItems.isNotEmpty;
     final hasFields = _templateFields.isNotEmpty;
@@ -1718,16 +1751,14 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
       controller: _quillController,
       readOnly: !_isEditMode,
       // Dedicated Quill box height (checklist is editorLeading above, not inside).
-      minHeight: isCompact
-          ? AppSpacing.xxl * 3 + AppSpacing.md
-          : AppSpacing.xxl * 5,
+      minHeight:
+          isCompact ? AppSpacing.xxl * 3 + AppSpacing.md : AppSpacing.xxl * 5,
       compact: isCompact,
       label: 'Notes',
       required: true,
       header: header,
-      editorLeading: hasChecklist
-          ? _buildChecklistEditor(enabled: _isEditMode)
-          : null,
+      editorLeading:
+          hasChecklist ? _buildChecklistEditor(enabled: _isEditMode) : null,
       footer: footer,
     );
   }
@@ -1770,8 +1801,7 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
 
   Widget _buildChecklistEditor({required bool enabled}) {
     final colors = context.colors;
-    final accent =
-        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1878,8 +1908,7 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
   }
 
   Widget _buildRightColumn({bool isCompact = false}) {
-    final accent =
-        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final sectionGap = isCompact ? AppSpacing.md : AppSpacing.lg;
     // Same chrome as Trade journal / left column — border labels, no white cards.
     return Column(
@@ -1950,73 +1979,76 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
   }
 
   Widget _buildOptionalFields() => OptionalFieldsSection(
-    entryDate: _entryDate,
-    urlController: _urlController,
-    isEditMode: _isEditMode,
-    isUrlExpanded: _isUrlExpanded,
-    urlPreview: _urlPreview,
-    onDateSelect: () async {
-      final date = await showDatePicker(
-        context: context,
-        initialDate: _entryDate,
-        firstDate: DateTime(2000),
-        lastDate: DateTime(2100),
+        entryDate: _entryDate,
+        urlController: _urlController,
+        isEditMode: _isEditMode,
+        isUrlExpanded: _isUrlExpanded,
+        urlPreview: _urlPreview,
+        onDateSelect: () async {
+          final date = await TradeCompactDateRangePickerDialog.showSingleDate(
+            context,
+            initialDate: _entryDate,
+            accentColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+            title: 'Entry Date',
+          );
+          if (date != null) {
+            setState(() {
+              _entryDate = date;
+              _tradeOverviewDate = date;
+              _resetLinksForNewDay();
+            });
+            _loadTradesForPeriod(date, _tradePeriod);
+          }
+        },
+        onToggleUrlExpansion: () =>
+            setState(() => _isUrlExpanded = !_isUrlExpanded),
+        onClearUrl: () {
+          _urlController.clear();
+          setState(() => _urlPreview = null);
+        },
       );
-      if (date != null) {
-        setState(() {
-          _entryDate = date;
-          _tradeOverviewDate = date;
-          _resetLinksForNewDay();
-        });
-        _loadTradesForPeriod(date, _tradePeriod);
-      }
-    },
-    onToggleUrlExpansion: () => setState(() => _isUrlExpanded = !_isUrlExpanded),
-    onClearUrl: () {
-      _urlController.clear();
-      setState(() => _urlPreview = null);
-    },
-  );
 
-  Widget _buildBehaviorTracking({bool isCompact = false}) => BehaviorTrackingSection(
-    planningBehaviorController: _planningBehaviorController,
-    planningMood: _planningMood,
-    planningSentiment: _planningSentiment,
-    midBehaviorController: _midBehaviorController,
-    midMood: _midMood,
-    midSentiment: _midSentiment,
-    endBehaviorController: _endBehaviorController,
-    endMood: _endMood,
-    endSentiment: _endSentiment,
-    onPlanningMoodChanged: (mood) {
-      setState(() => _planningMood = mood);
-      _scheduleAutosave();
-    },
-    onPlanningSentimentChanged: (sentiment) {
-      setState(() => _planningSentiment = sentiment);
-      _scheduleAutosave();
-    },
-    onMidMoodChanged: (mood) {
-      setState(() => _midMood = mood);
-      _scheduleAutosave();
-    },
-    onMidSentimentChanged: (sentiment) {
-      setState(() => _midSentiment = sentiment);
-      _scheduleAutosave();
-    },
-    onEndMoodChanged: (mood) {
-      setState(() => _endMood = mood);
-      _scheduleAutosave();
-    },
-    onEndSentimentChanged: (sentiment) {
-      setState(() => _endSentiment = sentiment);
-      _scheduleAutosave();
-    },
-    selectedTags: _selectedTags,
-    onTagToggled: _toggleTag,
-    isEditMode: _isEditMode,
-    compact: isCompact,
-  );
+  Widget _buildBehaviorTracking({bool isCompact = false}) =>
+      BehaviorTrackingSection(
+        planningBehaviorController: _planningBehaviorController,
+        planningMood: _planningMood,
+        planningSentiment: _planningSentiment,
+        midBehaviorController: _midBehaviorController,
+        midMood: _midMood,
+        midSentiment: _midSentiment,
+        endBehaviorController: _endBehaviorController,
+        endMood: _endMood,
+        endSentiment: _endSentiment,
+        onPlanningMoodChanged: (mood) {
+          setState(() => _planningMood = mood);
+          _scheduleAutosave();
+        },
+        onPlanningSentimentChanged: (sentiment) {
+          setState(() => _planningSentiment = sentiment);
+          _scheduleAutosave();
+        },
+        onMidMoodChanged: (mood) {
+          setState(() => _midMood = mood);
+          _scheduleAutosave();
+        },
+        onMidSentimentChanged: (sentiment) {
+          setState(() => _midSentiment = sentiment);
+          _scheduleAutosave();
+        },
+        onEndMoodChanged: (mood) {
+          setState(() => _endMood = mood);
+          _scheduleAutosave();
+        },
+        onEndSentimentChanged: (sentiment) {
+          setState(() => _endSentiment = sentiment);
+          _scheduleAutosave();
+        },
+        selectedTags: _selectedTags,
+        onTagToggled: _toggleTag,
+        isEditMode: _isEditMode,
+        compact: isCompact,
+      );
 
   void _toggleTag(String tag) {
     setState(() {

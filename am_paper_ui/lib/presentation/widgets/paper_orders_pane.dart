@@ -1,3 +1,4 @@
+import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,6 +8,7 @@ import '../../data/oms_models.dart';
 import '../paper_oms_cubit.dart';
 import '../paper_oms_state.dart';
 import 'paper_order_mobile_card.dart';
+import 'order_ticket/paper_order_ticket_sheet.dart';
 
 enum _OrdersFilter { all, pending, executed, failed }
 
@@ -16,7 +18,7 @@ const _typeOptions = <String>[
   'LIMIT',
   'SUPER',
   'TRAIL',
-  'STOP'
+  'STOP',
 ];
 
 class _OrderRow {
@@ -28,8 +30,10 @@ class _OrderRow {
     required this.qtyLabel,
     required this.price,
     required this.displayStatus,
+    required this.statusBadge,
     required this.time,
     required this.timeLabel,
+    required this.timeLabelShort,
   });
 
   final OmsOrder order;
@@ -39,11 +43,13 @@ class _OrderRow {
   final String qtyLabel;
   final double price;
   final String displayStatus;
+  final String statusBadge;
   final DateTime time;
   final String timeLabel;
+  final String timeLabelShort;
 }
 
-/// Today's paper orders — unified table matching docs/paper-orders-session/order.png.
+/// Today's paper orders — compact chrome matching Orders target UI.
 class PaperOrdersPane extends StatefulWidget {
   const PaperOrdersPane({super.key, this.onReorder});
 
@@ -60,17 +66,72 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
 
   _OrdersFilter _filter = _OrdersFilter.all;
   String _typeFilter = 'ALL';
-  final _search = TextEditingController();
+  String _symbolQuery = '';
   int _pageSize = _defaultPageSize;
   int _page = 0;
 
   @override
+  void initState() {
+    super.initState();
+    OrdersSearchBridge.bind(
+      applySearchQuery: (q) {
+        if (!mounted) return;
+        setState(() {
+          _symbolQuery = q.trim();
+          _resetPage();
+        });
+      },
+      focusOrder: (orderId) {
+        if (!mounted) return;
+        setState(() {
+          _filter = _OrdersFilter.all;
+          _typeFilter = 'ALL';
+          _resetPage();
+        });
+        final state = context.read<PaperOmsCubit>().state;
+        OmsOrder? match;
+        for (final o in state.orders) {
+          if (o.orderId == orderId) {
+            match = o;
+            break;
+          }
+        }
+        if (match != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _showActionsSheet(context, state, match!);
+          });
+        }
+      },
+    );
+  }
+
+  @override
   void dispose() {
-    _search.dispose();
+    OrdersSearchBridge.unbind();
     super.dispose();
   }
 
   void _resetPage() => _page = 0;
+
+  void _syncSearchIndex(List<_OrderRow> rows) {
+    OrdersSearchBridge.updateIndex([
+      for (final r in rows)
+        OrdersSearchIndexEntry(
+          id: r.order.orderId,
+          title: r.symbol,
+          subtitle: '${r.side} ${r.orderType} · ${r.statusBadge}',
+          haystack: [
+            r.symbol,
+            r.side,
+            r.orderType,
+            r.displayStatus,
+            r.statusBadge,
+            r.order.orderId,
+          ].join(' ').toLowerCase(),
+        ),
+    ]);
+  }
 
   List<_OrderRow> _pageSlice(List<_OrderRow> rows) {
     if (rows.isEmpty) return const [];
@@ -93,7 +154,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
       padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
       child: Row(
         children: [
-          Text('${page + 1}/$totalPages · $totalItems', style: labelStyle),
+          Text('${page + 1} / $totalPages', style: labelStyle),
           const Spacer(),
           Text('Rows', style: labelStyle),
           const SizedBox(width: 8),
@@ -139,8 +200,16 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
     );
   }
 
+  static String _statusBadgeFor(OmsOrder o) {
+    if (o.isWorking) return 'Pending';
+    if (o.isFilled) return 'Executed';
+    if (o.isRejected || o.isCancelled) return 'Failed';
+    return o.displayStatus;
+  }
+
   List<_OrderRow> _todayRows(PaperOmsState state) {
     final timeFmt = DateFormat('HH:mm:ss');
+    final shortFmt = DateFormat('h:mm a');
     final today = state.orders.where((o) {
       if (!o.isCreatedToday) return false;
       return o.isFilled || o.isWorking || o.isRejected || o.isCancelled;
@@ -161,16 +230,20 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           qtyLabel: o.qtyDisplayLabel,
           price: o.displayPrice,
           displayStatus: o.displayStatus,
+          statusBadge: _statusBadgeFor(o),
           time: o.createdAtLocal ?? DateTime.fromMillisecondsSinceEpoch(0),
           timeLabel: o.createdAtLocal != null
               ? timeFmt.format(o.createdAtLocal!)
+              : '—',
+          timeLabelShort: o.createdAtLocal != null
+              ? shortFmt.format(o.createdAtLocal!)
               : '—',
         ),
     ];
   }
 
   List<_OrderRow> _applyFilters(List<_OrderRow> rows) {
-    final q = _search.text.trim().toUpperCase();
+    final q = _symbolQuery.trim().toUpperCase();
     return rows.where((r) {
       switch (_filter) {
         case _OrdersFilter.all:
@@ -204,6 +277,20 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
         return colors.marketPositiveIndicator;
       case 'REJECTED':
       case 'CANCELLED':
+        return colors.statusError;
+      default:
+        return colors.textSecondary;
+    }
+  }
+
+  Color _badgeColor(BuildContext context, String badge) {
+    final colors = context.colors;
+    switch (badge) {
+      case 'Pending':
+        return colors.statusWarning;
+      case 'Executed':
+        return colors.marketPositiveIndicator;
+      case 'Failed':
         return colors.statusError;
       default:
         return colors.textSecondary;
@@ -305,37 +392,6 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
     );
   }
 
-  Widget _statChip(BuildContext context, String label, int n,
-      {Color? valueColor}) {
-    final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.divider),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '$label: ',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colors.textSecondary,
-                  ),
-            ),
-            TextSpan(
-              text: '$n',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: valueColor ?? colors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _filterChip(
     BuildContext context, {
     required String label,
@@ -348,18 +404,18 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
     final accent = ModuleColors.market;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: 0.12) : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+          color: selected ? accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: selected ? accent : colors.divider),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (countColor != null) ...[
+            if (countColor != null && !selected) ...[
               Container(
                 width: 6,
                 height: 6,
@@ -369,19 +425,12 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
               const SizedBox(width: 6),
             ],
             Text(
-              label,
+              '$label $count',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? accent : colors.textSecondary,
-                  ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              '$count',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: countColor ??
-                        (selected ? accent : colors.textSecondary),
+                    color: selected
+                        ? Colors.white
+                        : (countColor ?? colors.textSecondary),
                   ),
             ),
           ],
@@ -466,6 +515,98 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
     );
   }
 
+  Future<void> _showActionsSheet(
+    BuildContext context,
+    PaperOmsState state,
+    OmsOrder o,
+  ) async {
+    final busy = state.submitting;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final colors = ctx.colors;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${o.symbol.toUpperCase()} · ${o.side.toUpperCase()}',
+                  style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${o.orderType.toUpperCase()} · ${_statusBadgeFor(o)}',
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                if (o.isWorking)
+                  ListTile(
+                    leading:
+                        Icon(Icons.cancel_outlined, color: colors.statusError),
+                    title: const Text('Cancel'),
+                    enabled: !busy,
+                    onTap: busy
+                        ? null
+                        : () {
+                            Navigator.of(ctx).pop();
+                            context.read<PaperOmsCubit>().cancel(o.orderId);
+                          },
+                  ),
+                if (o.isFilled)
+                  ListTile(
+                    leading: const Icon(Icons.replay),
+                    title: const Text('Re-order'),
+                    enabled: widget.onReorder != null,
+                    onTap: widget.onReorder == null
+                        ? null
+                        : () {
+                            Navigator.of(ctx).pop();
+                            widget.onReorder!(o);
+                          },
+                  ),
+                if (o.isRejected) ...[
+                  ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: const Text('Details'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _showDetails(context, o);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.refresh),
+                    title: const Text('Retry'),
+                    enabled: widget.onReorder != null,
+                    onTap: widget.onReorder == null
+                        ? null
+                        : () {
+                            Navigator.of(ctx).pop();
+                            widget.onReorder!(o);
+                          },
+                  ),
+                ],
+                if (!o.isWorking && !o.isFilled && !o.isRejected)
+                  ListTile(
+                    leading: const Icon(Icons.close),
+                    title: const Text('Close'),
+                    onTap: () => Navigator.of(ctx).pop(),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildTable(
       BuildContext context, PaperOmsState state, List<_OrderRow> items) {
     final fmt = NumberFormat('#,##0.00');
@@ -534,25 +675,42 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
       orderType: r.orderType,
       qtyLabel: r.qtyLabel,
       price: r.price,
-      status: r.displayStatus,
-      timeLabel: r.timeLabel,
-      trailing: _actions(context, state, r),
+      statusBadge: r.statusBadge,
+      statusColor: _badgeColor(context, r.statusBadge),
+      metaStatus: r.displayStatus,
+      timeLabel: r.timeLabelShort,
+      orderId: r.order.orderId,
+      onTap: () => _showActionsSheet(context, state, r.order),
+      enableSwipe: MediaQuery.sizeOf(context).width < 720 && r.order.isWorking,
+      onCancel: () => context.read<PaperOmsCubit>().cancel(r.order.orderId),
+      onEdit: () => _showEditTicket(context, r.order),
+    );
+  }
+
+  Future<void> _showEditTicket(BuildContext context, OmsOrder order) {
+    return showPaperOrderTicketSheet(
+      context: context,
+      symbol: order.symbol,
+      side: order.side,
+      editOrder: order,
+      onSymbolChanged: (_) {},
+      onSideChanged: (_) {},
+      onOrderPlaced: () => context.read<PaperOmsCubit>().refreshBooks(),
     );
   }
 
   Widget _typeDropdown(BuildContext context) {
     final colors = context.colors;
-    final primary = ModuleColors.market;
     return SizedBox(
-      width: 140,
+      width: 118,
       child: CustomDropdown<String>(
         value: _typeFilter,
-        height: 34,
+        height: 32,
         fontSize: 12,
         iconSize: 16,
-        borderRadius: 6,
+        borderRadius: 8,
         isExpanded: true,
-        primaryColor: primary,
+        primaryColor: ModuleColors.market,
         backgroundColor: colors.cardSurface,
         borderColor: colors.divider,
         textColor: colors.textPrimary,
@@ -560,7 +718,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
         items: [
           for (final t in _typeOptions)
             t.toSimpleDropdownItem(
-              text: t == 'ALL' ? 'All Types' : t,
+              text: t == 'ALL' ? 'Type' : t,
               fontSize: 12,
             ),
         ],
@@ -575,37 +733,59 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
     );
   }
 
-  Widget _searchField(BuildContext context) {
+  List<Widget> _filterChips(
+    BuildContext context,
+    int total,
+    int pending,
+    int filled,
+    int failed,
+  ) {
     final colors = context.colors;
-    return SizedBox(
-      width: 220,
-      height: 34,
-      child: TextField(
-        controller: _search,
-        onChanged: (_) => setState(() {
+    return [
+      _filterChip(
+        context,
+        label: 'All',
+        count: total,
+        selected: _filter == _OrdersFilter.all,
+        onTap: () => setState(() {
+          _filter = _OrdersFilter.all;
           _resetPage();
         }),
-        style: Theme.of(context).textTheme.bodySmall,
-        decoration: InputDecoration(
-          hintText: 'Search symbol',
-          isDense: true,
-          prefixIcon: Icon(Icons.search, size: 18, color: colors.textSecondary),
-          prefixIconConstraints:
-              const BoxConstraints(minWidth: 36, minHeight: 34),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide(color: colors.divider),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide(color: ModuleColors.market),
-          ),
-        ),
       ),
-    );
+      _filterChip(
+        context,
+        label: 'Pending',
+        count: pending,
+        countColor: colors.statusWarning,
+        selected: _filter == _OrdersFilter.pending,
+        onTap: () => setState(() {
+          _filter = _OrdersFilter.pending;
+          _resetPage();
+        }),
+      ),
+      _filterChip(
+        context,
+        label: 'Executed',
+        count: filled,
+        countColor: colors.marketPositiveIndicator,
+        selected: _filter == _OrdersFilter.executed,
+        onTap: () => setState(() {
+          _filter = _OrdersFilter.executed;
+          _resetPage();
+        }),
+      ),
+      _filterChip(
+        context,
+        label: 'Failed',
+        count: failed,
+        countColor: colors.statusError,
+        selected: _filter == _OrdersFilter.failed,
+        onTap: () => setState(() {
+          _filter = _OrdersFilter.failed;
+          _resetPage();
+        }),
+      ),
+    ];
   }
 
   @override
@@ -616,6 +796,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
     return BlocBuilder<PaperOmsCubit, PaperOmsState>(
       builder: (context, state) {
         final all = _todayRows(state);
+        _syncSearchIndex(all);
         final pending = all.where((r) => r.order.isWorking).length;
         final filled = all.where((r) => r.order.isFilled).length;
         final failed =
@@ -625,101 +806,53 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
 
         Future<void> refresh() => context.read<PaperOmsCubit>().refreshBooks();
 
+        // No title / refresh — one scrollable row: All…Failed + design-system Type.
         final header = Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Today's orders",
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                        ),
-                        IconButton(
-                          tooltip: 'Refresh',
-                          onPressed: refresh,
-                          icon: const Icon(Icons.refresh, size: 20),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ],
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 0),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                if (pending > 0) ...[
+                  TextButton(
+                    onPressed: state.submitting
+                        ? null
+                        : () =>
+                            context.read<PaperOmsCubit>().cancelAllPending(),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
-                    Text(
-                      'Executed, pending, and failed for today',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-              _statChip(context, 'Total', all.length),
-              const SizedBox(width: 6),
-              _statChip(
-                context,
-                'Filled',
-                filled,
-                valueColor: colors.marketPositiveIndicator,
-              ),
-              const SizedBox(width: 6),
-              _statChip(
-                context,
-                'Working',
-                pending,
-                valueColor: colors.statusWarning,
-              ),
-              if (pending > 0) ...[
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: state.submitting
-                      ? null
-                      : () => context.read<PaperOmsCubit>().cancelAllPending(),
-                  child: const Text('Cancel all'),
-                ),
+                    child: const Text('Cancel all'),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                for (final chip in _filterChips(
+                  context,
+                  all.length,
+                  pending,
+                  filled,
+                  failed,
+                )) ...[
+                  chip,
+                  const SizedBox(width: 8),
+                ],
+                _typeDropdown(context),
+                if (_symbolQuery.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  InputChip(
+                    label: Text(_symbolQuery.toUpperCase()),
+                    onDeleted: () => setState(() {
+                      _symbolQuery = '';
+                      _resetPage();
+                    }),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        );
-
-        final filters = Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-          child: isMobile
-              ? Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    ..._filterChips(
-                        context, all.length, pending, filled, failed),
-                    _searchField(context),
-                    _typeDropdown(context),
-                  ],
-                )
-              : Row(
-                  children: [
-                    for (final chip in _filterChips(
-                      context,
-                      all.length,
-                      pending,
-                      filled,
-                      failed,
-                    )) ...[
-                      chip,
-                      const SizedBox(width: 8),
-                    ],
-                    const Spacer(),
-                    _searchField(context),
-                    const SizedBox(width: 8),
-                    _typeDropdown(context),
-                  ],
-                ),
         );
 
         final empty = Center(
@@ -756,7 +889,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
               padding: const EdgeInsets.only(bottom: 16),
               children: [
                 header,
-                filters,
+                const SizedBox(height: 8),
                 if (filtered.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 32),
@@ -768,7 +901,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: _buildCard(context, state, row),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                   ],
                   _paginationFooter(context, filtered.length),
                 ],
@@ -781,14 +914,14 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header,
-            filters,
+            const SizedBox(height: 8),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: AmAdaptiveTableCardView<_OrderRow>(
                   items: filtered,
                   breakpoint: 720,
-                  spacing: 10,
+                  spacing: 8,
                   emptyWidget: empty,
                   tableBuilder: (ctx, items) => _buildTable(ctx, state, items),
                   cardBuilder: (ctx, r, i) => _buildCard(ctx, state, r),
@@ -799,60 +932,5 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
         );
       },
     );
-  }
-
-  List<Widget> _filterChips(
-    BuildContext context,
-    int total,
-    int pending,
-    int filled,
-    int failed,
-  ) {
-    final colors = context.colors;
-    return [
-      _filterChip(
-        context,
-        label: 'All',
-        count: total,
-        selected: _filter == _OrdersFilter.all,
-        onTap: () => setState(() {
-          _filter = _OrdersFilter.all;
-          _resetPage();
-        }),
-      ),
-      _filterChip(
-        context,
-        label: 'Pending / Working',
-        count: pending,
-        countColor: colors.statusWarning,
-        selected: _filter == _OrdersFilter.pending,
-        onTap: () => setState(() {
-          _filter = _OrdersFilter.pending;
-          _resetPage();
-        }),
-      ),
-      _filterChip(
-        context,
-        label: 'Executed',
-        count: filled,
-        countColor: colors.marketPositiveIndicator,
-        selected: _filter == _OrdersFilter.executed,
-        onTap: () => setState(() {
-          _filter = _OrdersFilter.executed;
-          _resetPage();
-        }),
-      ),
-      _filterChip(
-        context,
-        label: 'Failed / Cancelled',
-        count: failed,
-        countColor: colors.statusError,
-        selected: _filter == _OrdersFilter.failed,
-        onTap: () => setState(() {
-          _filter = _OrdersFilter.failed;
-          _resetPage();
-        }),
-      ),
-    ];
   }
 }

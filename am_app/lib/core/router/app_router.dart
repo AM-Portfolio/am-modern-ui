@@ -206,7 +206,7 @@ GoRouter createAppRouter({
         path: AppRoutes.login,
         pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
-          child: const LoginPage(),
+          child: LoginPage(routeUri: state.uri),
         ),
       ),
       GoRoute(
@@ -283,8 +283,20 @@ GoRouter createAppRouter({
             path: AppRoutes.dashboard,
             builder: (context, state) {
               final userId = _userId(context);
+              final authState = context.read<AuthCubit>().state;
+              final user = authState is Authenticated ? authState.user : null;
               return dashboard.DashboardScreen(
                 userId: userId,
+                // Same avatar as Profile & Settings (chosen photo or preset,
+                // else the sign-in picture, else initials).
+                profileLeading: user == null
+                    ? null
+                    : common.UserAvatar(
+                        radius: 16,
+                        userId: user.id,
+                        displayName: user.displayName ?? user.email,
+                        remotePhotoUrl: user.photoUrl,
+                      ),
                 onOpenDocIntel: () =>
                     context.go(AppRoutes.docIntelPath('mailbox')),
                 onOpenPaper: () => context.go(AppRoutes.marketPath('paper')),
@@ -454,14 +466,15 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.tradeDiscovery,
-            builder: (context, state) {
+            pageBuilder: (_, state) => _tradeModulePage((context) {
+              var activePortfolioId = context.selectedPortfolioId;
               return buildTradeDiscoveryRoute(
                 onTabChanged: (slug) {
                   if (slug == 'portfolios') {
                     context.go(AppRoutes.tradeDiscovery);
                     return;
                   }
-                  final portfolioId = context.selectedPortfolioId;
+                  final portfolioId = activePortfolioId;
                   if (portfolioId != null) {
                     context.go(AppRoutes.tradePath(portfolioId, slug));
                   } else {
@@ -469,6 +482,7 @@ GoRouter createAppRouter({
                   }
                 },
                 onPortfolioChanged: (id, name) {
+                  activePortfolioId = id;
                   _patchPortfolioSession(context, id, name);
                   context.go(AppRoutes.tradePath(id, 'portfolios'));
                 },
@@ -478,19 +492,18 @@ GoRouter createAppRouter({
                   currentLocation: GoRouterState.of(context).matchedLocation,
                 ),
               );
-            },
+            }),
           ),
           GoRoute(
             path: '${AppRoutes.trade}/:portfolioId/:tab',
-            builder: (context, state) {
+            pageBuilder: (_, state) => _tradeModulePage((context) {
               final portfolioId = state.pathParameters['portfolioId']!;
+              var activePortfolioId = portfolioId;
               final tab = state.pathParameters['tab'] ?? 'portfolios';
               return buildTradePortfolioRoute(
                 portfolioId: portfolioId,
                 tab: tab,
                 onTabChanged: (slug) {
-                  final activePortfolioId =
-                      context.selectedPortfolioId ?? portfolioId;
                   if (slug == 'portfolios' && activePortfolioId.isEmpty) {
                     final currentLoc =
                         GoRouterState.of(context).matchedLocation;
@@ -506,6 +519,7 @@ GoRouter createAppRouter({
                   }
                 },
                 onPortfolioChanged: (id, name) {
+                  activePortfolioId = id;
                   _patchPortfolioSession(context, id, name);
                   final currentTab = ShareUrlBuilder.tradeTabFromLocation(
                         GoRouterState.of(context).matchedLocation,
@@ -523,22 +537,27 @@ GoRouter createAppRouter({
                   currentLocation: GoRouterState.of(context).matchedLocation,
                 ),
               );
-            },
+            }),
           ),
           GoRoute(
             path: '${AppRoutes.trade}/:tab',
-            builder: (context, state) {
+            pageBuilder: (_, state) => _tradeModulePage((context) {
               final tab = state.pathParameters['tab'] ?? 'portfolios';
+              String? activePortfolioId;
               return buildTradeLegacyTabRoute(
                 tab: tab,
                 onTabChanged: (slug) {
-                  final target = AppRoutes.tradeLegacyTabPath(slug);
+                  final id = activePortfolioId;
+                  final target = id == null
+                      ? AppRoutes.tradeLegacyTabPath(slug)
+                      : AppRoutes.tradePath(id, slug);
                   final currentLoc = GoRouterState.of(context).matchedLocation;
                   if (currentLoc != target) {
                     context.go(target);
                   }
                 },
                 onPortfolioChanged: (id, name) {
+                  activePortfolioId = id;
                   _patchPortfolioSession(context, id, name);
                   final target = AppRoutes.tradePath(id, tab);
                   final currentLoc = GoRouterState.of(context).matchedLocation;
@@ -552,7 +571,7 @@ GoRouter createAppRouter({
                   currentLocation: GoRouterState.of(context).matchedLocation,
                 ),
               );
-            },
+            }),
           ),
           GoRoute(
             path: '${AppRoutes.market}/:tab',
@@ -654,6 +673,10 @@ GoRouter createAppRouter({
             },
           ),
           GoRoute(
+            path: AppRoutes.preferences,
+            redirect: (context, state) => AppRoutes.profile,
+          ),
+          GoRoute(
             path: AppRoutes.profile,
             builder: (context, state) {
               final highlightSubscription =
@@ -662,6 +685,7 @@ GoRouter createAppRouter({
                   ? () => context.go(AppRoutes.subscription)
                   : null;
               void openReferral() => context.go(AppRoutes.referral);
+              void openSupport() => context.go(AppRoutes.support);
               final authState = context.read<AuthCubit>().state;
               if (authState is Authenticated) {
                 return buildProfileRoute(
@@ -676,6 +700,7 @@ GoRouter createAppRouter({
                       context.go(AppRoutes.termsOfService),
                   onOpenSubscription: openSubscription,
                   onOpenReferral: openReferral,
+                  onOpenSupport: openSupport,
                   onOpenActiveSessions: () =>
                       context.go(AppRoutes.activeSessions),
                   onOpenScanWebLogin:
@@ -690,10 +715,54 @@ GoRouter createAppRouter({
                     context.go(AppRoutes.termsOfService),
                 onOpenSubscription: openSubscription,
                 onOpenReferral: openReferral,
+                onOpenSupport: openSupport,
                 onOpenActiveSessions: () =>
                     context.go(AppRoutes.activeSessions),
                 onOpenScanWebLogin:
                     kIsWeb ? null : () => context.go(AppRoutes.scanWebLogin),
+              );
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.support,
+            builder: (context, state) => buildSupportHubRoute(
+              onClose: () => context.go(AppRoutes.profile),
+              onCreateIssue: () => context.go(AppRoutes.supportNew),
+              onSelectIssue: (id) => context.go(AppRoutes.supportIssue(id)),
+              onClearSelection: () => context.go(AppRoutes.support),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.supportNew,
+            builder: (context, state) {
+              final q = state.uri.queryParameters;
+              return buildSupportIssueRoute(
+                issueId: null,
+                onClose: () => context.go(AppRoutes.support),
+                initialModule: q['module'],
+                initialTitle: q['title'],
+                initialPresetId: q['presetId'],
+              );
+            },
+          ),
+          GoRoute(
+            path: '${AppRoutes.support}/:issueId',
+            builder: (context, state) {
+              final id = state.pathParameters['issueId'];
+              if (id == null || id.isEmpty || id == 'new') {
+                return buildSupportIssueRoute(
+                  issueId: null,
+                  onClose: () => context.go(AppRoutes.support),
+                );
+              }
+              // Wide: hub + embedded detail. Narrow: hub shows full detail.
+              return buildSupportHubRoute(
+                selectedIssueId: id,
+                onClose: () => context.go(AppRoutes.profile),
+                onCreateIssue: () => context.go(AppRoutes.supportNew),
+                onSelectIssue: (nextId) =>
+                    context.go(AppRoutes.supportIssue(nextId)),
+                onClearSelection: () => context.go(AppRoutes.support),
               );
             },
           ),
@@ -743,6 +812,12 @@ GoRouter createAppRouter({
     ],
   );
 }
+
+// Keep the module mounted when discovery links gain a portfolio ID.
+Page<void> _tradeModulePage(WidgetBuilder builder) => NoTransitionPage<void>(
+      key: const ValueKey('trade-module'),
+      child: Builder(builder: builder),
+    );
 
 String? _legacyPortfolioTabRedirect(String location) {
   if (!location.startsWith('${AppRoutes.portfolio}/')) return null;

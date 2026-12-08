@@ -191,7 +191,7 @@ class _OptionalFieldsSectionState extends State<OptionalFieldsSection> {
           color: hasUrl ? accent.withValues(alpha: 0.5) : colors.border,
           width: hasUrl ? 1.5 : 1,
         ),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.card,
         color: hasUrl ? accent.withValues(alpha: 0.08) : null,
       ),
       child: TextFormField(
@@ -219,17 +219,17 @@ class _OptionalFieldsSectionState extends State<OptionalFieldsSection> {
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: accent.withValues(alpha: 0.15)),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.card,
         color: accent.withValues(alpha: 0.06),
       ),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Icon(Icons.visibility, size: 18, color: accent),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 'Pre-Market Watchlist',
                 style: theme.textTheme.labelMedium?.copyWith(
@@ -239,7 +239,7 @@ class _OptionalFieldsSectionState extends State<OptionalFieldsSection> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
           // Watchlist input row — securities / ETF recommendations
           Row(
             children: [
@@ -257,11 +257,11 @@ class _OptionalFieldsSectionState extends State<OptionalFieldsSection> {
                       color: accent,
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: AppRadii.button,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
+                      horizontal: AppSpacing.sm + AppSpacing.xs,
+                      vertical: AppSpacing.sm + AppSpacing.xxs,
                     ),
                     isDense: true,
                     filled: true,
@@ -270,7 +270,7 @@ class _OptionalFieldsSectionState extends State<OptionalFieldsSection> {
                   onSelected: (hit) => _addWatchlistItem(hit.symbol),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               IconButton.filled(
                 onPressed: widget.isEditMode ? () => _addWatchlistItem() : null,
                 icon: const Icon(Icons.add),
@@ -279,18 +279,21 @@ class _OptionalFieldsSectionState extends State<OptionalFieldsSection> {
           ),
           // Watchlist items
           if (_watchlistItems.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: _watchlistItems.asMap().entries.map((entry) {
                 final index = entry.key;
                 final item = entry.value;
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm + AppSpacing.xs,
+                    vertical: AppSpacing.xs + AppSpacing.xxs,
+                  ),
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: AppRadii.button,
                     border: Border.all(color: accent.withValues(alpha: 0.25)),
                   ),
                   child: Row(
@@ -326,17 +329,17 @@ class _OptionalFieldsSectionState extends State<OptionalFieldsSection> {
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: colors.statusInfo.withValues(alpha: 0.15)),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.card,
         color: colors.statusInfo.withValues(alpha: 0.06),
       ),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Icon(Icons.lightbulb, size: 18, color: colors.statusInfo),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 'Post-Session Thoughts',
                 style: theme.textTheme.labelMedium?.copyWith(
@@ -346,15 +349,18 @@ class _OptionalFieldsSectionState extends State<OptionalFieldsSection> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
           TextField(
             controller: _reflectionController,
             maxLines: 3,
             onChanged: (value) => widget.onReflectionChanged?.call(value),
             decoration: InputDecoration(
               hintText: 'What did you learn? What mistakes did you make? How will you improve?',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              border: OutlineInputBorder(borderRadius: AppRadii.button),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm + AppSpacing.xs,
+                vertical: AppSpacing.sm + AppSpacing.xs,
+              ),
             ),
           ),
         ],

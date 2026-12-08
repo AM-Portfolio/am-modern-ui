@@ -137,7 +137,10 @@ class MarketContent extends ConsumerStatefulWidget {
 
 class _MarketContentState extends ConsumerState<MarketContent> {
   late SwipeNavigationController _swipeController;
+  final GlobalKey<UserDashboardPageState> _dashboardKey =
+      GlobalKey<UserDashboardPageState>();
   late final Widget _dashboardPage = UserDashboardPage(
+    key: _dashboardKey,
     onTopMoverSelected: _openEquityInsiderForSymbol,
     onStockSelected: _openEquityInsiderForSymbol,
   );
@@ -356,10 +359,15 @@ class _MarketContentState extends ConsumerState<MarketContent> {
       items: items,
       initialIndex: _indexForSlug(widget.initialTab, items),
     );
+    _dashboardKey.currentState?.setDashboardActive(
+      _swipeController.currentItem.title == 'Dashboard',
+    );
 
     _swipeController.addListener(() {
       if (!mounted) return;
       final currentTitle = _swipeController.currentItem.title;
+      _dashboardKey.currentState
+          ?.setDashboardActive(currentTitle == 'Dashboard');
 
       final enteredFuturesOptions = currentTitle == 'Futures & Options' &&
           _lastNavigationTitle != currentTitle;
@@ -991,7 +999,22 @@ class _MarketContentState extends ConsumerState<MarketContent> {
         title: 'Dashboard',
         subtitle: 'Overview',
         icon: Icons.home_rounded,
-        page: wrap(_dashboardPage),
+        page: wrap(Builder(
+          builder: (context) => AnimatedBuilder(
+            animation: _swipeController,
+            child: _dashboardPage,
+            builder: (context, child) {
+              final index = _swipeController.currentIndex;
+              final items = _swipeController.items;
+              return TickerMode(
+                enabled: index >= 0 &&
+                    index < items.length &&
+                    items[index].title == 'Dashboard',
+                child: child!,
+              );
+            },
+          ),
+        )),
         accentColor: accentColor,
       ),
       if (paperDesk != null)

@@ -31,18 +31,42 @@ class MoodSelector extends StatelessWidget {
         fontSize: AppTypeScale.md,
         items: moods.entries.map((entry) {
           final moodData = entry.value;
+          final dotColor = moodData['color'] as Color? ?? colors.textSecondary;
           return DropdownMenuItem<String>(
             value: entry.key,
-            child: Text(
-              '${moodData['emoji']} ${moodData['label']}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                    color: moodData['color'] as Color? ?? colors.textPrimary,
-                    fontWeight: FontWeight.w500,
+            child: Row(
+              children: [
+                Text(
+                  '${moodData['emoji']}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
                     fontSize: AppTypeScale.md,
                     height: 1.2,
                   ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    '${moodData['label']}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w500,
+                      fontSize: AppTypeScale.md,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Container(
+                  width: AppSpacing.sm,
+                  height: AppSpacing.sm,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
             ),
           );
         }).toList(),

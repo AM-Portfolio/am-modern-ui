@@ -14,6 +14,7 @@ class TradePortfolioMobileHeader extends StatelessWidget {
     required this.avgWinRate,
     super.key,
     this.onRefresh,
+    this.liveSummaryPending = false,
   });
 
   final int portfolioCount;
@@ -24,15 +25,18 @@ class TradePortfolioMobileHeader extends StatelessWidget {
   final double totalUnrealizedPnL;
   final double avgWinRate;
   final VoidCallback? onRefresh;
+  final bool liveSummaryPending;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? context.textMuted : context.textSecondary;
-    final realizedColor =
-        totalNetProfitLoss >= 0 ? context.marketPositive : context.marketNegative;
-    final liveColor =
-        totalUnrealizedPnL >= 0 ? context.marketPositive : context.marketNegative;
+    final realizedColor = totalNetProfitLoss >= 0
+        ? context.marketPositive
+        : context.marketNegative;
+    final liveColor = totalUnrealizedPnL >= 0
+        ? context.marketPositive
+        : context.marketNegative;
 
     // Keep unused discovery stats available for API compatibility.
     assert(profitableCount >= 0 && totalTrades >= 0 && avgWinRate >= 0);
@@ -60,7 +64,7 @@ class TradePortfolioMobileHeader extends StatelessWidget {
               child: _buildMetricColumn(
                 icon: Icons.account_balance_wallet_rounded,
                 label: 'Value',
-                value: '₹${_formatNum(totalValue)}',
+                value: liveSummaryPending ? '…' : '₹${_formatNum(totalValue)}',
                 color: context.statusInfo,
                 muted: muted,
               ),
@@ -83,8 +87,9 @@ class TradePortfolioMobileHeader extends StatelessWidget {
                     ? Icons.show_chart_rounded
                     : Icons.trending_down_rounded,
                 label: 'Live P&L',
-                value:
-                    '${totalUnrealizedPnL >= 0 ? '+' : ''}₹${_formatNum(totalUnrealizedPnL)}',
+                value: liveSummaryPending
+                    ? '…'
+                    : '${totalUnrealizedPnL >= 0 ? '+' : ''}₹${_formatNum(totalUnrealizedPnL)}',
                 color: liveColor,
                 muted: muted,
               ),
@@ -96,9 +101,9 @@ class TradePortfolioMobileHeader extends StatelessWidget {
   }
 
   String _formatNum(double v) {
-    if (v.abs() >= 1000000) return '${(v / 1000000).toStringAsFixed(2)}M';
-    if (v.abs() >= 1000) return '${(v / 1000).toStringAsFixed(1)}k';
-    return v.toStringAsFixed(0);
+    // Keep mobile summary values consistent with the full-number format used
+    // throughout the portfolio UI instead of displaying M/k abbreviations.
+    return StringUtils.formatCurrencyExact(v, symbol: '', decimals: 0);
   }
 
   Widget _buildMetricColumn({

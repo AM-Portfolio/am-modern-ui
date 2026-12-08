@@ -1,16 +1,21 @@
 import 'dtos/trade_portfolio_dto.dart';
 
+const _demoDisplayName = 'Demo Portfolio';
+
+bool _isDemoBookName(String? name) {
+  final n = name?.trim().toLowerCase() ?? '';
+  return n == _demoDisplayName.toLowerCase();
+}
+
 /// Trade `GET /v1/portfolio-summary/by-owner` hides PAPER books unless asked.
 String withIncludePaper(String uri) {
   final parsed = Uri.parse(uri);
-  return parsed
-      .replace(
-        queryParameters: {
-          ...parsed.queryParameters,
-          'includePaper': 'true',
-        },
-      )
-      .toString();
+  return parsed.replace(
+    queryParameters: {
+      ...parsed.queryParameters,
+      'includePaper': 'true',
+    },
+  ).toString();
 }
 
 /// Books from portfolio `GET /v1/portfolios/list` (broker, email, paper).
@@ -39,6 +44,8 @@ List<TradePortfolioDto> parsePortfolioServiceBooks(dynamic data) {
         portfolioId: id,
         name: name,
         ownerId: map['ownerId']?.toString(),
+        familyMemberId: map['familyMemberId']?.toString(),
+        familyMemberName: map['familyMemberName']?.toString(),
         description: map['description']?.toString(),
       ),
     );
@@ -47,17 +54,75 @@ List<TradePortfolioDto> parsePortfolioServiceBooks(dynamic data) {
 }
 
 /// Trade summary rows keep their metrics. Portfolio-only books are appended.
+///
+/// Deploy-skew safety: if trade still emits a Demo book under a different id than
+/// the personal DEMO shell from `/list`, remap trade metrics onto the shell id and
+/// drop the orphan trade Demo row (no general same-name collapse).
 TradePortfolioListDto mergePortfolioBooks(
   TradePortfolioListDto trade,
   List<TradePortfolioDto> books,
 ) {
-  final seen = trade.portfolios.map((book) => book.portfolioId).toSet();
+  TradePortfolioDto? shellDemo;
+  for (final book in books) {
+    if (_isDemoBookName(book.name)) {
+      shellDemo = book;
+      break;
+    }
+  }
+
+  var tradeRows = trade.portfolios;
+  if (shellDemo != null) {
+    final personalId = shellDemo.portfolioId;
+    // Trade may already carry the canonical personal Demo row. Detect it before
+    // remapping so a legacy Demo row cannot add a second row with the same id,
+    // whichever order the two arrive in.
+    final hasCanonicalDemo = tradeRows.any(
+      (row) => _isDemoBookName(row.name) && row.portfolioId == personalId,
+    );
+    final remapped = <TradePortfolioDto>[];
+    final seenDemo = <String>{};
+    for (final row in tradeRows) {
+      if (_isDemoBookName(row.name) && row.portfolioId != personalId) {
+        if (hasCanonicalDemo) continue;
+        if (!seenDemo.add(personalId)) continue;
+        remapped.add(
+          TradePortfolioDto(
+            portfolioId: personalId,
+            name: row.name ?? _demoDisplayName,
+            ownerId: row.ownerId ?? shellDemo.ownerId,
+            familyMemberId: row.familyMemberId ?? shellDemo.familyMemberId,
+            familyMemberName:
+                row.familyMemberName ?? shellDemo.familyMemberName,
+            totalValue: row.totalValue ?? shellDemo.totalValue,
+            totalGainLoss: row.totalGainLoss ?? shellDemo.totalGainLoss,
+            totalGainLossPercentage: row.totalGainLossPercentage ??
+                shellDemo.totalGainLossPercentage,
+            holdingsCount: row.holdingsCount ?? shellDemo.holdingsCount,
+            description: row.description ?? shellDemo.description,
+            lastUpdated: row.lastUpdated ?? shellDemo.lastUpdated,
+            totalTrades: row.totalTrades,
+            netProfitLoss: row.netProfitLoss,
+            netProfitLossPercentage: row.netProfitLossPercentage,
+            winRate: row.winRate,
+            winningTrades: row.winningTrades,
+            losingTrades: row.losingTrades,
+            openPositions: row.openPositions,
+          ),
+        );
+      } else {
+        remapped.add(row);
+      }
+    }
+    tradeRows = remapped;
+  }
+
+  final seen = tradeRows.map((book) => book.portfolioId).toSet();
   final added = [
     for (final book in books)
       if (seen.add(book.portfolioId)) book,
   ];
-  if (added.isEmpty) return trade;
-  final portfolios = [...trade.portfolios, ...added];
+  if (added.isEmpty && identical(tradeRows, trade.portfolios)) return trade;
+  final portfolios = [...tradeRows, ...added];
   return TradePortfolioListDto(
     portfolios: portfolios,
     totalCount: portfolios.length,

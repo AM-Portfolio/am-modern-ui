@@ -172,7 +172,8 @@ class _MiniReviewRowTile extends StatelessWidget {
                 TextButton(
                   onPressed: row.onOpenFullReview,
                   style: TextButton.styleFrom(
-                    foregroundColor: ModuleColors.trade,
+                    foregroundColor: ModuleColorProvider.maybeOf(context) ??
+                        ModuleColors.trade,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.sm,
                     ),

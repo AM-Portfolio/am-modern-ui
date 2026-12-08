@@ -1,5 +1,6 @@
 import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_provider.dart';
 import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_renderer.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_timeframe_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/has_demo_portfolio_provider.dart';
@@ -65,6 +66,7 @@ class _DashboardMobileScreenState extends ConsumerState<DashboardMobileScreen> {
     if (id.isEmpty) return;
     ref.invalidate(accountsHubProvider(id));
     ref.invalidate(portfolioOverviewsProvider(id));
+    ref.invalidate(dashboardPortfolioListRawProvider);
     ref.invalidate(hasDemoPortfolioProvider);
     ref.invalidate(dashboardPortfolioChoicesProvider);
     ref.invalidate(dashboardStreamProvider(id));
@@ -152,6 +154,7 @@ class _DashboardMobileScreenState extends ConsumerState<DashboardMobileScreen> {
       retryDashboardSummary(ref, userId);
       ref.invalidate(accountsHubProvider(userId));
       ref.invalidate(portfolioOverviewsProvider(userId));
+      ref.invalidate(dashboardPortfolioListRawProvider);
       ref.invalidate(hasDemoPortfolioProvider);
       ref.invalidate(dashboardPortfolioChoicesProvider);
     }

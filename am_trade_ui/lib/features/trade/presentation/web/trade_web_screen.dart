@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:am_portfolio_ui/features/portfolio/internal/domain/entities/portfolio_list.dart';
-import 'package:am_portfolio_ui/features/portfolio/presentation/cubit/portfolio_cubit.dart';
 
 import 'package:am_common/am_common.dart';
 import 'package:am_portfolio_ui/features/portfolio/providers/accounts_hub_provider.dart';
@@ -101,7 +100,6 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
   late TextEditingController _symbolController;
   TradeDetails? _existingTradeToEdit;
   int? _lastNotifiedTabIndex;
-  String? _handledGhostPortfolioId;
   bool _hasAutoSelectedFirstPortfolio = false;
 
   void _onHoldingSelected(TradeHoldingViewModel holding) {
@@ -109,8 +107,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
       _selectedTradeIdForTrades = holding.tradeId;
       _swipeController.updateItems(_buildNavigationItems());
     });
-    final tradesIndex = _swipeController.items
-        .indexWhere((item) => item.title == 'Trades');
+    final tradesIndex =
+        _swipeController.items.indexWhere((item) => item.title == 'Trades');
     if (tradesIndex != -1) {
       _swipeController.navigateTo(tradesIndex);
     }
@@ -182,18 +180,18 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
   void didUpdateWidget(TradeWebScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Keep local selection in sync with route props (portfolio switch).
-    final idChanged = widget.selectedPortfolioId != oldWidget.selectedPortfolioId &&
-        widget.selectedPortfolioId != null;
-    final nameChanged = widget.selectedPortfolioName != oldWidget.selectedPortfolioName &&
-        widget.selectedPortfolioName != null &&
-        widget.selectedPortfolioName!.isNotEmpty;
+    final idChanged =
+        widget.selectedPortfolioId != oldWidget.selectedPortfolioId &&
+            widget.selectedPortfolioId != null;
+    final nameChanged =
+        widget.selectedPortfolioName != oldWidget.selectedPortfolioName &&
+            widget.selectedPortfolioName != null &&
+            widget.selectedPortfolioName!.isNotEmpty;
     if (idChanged || nameChanged) {
-      if (widget.selectedPortfolioId != _handledGhostPortfolioId) {
-        _handledGhostPortfolioId = null;
-      }
       setState(() {
         if (widget.selectedPortfolioId != null) {
           _currentPortfolioId = widget.selectedPortfolioId;
+          if (idChanged) _currentPortfolioName = widget.selectedPortfolioName;
         }
         if (widget.selectedPortfolioName != null &&
             widget.selectedPortfolioName!.isNotEmpty) {
@@ -344,7 +342,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
         title: 'Trades',
         subtitle: 'Trade history',
         icon: Icons.list_alt_rounded,
-        page: _currentPortfolioId == null
+        page: (_currentPortfolioId == null || _currentPortfolioId == 'all')
             ? PortfolioSelectionPrompt(
                 title: 'Trades',
                 icon: Icons.list_alt_rounded,
@@ -363,7 +361,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
         title: 'Journal',
         subtitle: 'Trade journal',
         icon: Icons.book_outlined,
-        page: _currentPortfolioId == null && !_journalAllPortfolios
+        page: (_currentPortfolioId == null || _currentPortfolioId == 'all') &&
+                !_journalAllPortfolios
             ? PortfolioSelectionPrompt(
                 title: 'Journal',
                 icon: Icons.book_outlined,
@@ -378,10 +377,9 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
               )
             : JournalWebPage(
                 key: ValueKey(
-                    'journal_${_journalAllPortfolios ? 'all' : _currentPortfolioId}_$_journalInitialTab'),
-                portfolioId:
-                    _journalAllPortfolios ? null : _currentPortfolioId,
-                initialTab: _journalInitialTab ?? 'entries',
+                    'journal_${_journalAllPortfolios ? 'all' : _currentPortfolioId}'),
+                portfolioId: _journalAllPortfolios ? null : _currentPortfolioId,
+                initialTab: _journalInitialTab,
                 initialFocusEntryId: _journalFocusEntryId,
                 onOpenAnalysis: _openAnalysis,
                 onInitialTabApplied: () {
@@ -390,18 +388,18 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                     setState(() {
                       _journalInitialTab = null;
                       _journalFocusEntryId = null;
+                      _swipeController.updateItems(_buildNavigationItems());
                     });
                   }
                 },
               ),
         accentColor: ModuleColors.trade,
       ),
-
       NavigationItem(
         title: 'Analysis',
         subtitle: 'Edge analytics',
         icon: Icons.insights_outlined,
-        page: _currentPortfolioId == null
+        page: (_currentPortfolioId == null || _currentPortfolioId == 'all')
             ? PortfolioSelectionPrompt(
                 title: 'Analysis',
                 icon: Icons.insights_outlined,
@@ -410,6 +408,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
             : TradeAnalysisPage(
                 key: ValueKey('analysis_$_currentPortfolioId'),
                 portfolioId: _currentPortfolioId!,
+                portfolioName: _currentPortfolioName,
                 onOpenCalendar: () => _swipeController.navigateTo(2),
                 onOpenJournalInsights: _openJournalInsights,
               ),
@@ -419,14 +418,23 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
         title: 'Unified',
         subtitle: 'Trade Dashboard',
         icon: Icons.view_quilt_outlined,
-        page: const TradeUnifiedViewPage(),
+        page: (_currentPortfolioId == null || _currentPortfolioId == 'all')
+            ? PortfolioSelectionPrompt(
+                title: 'Unified',
+                icon: Icons.view_quilt_outlined,
+                onViewPortfolioList: () => _swipeController.navigateTo(0),
+              )
+            : TradeUnifiedViewPage(
+                key: ValueKey('unified_$_currentPortfolioId'),
+                portfolioId: _currentPortfolioId!,
+              ),
         accentColor: ModuleColors.trade,
       ),
       NavigationItem(
         title: addTradeTitle,
         subtitle: 'New Trade Entry',
         icon: Icons.add,
-        page: _currentPortfolioId == null
+        page: (_currentPortfolioId == null || _currentPortfolioId == 'all')
             ? PortfolioSelectionPrompt(
                 title: 'Add Trade',
                 icon: Icons.add_circle_outline,
@@ -447,7 +455,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                           setState(() => _existingTradeToEdit = null);
 
                           // Refresh calendar data so it reflects the new trade
-                          if (_currentPortfolioId != null) {
+                          if (_currentPortfolioId != null &&
+                              _currentPortfolioId != 'all') {
                             ref
                                 .read(tradeCalendarCubitProvider(
                                         _currentPortfolioId!)
@@ -506,7 +515,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
     } else if (existingTrade is String) {
       tradeIdForFetch = existingTrade;
       try {
-        tradeToEdit = knownTrades?.firstWhere((t) => t.tradeId == existingTrade);
+        tradeToEdit =
+            knownTrades?.firstWhere((t) => t.tradeId == existingTrade);
       } catch (_) {
         AppLogger.warning('Trade $existingTrade not found in cubit list',
             tag: 'TradeWebScreen');
@@ -516,10 +526,8 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
     TradeDetails? fetched;
     if (tradeIdForFetch != null && tradeIdForFetch.isNotEmpty) {
       try {
-        final repo =
-            await ref.read(tradeControllerRepositoryProvider.future);
-        final list =
-            await repo.getTradeDetailsByTradeIds([tradeIdForFetch]);
+        final repo = await ref.read(tradeControllerRepositoryProvider.future);
+        final list = await repo.getTradeDetailsByTradeIds([tradeIdForFetch]);
         if (list.isNotEmpty) fetched = list.first;
       } catch (e, st) {
         AppLogger.warning(
@@ -555,6 +563,14 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
   void _onPortfolioSelected(String portfolioId, String portfolioName,
       {bool autoSelect = false}) {
     final currentIndex = _swipeController.currentIndex;
+    final filterKey = ref.read(familyPortfolioFilterProvider);
+    final selectedFamilyMemberId =
+        _familyMemberForCurrentPortfolio(portfolioId);
+    final selectionMatchesFamily = portfolioId == 'all' ||
+        matchesFamilyPortfolioFilter(
+          familyMemberId: selectedFamilyMemberId,
+          filterKey: filterKey,
+        );
 
     setState(() {
       _currentPortfolioId = portfolioId;
@@ -563,38 +579,38 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
 
       // Update items to inject new portfolio ID
       _swipeController.updateItems(_buildNavigationItems());
-
-      // If we were on a portfolio-specific page but had no portfolio selected (prompt shown),
-      // we stay on the same page index, but now it shows data.
-      // If we were on Portfolios list (index 0) and selected one manually, go to Holdings (index 1).
-      if (currentIndex == 0 && !autoSelect) {
-        _swipeController.navigateTo(1);
-      }
     });
 
-    // Notify parent for cross-layout state sync
     widget.onPortfolioChanged?.call(portfolioId, portfolioName);
+    if (!selectionMatchesFamily && selectedFamilyMemberId != null) {
+      ref.read(familyPortfolioFilterProvider.notifier).select(
+            FavoritePersonaStore.kAll,
+          );
+    }
+    if (currentIndex == 0 && !autoSelect) {
+      _swipeController.navigateTo(1);
+    }
 
     AppLogger.info('Portfolio selected: $portfolioName ($portfolioId)',
         tag: 'TradeWebScreen');
   }
 
-  List<PortfolioItem> _shellPortfolios(BuildContext context) {
-    try {
-      return context.watch<PortfolioCubit>().state.portfolioList?.portfolios ??
-          const [];
-    } catch (_) {
-      return const [];
+  String? _familyMemberForCurrentPortfolio(String portfolioId) {
+    final trade = ref.read(tradePortfoliosStreamProvider).asData?.value ??
+        const <TradePortfolioViewModel>[];
+    for (final portfolio in trade) {
+      if (portfolio.id == portfolioId) return portfolio.familyMemberId;
     }
+    return null;
   }
 
   List<TradePortfolioViewModel> _visiblePortfolios(
-    BuildContext context,
-    List<TradePortfolioViewModel> trade,
-  ) {
+    List<TradePortfolioViewModel> trade, {
+    List<PortfolioItem> shell = const [],
+  }) {
     return mergeVisibleTradePortfolios(
       trade: trade,
-      shell: _shellPortfolios(context),
+      shell: shell,
       selectedId: _currentPortfolioId,
       selectedName: _currentPortfolioName,
     );
@@ -603,131 +619,118 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
   @override
   Widget build(BuildContext context) {
     final brokerPortfolios = _visiblePortfolios(
-      context,
       ref.watch(tradePortfoliosStreamProvider).asData?.value ?? const [],
     );
     final omsCubit = ref.watch(omsCubitProvider).asData?.value;
 
     Widget tree(List<TradePortfolioViewModel> portfolios, OmsWallet? paper) {
-    final isPaperSelected =
-        paper != null && _currentPortfolioId == paper.portfolioUuid;
+      final isPaperSelected =
+          paper != null && _currentPortfolioId == paper.portfolioUuid;
 
-    // Drop shell selection that Trade does not own (e.g. deleted Portfolio-only ghost).
-    if (portfolios.isNotEmpty &&
-        _currentPortfolioId != null &&
-        _currentPortfolioId != 'all' &&
-        !portfolios.any((p) => p.id == _currentPortfolioId)) {
-      final ghostId = _currentPortfolioId!;
-      if (_handledGhostPortfolioId != ghostId) {
-        _handledGhostPortfolioId = ghostId;
-        final fallback = portfolios.first;
+      // Automatically select the first portfolio if none is selected
+      if (portfolios.isNotEmpty &&
+          _currentPortfolioId == null &&
+          !_hasAutoSelectedFirstPortfolio) {
+        _hasAutoSelectedFirstPortfolio = true;
+        final defaultPortfolio = portfolios.first;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          context.clearPortfolioSelectionIf(ghostId);
-          _onPortfolioSelected(fallback.id, fallback.name, autoSelect: true);
+          if (mounted && _currentPortfolioId == null) {
+            _onPortfolioSelected(defaultPortfolio.id, defaultPortfolio.name,
+                autoSelect: true);
+          }
         });
       }
-    }
 
-    // Automatically select the first portfolio if none is selected
-    if (portfolios.isNotEmpty && _currentPortfolioId == null && !_hasAutoSelectedFirstPortfolio) {
-      _hasAutoSelectedFirstPortfolio = true;
-      final defaultPortfolio = portfolios.first;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _onPortfolioSelected(defaultPortfolio.id, defaultPortfolio.name,
-              autoSelect: true);
-        }
-      });
-    }
-
-    return NotificationListener<OpenAddTradeNotification>(
-      onNotification: (notification) {
-        notification.handled = true;
-        _openEditOrAddTrade(notification.existingTrade);
-        return true;
-      },
-      child: UnifiedSidebarScaffold(
-        module: ModuleType.trade,
-        title: null,
-        subtitle: null,
-        showModuleBottomNavigation: false,
-        // Add / Sync lives on GlobalSidebar only (above theme).
-        headerActions: const [ShareLinkButton()],
-        onBackToGlobal: widget.onBack,
-        onThemeToggle: () {
-          context.read<ThemeCubit>().toggleTheme();
+      return NotificationListener<OpenAddTradeNotification>(
+        onNotification: (notification) {
+          notification.handled = true;
+          _openEditOrAddTrade(notification.existingTrade);
+          return true;
         },
-        footer: const SizedBox.shrink(),
-        body: Column(
-          children: [
-            if (isPaperSelected && paper != null) PaperWalletBanner(wallet: paper),
-            Expanded(
-              child: SwipeablePageView(
-                // Stable identity so OMS/stream rebuilds do not dispose
-                // AnimatedBuilder dependents mid-notify (InheritedNotifier assert).
-                key: const ValueKey('trade-swipeable-pages'),
-                controller: _swipeController,
-                showIndicator: false,
-                indicatorPosition: IndicatorPosition.bottom,
+        child: UnifiedSidebarScaffold(
+          module: ModuleType.trade,
+          title: null,
+          subtitle: null,
+          showModuleBottomNavigation: false,
+          // Add / Sync lives on GlobalSidebar only (above theme).
+          headerActions: const [ShareLinkButton()],
+          onBackToGlobal: widget.onBack,
+          onThemeToggle: () {
+            context.read<ThemeCubit>().toggleTheme();
+          },
+          footer: const SizedBox.shrink(),
+          body: Column(
+            children: [
+              if (isPaperSelected && paper != null)
+                PaperWalletBanner(wallet: paper),
+              Expanded(
+                child: SwipeablePageView(
+                  // Stable identity so OMS/stream rebuilds do not dispose
+                  // AnimatedBuilder dependents mid-notify (InheritedNotifier assert).
+                  key: const ValueKey('trade-swipeable-pages'),
+                  controller: _swipeController,
+                  showIndicator: false,
+                  indicatorPosition: IndicatorPosition.bottom,
+                ),
               ),
+            ],
+          ),
+          sections: [
+            // Portfolio Selector (Top Item, No Title)
+            if (portfolios.isNotEmpty)
+              SecondarySidebarSection(
+                title: '',
+                customWidget: _buildFamilyAwareTradePortfolioPicker(portfolios),
+              ),
+
+            // Navigation Section (No Title)
+            SecondarySidebarSection(
+              title: '',
+              items: _swipeController.items.asMap().entries.where((entry) {
+                final title = entry.value.title;
+                return title != addTradeTitle &&
+                    title != placeOrderTitle &&
+                    title != 'Market' &&
+                    title != 'Unified';
+              }).map((entry) {
+                final index = entry.key;
+                final item = entry.value;
+                return SecondarySidebarItem(
+                  title: item.title,
+                  icon: item.icon,
+                  isSelected: _swipeController.currentIndex == index,
+                  onTap: () => _swipeController.navigateTo(index),
+                );
+              }).toList(),
             ),
           ],
         ),
-        sections: [
-          // Portfolio Selector (Top Item, No Title)
-          if (portfolios.isNotEmpty)
-            SecondarySidebarSection(
-              title: '',
-              customWidget: _buildFamilyAwareTradePortfolioPicker(portfolios),
-            ),
-
-          // Navigation Section (No Title)
-          SecondarySidebarSection(
-            title: '',
-            items: _swipeController.items.asMap().entries.where((entry) {
-              final title = entry.value.title;
-              return title != addTradeTitle &&
-                  title != placeOrderTitle &&
-                  title != 'Market' &&
-                  title != 'Unified';
-            }).map((entry) {
-              final index = entry.key;
-              final item = entry.value;
-              return SecondarySidebarItem(
-                title: item.title,
-                icon: item.icon,
-                isSelected: _swipeController.currentIndex == index,
-                onTap: () => _swipeController.navigateTo(index),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
+      );
     }
 
-    if (omsCubit == null) {
-      return tree(brokerPortfolios, null);
-    }
-    return BlocProvider<OmsCubit>.value(
-      value: omsCubit,
-      child: BlocListener<OmsCubit, OmsState>(
-        listenWhen: (prev, next) => next.toast != null && next.toast != prev.toast,
-        listener: (context, state) {
-          final toast = state.toast;
-          if (toast == null) return;
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(toast)));
-        },
-        child: BlocBuilder<OmsCubit, OmsState>(
-          buildWhen: (prev, next) => prev.paperWallet != next.paperWallet,
-          builder: (context, oms) => tree(
-            mergePaperWallet(brokerPortfolios, oms.paperWallet),
-            oms.paperWallet,
-          ),
-        ),
-      ),
+    return StreamBuilder<OmsState>(
+      stream: omsCubit?.stream,
+      builder: (context, _) {
+        final paper = omsCubit?.state.paperWallet;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            tree(mergePaperWallet(brokerPortfolios, paper), paper),
+            if (omsCubit != null)
+              BlocListener<OmsCubit, OmsState>(
+                bloc: omsCubit,
+                listenWhen: (prev, next) =>
+                    next.toast != null && next.toast != prev.toast,
+                listener: (context, state) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(state.toast!)),
+                  );
+                },
+                child: const SizedBox.shrink(),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -749,44 +752,25 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
       members.map((m) => (id: m.id, name: m.name)),
     );
     final filterKey = ref.watch(familyPortfolioFilterProvider);
-    final memberNameById = {
-      for (final m in members) m.id: m.name,
+    final familyByPortfolioId = <String, String?>{
+      for (final portfolio in hub?.portfolios ?? const [])
+        if ((portfolio.portfolioId?.trim().isNotEmpty ?? false))
+          portfolio.portfolioId!.trim(): portfolio.familyMemberId,
     };
-    final enriched = <TradePortfolioViewModel>[];
-    for (final p in source) {
-      final famId = p.familyMemberId?.trim();
-      final needsName = famId != null &&
-          famId.isNotEmpty &&
-          (p.familyMemberName == null || p.familyMemberName!.trim().isEmpty);
-      enriched.add(
-        needsName
-            ? p.copyWith(familyMemberName: memberNameById[famId])
-            : p,
-      );
-    }
+    final enriched =
+        _filterTradePortfolios(source, members, filterKey, familyByPortfolioId);
     final portfolios = applyFamilyPortfolioFilter<TradePortfolioViewModel>(
-      items: enriched,
+      items: [for (final p in enriched) p],
       filterKey: filterKey,
       showFamilyUi: showFamily,
       familyMemberIdOf: (p) => p.familyMemberId,
       familyMemberNameOf: (p) => p.familyMemberName,
       baseNameOf: (p) => p.name,
       copyWithName: (p, labeled) => p.copyWith(name: labeled),
+      alwaysKeep: (p) => p.id == 'all',
     );
 
-    var currentId = _currentPortfolioId;
-    if (currentId != null &&
-        currentId != 'all' &&
-        !portfolios.any((p) => p.id == currentId)) {
-      final fallback = portfolios.isNotEmpty ? portfolios.first : null;
-      currentId = fallback?.id;
-      if (fallback != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _onPortfolioSelected(fallback.id, fallback.name, autoSelect: true);
-        });
-      }
-    }
+    final currentId = _currentPortfolioId;
 
     final currentName = portfolios
             .where((p) => p.id == currentId)
@@ -806,25 +790,40 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
       members: members,
       onFamilySelected: (key) {
         ref.read(familyPortfolioFilterProvider.notifier).select(key);
-        final next = applyFamilyPortfolioFilter<TradePortfolioViewModel>(
-          items: enriched,
-          filterKey: key,
-          showFamilyUi: showFamily,
-          familyMemberIdOf: (p) => p.familyMemberId,
-          familyMemberNameOf: (p) => p.familyMemberName,
-          baseNameOf: (p) => p.name,
-          copyWithName: (p, labeled) => p.copyWith(name: labeled),
-        );
         final id = _currentPortfolioId;
-        final stillValid =
-            id == null || id == 'all' || next.any((p) => p.id == id);
-        if (!stillValid && next.isNotEmpty) {
-          _onPortfolioSelected(next.first.id, next.first.name, autoSelect: true);
+        final ownsSelection = id == null ||
+            id == 'all' ||
+            matchesFamilyPortfolioFilter(
+              familyMemberId: enriched
+                  .where((portfolio) => portfolio.id == id)
+                  .map((portfolio) => portfolio.familyMemberId)
+                  .firstOrNull,
+              filterKey: key,
+            );
+        if (!ownsSelection) {
+          _onPortfolioSelected(
+              'all',
+              allPortfoliosLabel(
+                filterKey: key,
+                memberName: members
+                    .where((member) => member.id == key)
+                    .map((member) => member.name)
+                    .firstOrNull,
+              ),
+              autoSelect: true);
         }
       },
       layout: FamilyAwarePortfolioPickerLayout.stack,
       currentPortfolioId: currentId,
-      currentPortfolioName: currentName,
+      currentPortfolioName: currentId == 'all'
+          ? allPortfoliosLabel(
+              filterKey: filterKey,
+              memberName: members
+                  .where((member) => member.id == filterKey)
+                  .map((member) => member.name)
+                  .firstOrNull,
+            )
+          : currentName,
       portfolios: portfolios,
       onPortfolioSelected: _onPortfolioSelected,
       idExtractor: (p) => p.id,
@@ -838,225 +837,286 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
     return Consumer(
       builder: (context, ref, child) {
         final portfoliosAsyncValue = ref.watch(enrichedTradePortfoliosProvider);
+        final familyFilterKey = ref.watch(familyPortfolioFilterProvider);
+        final hub = ref.watch(accountsHubProvider).asData?.value;
+        final familyByPortfolioId = <String, String?>{
+          for (final portfolio in hub?.portfolios ?? const [])
+            if ((portfolio.portfolioId?.trim().isNotEmpty ?? false))
+              portfolio.portfolioId!.trim(): portfolio.familyMemberId,
+        };
+        final familyMembers = <({String id, String name})>[
+          for (final member in hub?.familyMembers ?? const [])
+            if ((member.id?.trim().isNotEmpty ?? false))
+              (
+                id: member.id!.trim(),
+                name: (member.name?.trim().isNotEmpty ?? false)
+                    ? member.name!.trim()
+                    : member.id!.trim(),
+              ),
+        ];
+        final filterKey = familyFilterKey;
         // Progressive: stream often has realized cards before enrichment finishes.
-        final streamPortfolios = _visiblePortfolios(
-          context,
-          ref.watch(tradePortfoliosStreamProvider).asData?.value ?? const [],
+        final streamPortfolios = _filterTradePortfolios(
+          mergePaperWallet(
+            _visiblePortfolios(
+              ref.watch(tradePortfoliosStreamProvider).asData?.value ??
+                  const [],
+            ),
+            ref.watch(omsCubitProvider).asData?.value?.state.paperWallet,
+          ),
+          familyMembers,
+          filterKey,
+          familyByPortfolioId,
         );
 
-        return portfoliosAsyncValue.when(
-          data: (portfolios) {
-            final omsCubit = ref.watch(omsCubitProvider).asData?.value;
-            Widget template(List<TradePortfolioViewModel> list, OmsWallet? paper) {
-              return TradePortfolioDiscoveryTemplate(
-            portfolios: mergePaperWallet(list, paper),
-            isLoading: false,
+        void refreshPortfolios() {
+          ref.invalidate(tradePortfoliosStreamProvider);
+          ref.invalidate(enrichedTradePortfoliosProvider);
+        }
+
+        void onEditPortfolio(TradePortfolioViewModel portfolio) {
+          if (portfolio.isPaper) return;
+          final portfolioItem = PortfolioItem(
+            portfolioId: portfolio.id,
+            portfolioName: portfolio.name,
+          );
+          PortfolioFormModal.show(
+            context: context,
+            portfolio: portfolioItem,
+            onSubmit: (name, desc) async {
+              final service = ref.read(portfolioServiceProvider).value;
+              if (service == null) {
+                throw Exception('Portfolio service not ready');
+              }
+              final request = PortfolioUpdateRequestDto(
+                name: name,
+                description: desc,
+                currency: 'USD',
+              );
+              await service.updatePortfolio(portfolio.id, request);
+              // Optimistically update local cache to bypass backend cache
+              final repository = ref.read(tradeRepositoryProvider).value;
+              repository?.updateCachedPortfolio(
+                  portfolio.id, request.name, request.description);
+              // We explicitly DO NOT call ref.invalidate here
+            },
+          );
+        }
+
+        Future<void> onDeletePortfolio(
+            TradePortfolioViewModel portfolio) async {
+          if (portfolio.isPaper) return;
+          // Use a StatefulBuilder so the checkbox inside the dialog can
+          // rebuild without closing it — standard Flutter pattern.
+          bool deleteTrades = false;
+          final confirm = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) {
+              final colors = dialogContext.colors;
+              final textTheme = Theme.of(dialogContext).textTheme;
+              return StatefulBuilder(
+                builder: (ctx, setDialogState) => AlertDialog(
+                  title: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: colors.statusError.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.delete_outline_rounded,
+                            color: colors.statusError, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text('Delete Portfolio'),
+                    ],
+                  ),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Are you sure you want to delete "${portfolio.name}"?',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'This action cannot be undone.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      CheckboxListTile(
+                        value: deleteTrades,
+                        onChanged: (v) =>
+                            setDialogState(() => deleteTrades = v ?? false),
+                        title: Text(
+                          'Also delete all associated trades',
+                          style: textTheme.bodyMedium,
+                        ),
+                        subtitle: Text(
+                          'If unchecked, trades remain in the database but will be unassigned.',
+                          style: textTheme.bodySmall,
+                        ),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        activeColor: colors.statusError,
+                        contentPadding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      icon: const Icon(Icons.delete_rounded, size: 18),
+                      label: const Text('Delete'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.statusError,
+                        foregroundColor: colors.actionPrimaryFg,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+          if (confirm == true && mounted) {
+            try {
+              final service = await ref.read(portfolioServiceProvider.future);
+              if (!mounted) return;
+              await service.deletePortfolio(
+                portfolio.id,
+                deleteTrades: deleteTrades,
+              );
+              if (!mounted) return;
+              // Optimistically remove from local cache, then refresh streams
+              // so a failed/partial backend delete cannot leave a ghost card.
+              final repository = ref.read(tradeRepositoryProvider).value;
+              repository?.removeCachedPortfolio(portfolio.id);
+              refreshPortfolios();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Portfolio deleted successfully'),
+                ),
+              );
+            } catch (e) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Failed to delete portfolio: $e'),
+                  backgroundColor: context.colors.statusError,
+                ),
+              );
+            }
+          }
+        }
+
+        // Discovery: wait for enriched cards (or keep prior data on reload).
+        // Painting realized trade list while enriching flashed Zerodha at ₹0.
+        Widget discoveryTemplate({
+          required List<TradePortfolioViewModel> list,
+          OmsWallet? paper,
+          bool isLoading = false,
+          String? errorMessage,
+        }) {
+          return TradePortfolioDiscoveryTemplate(
+            portfolios: isLoading
+                ? const []
+                : _filterTradePortfolios(
+                    mergePaperWallet(list, paper),
+                    familyMembers,
+                    filterKey,
+                    familyByPortfolioId,
+                  ),
+            isLoading: isLoading,
             hasPaperWallet: paper != null,
+            errorMessage: errorMessage,
             onPortfolioSelected: (portfolio) {
               _onPortfolioSelected(portfolio.id, portfolio.name);
             },
             onCreatePaperWallet: null,
             onCreatePortfolio: null,
-            // ─── EDIT PORTFOLIO ──────────────────────────────────────────
-            onEditPortfolio: (portfolio) {
-              if (portfolio.isPaper) return;
-              final portfolioItem = PortfolioItem(
-                portfolioId: portfolio.id,
-                portfolioName: portfolio.name,
-              );
-              PortfolioFormModal.show(
-                context: context,
-                portfolio: portfolioItem,
-                onSubmit: (name, desc) async {
-                  final service = ref.read(portfolioServiceProvider).value;
-                  if (service == null) {
-                    throw Exception('Portfolio service not ready');
-                  }
-                  final request = PortfolioUpdateRequestDto(
-                    name: name,
-                    description: desc,
-                    currency: 'USD',
-                  );
-                  await service.updatePortfolio(portfolio.id, request);
-                  // Optimistically update local cache to bypass backend cache
-                  final repository = ref.read(tradeRepositoryProvider).value;
-                  repository?.updateCachedPortfolio(
-                      portfolio.id, request.name, request.description);
-                  // We explicitly DO NOT call ref.invalidate here
-                },
-              );
-            },
-            // ─── DELETE PORTFOLIO ────────────────────────────────────────
-            onDeletePortfolio: (portfolio) async {
-              if (portfolio.isPaper) return;
-              // Use a StatefulBuilder so the checkbox inside the dialog can
-              // rebuild without closing it — standard Flutter pattern.
-              bool deleteTrades = false;
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (dialogContext) {
-                  final colors = dialogContext.colors;
-                  final textTheme = Theme.of(dialogContext).textTheme;
-                  return StatefulBuilder(
-                    builder: (ctx, setDialogState) => AlertDialog(
-                      title: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color:
-                                  colors.statusError.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(Icons.delete_outline_rounded,
-                                color: colors.statusError, size: 20),
-                          ),
-                          const SizedBox(width: 12),
-                          const Text('Delete Portfolio'),
-                        ],
-                      ),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Are you sure you want to delete "${portfolio.name}"?',
-                            style: textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'This action cannot be undone.',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          CheckboxListTile(
-                            value: deleteTrades,
-                            onChanged: (v) => setDialogState(
-                                () => deleteTrades = v ?? false),
-                            title: Text(
-                              'Also delete all associated trades',
-                              style: textTheme.bodyMedium,
-                            ),
-                            subtitle: Text(
-                              'If unchecked, trades remain in the database but will be unassigned.',
-                              style: textTheme.bodySmall,
-                            ),
-                            controlAffinity: ListTileControlAffinity.leading,
-                            activeColor: colors.statusError,
-                            contentPadding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton.icon(
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                          icon: const Icon(Icons.delete_rounded, size: 18),
-                          label: const Text('Delete'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colors.statusError,
-                            foregroundColor: colors.actionPrimaryFg,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-              if (confirm == true && mounted) {
-                final service = ref.read(portfolioServiceProvider).value;
-                if (service == null) return;
-                try {
-                  await service.deletePortfolio(
-                    portfolio.id,
-                    deleteTrades: deleteTrades,
-                  );
-                  if (!mounted) return;
-                  // Optimistically remove from local cache, then refresh streams
-                  // so a failed/partial backend delete cannot leave a ghost card.
-                  final repository = ref.read(tradeRepositoryProvider).value;
-                  repository?.removeCachedPortfolio(portfolio.id);
-                  ref.invalidate(tradePortfoliosStreamProvider);
-                  ref.invalidate(enrichedTradePortfoliosProvider);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Portfolio deleted successfully'),
-                    ),
-                  );
-                } catch (e) {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Failed to delete portfolio: $e'),
-                      backgroundColor: context.colors.statusError,
-                    ),
-                  );
-                }
-              }
-            },
-            onRefresh: () {
-              ref.invalidate(tradePortfoliosStreamProvider);
-              ref.invalidate(enrichedTradePortfoliosProvider);
-            },
-              );
-            }
+            onEditPortfolio: onEditPortfolio,
+            onDeletePortfolio: onDeletePortfolio,
+            onRefresh: refreshPortfolios,
+          );
+        }
 
-            final visible = _visiblePortfolios(context, portfolios);
+        return portfoliosAsyncValue.when(
+          // Keep last good cards during soft refresh — avoid zeros → blink.
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: true,
+          data: (portfolios) {
+            final omsCubit = ref.watch(omsCubitProvider).asData?.value;
             if (omsCubit == null) {
-              return template(visible, null);
+              return discoveryTemplate(list: portfolios);
             }
             return BlocProvider<OmsCubit>.value(
               value: omsCubit,
               child: BlocBuilder<OmsCubit, OmsState>(
-                builder: (context, oms) =>
-                    template(visible, oms.paperWallet),
+                builder: (context, oms) => discoveryTemplate(
+                  list: portfolios,
+                  paper: oms.paperWallet,
+                ),
               ),
             );
           },
-          loading: () {
-            if (streamPortfolios.isNotEmpty) {
-              return TradePortfolioDiscoveryTemplate(
-                portfolios: streamPortfolios,
-                isLoading: false,
-                onPortfolioSelected: (portfolio) {
-                  _onPortfolioSelected(portfolio.id, portfolio.name);
-                },
-                onRefresh: () {
-                  ref.invalidate(tradePortfoliosStreamProvider);
-                  ref.invalidate(enrichedTradePortfoliosProvider);
-                },
-              );
-            }
-            return TradePortfolioDiscoveryTemplate(
-              portfolios: const [],
-              isLoading: true,
-              onPortfolioSelected: (_) {},
-            );
-          },
-          error: (error, _) => TradePortfolioDiscoveryTemplate(
-            portfolios: streamPortfolios,
-            isLoading: false,
+          loading: () => discoveryTemplate(list: const [], isLoading: true),
+          error: (error, _) => discoveryTemplate(
+            list: streamPortfolios,
             errorMessage: streamPortfolios.isEmpty
                 ? 'Failed to load portfolios: $error'
                 : null,
-            onPortfolioSelected: (portfolio) {
-              _onPortfolioSelected(portfolio.id, portfolio.name);
-            },
-            onRefresh: () {
-              ref.invalidate(tradePortfoliosStreamProvider);
-              ref.invalidate(enrichedTradePortfoliosProvider);
-            },
           ),
         );
       },
+    );
+  }
+
+  List<TradePortfolioViewModel> _filterTradePortfolios(
+    List<TradePortfolioViewModel> source,
+    List<({String id, String name})> members,
+    String filterKey,
+    Map<String, String?> familyByPortfolioId,
+  ) {
+    final memberNames = {for (final member in members) member.id: member.name};
+    final validMemberIds = memberNames.keys.toSet();
+    final enriched = [
+      for (final portfolio in source)
+        () {
+          final candidateId =
+              (portfolio.familyMemberId ?? familyByPortfolioId[portfolio.id])
+                  ?.trim();
+          final validId =
+              candidateId != null && validMemberIds.contains(candidateId);
+          final id = validId ? candidateId : null;
+          return portfolio.copyWith(
+            clearFamilyMember: !validId,
+            familyMemberId: validId ? id : null,
+            familyMemberName: validId
+                ? (portfolio.familyMemberName?.trim().isNotEmpty ?? false)
+                    ? portfolio.familyMemberName!.trim()
+                    : memberNames[id]
+                : null,
+          );
+        }(),
+    ];
+    return applyFamilyPortfolioFilter<TradePortfolioViewModel>(
+      items: enriched,
+      filterKey: filterKey,
+      showFamilyUi: members.isNotEmpty,
+      familyMemberIdOf: (portfolio) => portfolio.familyMemberId,
+      familyMemberNameOf: (portfolio) => portfolio.familyMemberName,
+      baseNameOf: (portfolio) => portfolio.name,
+      copyWithName: (portfolio, name) => portfolio.copyWith(name: name),
+      alwaysKeep: (portfolio) => portfolio.id == 'all',
     );
   }
 

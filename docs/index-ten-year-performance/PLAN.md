@@ -354,3 +354,27 @@ The user's latest mobile screenshots show the intended behavior: in the normal v
 **Theme and architecture:** use existing `context.colors`, `context.marketTheme`, and `ModuleColors.market` values; no new colors, endpoint, provider, or design-system primitive. The current data and scroll ownership stay within `OptionChainView`.
 
 **Plan status:** implemented locally. The responsive STRIKE presentation layer derives its position from the live horizontal offset and existing flex geometry; visual verification remains pending on the locally running mobile view.
+## Mobile dashboard compact Heatmap
+
+### Verified reuse
+
+- `DashboardAnalysisHeatmapPanel` is a thin host over the shared `IndexHeatmapPanel`. The shared panel already owns loading, filtering, stock taps, result order and 40-item default pagination. The Chart terminal also uses it.
+- `SelectedIndexPerformanceMatrix` already sorts years newest first, pins the year column and horizontally scrolls the month columns. On desktop it already uses available width to size cells. Reuse that table and its existing data source.
+
+### Layout and implementation
+
+**Approved scope:** Only the mobile Market Dashboard Heatmap changes. The collapsed Heatmap has four rows and targets three visible columns at typical phone widths. Its horizontal layout adapts to available width. Historical Monthly Performance retains its full set of years, sizing, styling and scrolling. It moves vertically as the preceding Heatmap changes height.
+
+1. Add an opt-in layout to `IndexHeatmapPanel` and enable it through `DashboardAnalysisHeatmapPanel` only below the existing mobile breakpoint. Make compact the initial state. Use a bounded horizontal builder with four rows. Size tiles from the widget's available width, with three columns at typical phone widths and additional columns visible on wider mobile layouts when they fit at a readable tile width. Keep a stable stock order across resize and allow swipe in both directions. Compact mode has no visible scrollbar, pagination or auto-scroll.
+2. Add an accessible expand/collapse control beside the stock count. Expand in place to the existing vertical grid and its existing 40-item pagination. Keep the same panel instance, selected index, timeframe, tile styles and stock click callbacks. Reuse the loaded entries without fetching on toggle. Keep the last horizontal offset and expanded page independently on toggle. Reset both on index or timeframe change and clamp after roster changes. On collapse, ensure the header remains reachable if the user was near the bottom of the expanded grid.
+3. Keep the Heatmap in the dashboard's existing layout flow. Its height changes with the selected mode so Monthly Performance naturally moves closer in compact mode and farther down on expansion. Reuse design-system spacing, color and icon tokens. Desktop dashboard Heatmap, Chart terminal and other heatmap consumers keep their current behavior.
+4. Put the expand/collapse control in `am_design_system` as a reusable, controlled header action. Reuse an existing suitable primitive if available, or compose the existing icon-button primitive in a small shared widget and export it through the design-system barrel. The control takes the expanded state, labels and callback from its host. Keep Heatmap state, data and pagination in the Market module. Include a mobile-sized touch target, accessible expanded state, tooltip and keyboard activation.
+5. Resolve card surfaces, labels, borders and positive/negative colors from the existing Market module theme and global theme extensions at build time. The shared action inherits the host theme and uses the Market accent through existing tokens. Use inherited theme dependencies so changing the global theme updates the control and both Heatmap layouts live. Preserve the current scroll position, expanded state and data on theme changes.
+
+### Acceptance
+
+- At common phone widths, count four Heatmap rows and three visible columns. At wider mobile widths, verify additional columns fit while the height remains four rows. Swipe both ways through all symbols and tap a stock. Verify horizontal gestures move the Heatmap and vertical gestures scroll the dashboard.
+- Expand, page forward/back, collapse and reopen. Verify position restoration, no fetch triggered by toggling, and proper reflow of the widget below. Check small/empty rosters, loading, ticker updates, index changes and rotation.
+- Verify desktop Heatmap and Chart terminal retain their layout and pagination. Confirm Monthly Performance retains its existing full year roster, row heights, pinned year column and horizontal scrolling. Exercise larger text and reduced motion.
+- Switch global themes while the Heatmap is compact and expanded. Verify Market accent, tile colors, text contrast and control states update immediately with the current scroll and pagination preserved. Verify the reusable control through its callback and accessibility states independently of the Heatmap.
+- [Interactive HTML demo](mobile-dashboard-heatmap-demo.html) uses mock data. Flutter implementation and browser/device regression follow review.

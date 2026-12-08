@@ -61,9 +61,10 @@ class PortfolioHoldingsMapper {
         )
         .toList();
 
-    final displayName = apiHolding.name.trim().isNotEmpty
+    final rawDisplayName = apiHolding.name.trim().isNotEmpty
         ? apiHolding.name.trim()
         : _extractCompanyName(apiHolding.symbol);
+    final displayName = cleanCompanyDisplayName(rawDisplayName);
 
     return PortfolioHolding(
       id: apiHolding.isin,
@@ -89,9 +90,9 @@ class PortfolioHoldingsMapper {
               ? apiHolding.investmentCost
               : 0.0,
       currentValue: apiHolding.currentValue,
-      todayChange: apiHolding.hasTodayGainLoss ? apiHolding.todayGainLoss : 0.0,
-      todayChangePercentage:
-          apiHolding.hasTodayGainLoss ? apiHolding.todayGainLossPercentage : 0.0,
+      todayChange: _dayAbs(apiHolding),
+      todayChangePercentage: _dayPct(apiHolding),
+      hasTodayChange: _hasDay(apiHolding),
       totalGainLoss: apiHolding.hasGainLoss ? apiHolding.gainLoss : 0.0,
       totalGainLossPercentage:
           apiHolding.hasGainLoss ? apiHolding.gainLossPercentage : 0.0,
@@ -136,6 +137,22 @@ class PortfolioHoldingsMapper {
       brokerPortfolios: apiBrokers,
     );
   }
+
+  static bool _hasDay(EquityHoldingDto h) {
+    if (h.hasTodayGainLoss) return true;
+    return h.percentageChange != 0;
+  }
+
+  static double _dayAbs(EquityHoldingDto h) {
+    if (h.hasTodayGainLoss) return h.todayGainLoss;
+    return 0.0;
+  }
+
+  /// A supplied daily percentage wins, including an explicit 0. Only when it is
+  /// absent does the generic [EquityHoldingDto.percentageChange] stand in.
+  static double _dayPct(EquityHoldingDto h) => h.hasTodayGainLossPercentage
+      ? h.todayGainLossPercentage
+      : h.percentageChange;
 
   /// Helper to extract company name from symbol or other sources
   static String _extractCompanyName(String symbol) {
@@ -204,6 +221,32 @@ class PortfolioHoldingsMapper {
       default:
         return brokerType;
     }
+  }
+
+  /// Strips CDSL/NSDL corporate-action and share-class suffixes from company names.
+  static String cleanCompanyDisplayName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return trimmed;
+    final cleaned = trimmed
+        .replaceAll(RegExp(r'\s*#.*$'), '')
+        .replaceAll(
+          RegExp(
+            r'\s*[-–]?\s*\b(?:NEW\s+)?EQUITY\s+SHARES\b.*$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(
+          RegExp(
+            r'\s*\b(?:OF\s+)?(?:FACE\s+VALUE|FV|AFTER\s+SUB[-\s]?DIVISION)\b.*$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'[\s,\-–]+$'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return cleaned.isNotEmpty ? cleaned : trimmed;
   }
 
   /// Create empty portfolio for error states

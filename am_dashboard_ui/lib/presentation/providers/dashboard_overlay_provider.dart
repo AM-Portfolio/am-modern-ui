@@ -39,7 +39,10 @@ class DashboardOverlayNotifier extends Notifier<OverlayChartState> {
     if (_preferredPortfolioId == next) return;
     _preferredPortfolioId = next;
     _selectionTouched = false;
-    reload();
+    // Skip redundant reload before initial microtask reload executes.
+    if (_generation > 0) {
+      reload();
+    }
   }
 
   @override
@@ -65,14 +68,15 @@ class DashboardOverlayNotifier extends Notifier<OverlayChartState> {
         timeFrame,
       ).copyWith(selectedIds: selected, pendingIds: {...selected});
     }
-    await _loadPortfolios(gen, timeFrame, soft: soft);
-    if (gen != _generation) return;
-    if (soft) return;
-    await _loadIndices(
-      gen,
-      timeFrame,
-      state.selectedIds.where(OverlayChartIds.needsIndexFetch).toList(),
-    );
+    final indexIds = state.selectedIds
+        .where(OverlayChartIds.needsIndexFetch)
+        .toList();
+    // Portfolio history and default indices in parallel — chart was serial before.
+    final portfoliosFuture = _loadPortfolios(gen, timeFrame, soft: soft);
+    final indicesFuture = soft || indexIds.isEmpty
+        ? Future<void>.value()
+        : _loadIndices(gen, timeFrame, indexIds);
+    await Future.wait([portfoliosFuture, indicesFuture]);
   }
 
   Future<void> retry(String id) {

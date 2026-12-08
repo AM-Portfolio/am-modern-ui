@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/core/ui/components/trade/compact_date_range_picker.dart';
 import '../../internal/domain/entities/metrics/metrics_filter_request.dart';
 import '../../internal/domain/enums/metric_types.dart';
 import '../../providers/trade_metrics_providers.dart';
@@ -23,12 +24,14 @@ class TradeAnalysisPage extends ConsumerStatefulWidget {
   const TradeAnalysisPage({
     super.key,
     required this.portfolioId,
+    this.portfolioName,
     this.onOpenCalendar,
     this.onOpenJournalInsights,
     this.embedded = false,
   });
 
   final String portfolioId;
+  final String? portfolioName;
   final VoidCallback? onOpenCalendar;
   final VoidCallback? onOpenJournalInsights;
 
@@ -120,7 +123,6 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
   }
 
   Future<void> _pickDateRange({required bool mobile}) async {
-    final colors = context.colors;
     final accent = _analysisAccent(context);
     final initial = DateTimeRange(start: _startDate, end: _endDate);
     final all = _allTimeRange;
@@ -135,19 +137,11 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
       );
       picked = result?.range;
     } else {
-      picked = await showDialog<DateTimeRange>(
-        context: context,
-        builder: (ctx) {
-          return Theme(
-            data: Theme.of(ctx).copyWith(
-              colorScheme: Theme.of(ctx).colorScheme.copyWith(
-                    primary: accent,
-                    onPrimary: colors.actionPrimaryFg,
-                  ),
-            ),
-            child: CompactDateRangePickerDialog(initialDateRange: initial),
-          );
-        },
+      picked = await TradeCompactDateRangePickerDialog.show(
+        context,
+        initialDateRange: initial,
+        accentColor: accent,
+        allTimeRange: all,
       );
     }
     if (picked == null || !mounted) return;
@@ -217,6 +211,10 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _PortfolioContextLabel(
+                name: widget.portfolioName,
+                id: widget.portfolioId,
+              ),
               if (mobile)
                 _MobileAnalysisChrome(
                   tab: _tab,
@@ -256,8 +254,7 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
                         _DateApplyBar(
                           dateLabel: _dateLabel(context),
                           usingAllTime: _usingAllTime,
-                          onPickDateRange: () =>
-                              _pickDateRange(mobile: false),
+                          onPickDateRange: () => _pickDateRange(mobile: false),
                           onResetAllTime: _resetToAllTime,
                           onApply: _loadMetrics,
                           onRefresh: _loadMetrics,
@@ -728,4 +725,39 @@ class _AnalysisTabBar extends StatelessWidget {
   String _label(_AnalysisTab tab) => switch (tab) {
         _AnalysisTab.timing => 'Timing',
       };
+}
+
+class _PortfolioContextLabel extends StatelessWidget {
+  const _PortfolioContextLabel({required this.name, required this.id});
+
+  final String? name;
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final label = (name == null || name!.trim().isEmpty) ? id : name!.trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          Icon(Icons.account_balance_wallet_outlined,
+              size: 16, color: colors.textSecondary),
+          const SizedBox(width: AppSpacing.xs),
+          Text('Analysis for',
+              style: context.text
+                  .label(compact: true)
+                  .copyWith(color: colors.textSecondary)),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.label(compact: true).copyWith(
+                    color: colors.textPrimary, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
 }

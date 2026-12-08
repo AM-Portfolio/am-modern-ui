@@ -11,17 +11,16 @@ import '../utils/logger.dart';
 import '../telemetry/product_telemetry.dart';
 import '../di/service_registry.dart';
 import 'api_http_client_stub.dart'
-    if (dart.library.html) 'api_http_client_web.dart'
-    as platform_http;
+    if (dart.library.html) 'api_http_client_web.dart' as platform_http;
 
 /// Base API client for handling HTTP requests
 class ApiClient {
   /// Constructor — [baseUrl] must come from ConfigService / EnvDomains / DI.
   /// Falls back to same-origin (web) so cluster never needs a baked host.
   ApiClient({String? baseUrl, http.Client? client, String? category})
-    : baseUrl = _resolveBaseUrl(baseUrl),
-      category = category ?? 'API',
-      _client = client ?? platform_http.createPlatformHttpClient();
+      : baseUrl = _resolveBaseUrl(baseUrl),
+        category = category ?? 'API',
+        _client = client ?? platform_http.createPlatformHttpClient();
 
   static String _resolveBaseUrl(String? baseUrl) {
     if (baseUrl != null && baseUrl.isNotEmpty) return baseUrl;
@@ -40,6 +39,19 @@ class ApiClient {
 
   /// HTTP client for making requests
   final http.Client _client;
+
+  /// In-flight GET futures keyed by method+uri so duplicate UI fans share one call.
+  final Map<String, Future<dynamic>> _inFlightGets = {};
+
+  /// In-flight read-only analytical POST futures so parallel widgets share one request.
+  final Map<String, Future<dynamic>> _inFlightPosts = {};
+
+  static bool _isReadOnlyAnalyticalPost(Uri uri) {
+    final p = uri.path;
+    return p.contains('/v1/analytics/') ||
+        p.endsWith('/fundamentals') ||
+        p.endsWith('/batch-search');
+  }
 
   /// Default timeout for HTTP requests (overridable per call).
   static const Duration defaultTimeout = Duration(seconds: 30);
@@ -179,12 +191,11 @@ class ApiClient {
         final errorData = jsonDecode(response.body);
         errorBody = errorData is Map ? errorData : null;
         if (errorData is Map) {
-          message =
-              (errorData['message'] ??
-                      errorData['error'] ??
-                      errorData['detail'] ??
-                      message)
-                  .toString();
+          message = (errorData['message'] ??
+                  errorData['error'] ??
+                  errorData['detail'] ??
+                  message)
+              .toString();
           if (errorData['detail'] is Map) {
             message = errorData['detail'].toString();
           }
@@ -195,7 +206,9 @@ class ApiClient {
               if (e is Map) {
                 final field = e['field'] ?? e['name'] ?? '';
                 final msg = e['message'] ?? e['defaultMessage'] ?? e.toString();
-                return field.toString().isEmpty ? msg.toString() : '$field: $msg';
+                return field.toString().isEmpty
+                    ? msg.toString()
+                    : '$field: $msg';
               }
               return e.toString();
             }).join('; ');
@@ -277,13 +290,19 @@ class ApiClient {
     bool requireAuth = true,
     Duration? timeout,
   }) async {
+    final uri = _buildUri(endpoint, queryParams: queryParams);
+    final dedupeKey = 'GET:${uri.toString()}';
+    final existing = _inFlightGets[dedupeKey];
+    if (existing != null) {
+      final shared = await existing;
+      return parser(shared);
+    }
+
     final effectiveTimeout = timeout ?? defaultTimeout;
-    return _requestWithRetry((attempt) async {
-      Uri? uri;
+    late final Future<dynamic> rawFuture;
+    rawFuture = _requestWithRetry((attempt) async {
       final stopwatch = Stopwatch()..start();
       try {
-        uri = _buildUri(endpoint, queryParams: queryParams);
-
         final requestHeaders = await _createHeaders(
           additionalHeaders: headers,
           requireAuth: requireAuth,
@@ -300,17 +319,15 @@ class ApiClient {
           headers: requestHeaders,
         );
 
-        final response = await _client
-            .get(uri, headers: requestHeaders)
-            .timeout(
-              effectiveTimeout,
-              onTimeout: () => throw TimeoutException(
-                'GET timed out after ${effectiveTimeout.inSeconds}s',
-              ),
-            );
+        final response =
+            await _client.get(uri, headers: requestHeaders).timeout(
+                  effectiveTimeout,
+                  onTimeout: () => throw TimeoutException(
+                    'GET timed out after ${effectiveTimeout.inSeconds}s',
+                  ),
+                );
         stopwatch.stop();
 
-        // Record Telemetry
         ServiceRegistry.telemetry.recordApi(
           category,
           'GET',
@@ -335,11 +352,25 @@ class ApiClient {
           duration: stopwatch.elapsedMilliseconds,
         );
 
-        return _handleResponse(response, parser);
+        // Store decoded JSON (pre-parser) so coalesced callers can re-parse.
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          if (response.body.isEmpty) {
+            return null;
+          }
+          final trimmed = response.body.trimLeft();
+          if (trimmed.startsWith('<')) {
+            throw ApiException(
+              'Unexpected HTML from API (wrong base URL or gateway SPA fallback)',
+              statusCode: response.statusCode,
+            );
+          }
+          return jsonDecode(response.body);
+        }
+        return _handleResponse(response, (data) => data);
       } catch (e) {
         stopwatch.stop();
         AppLogger.error(
-          'GET request failed - Endpoint: $endpoint, Full URI: ${uri?.toString() ?? 'Failed to build URI'}',
+          'GET request failed - Endpoint: $endpoint, Full URI: ${uri.toString()}',
           tag: 'ApiClient',
           error: e,
           stackTrace: StackTrace.current,
@@ -354,6 +385,15 @@ class ApiClient {
         throw ApiException('Network error: ${e.toString()}');
       }
     }, retryOnTimeout: false);
+    _inFlightGets[dedupeKey] = rawFuture;
+    try {
+      final raw = await rawFuture;
+      return parser(raw);
+    } finally {
+      if (identical(_inFlightGets[dedupeKey], rawFuture)) {
+        _inFlightGets.remove(dedupeKey);
+      }
+    }
   }
 
   /// Make POST request
@@ -365,14 +405,26 @@ class ApiClient {
     body,
     bool requireAuth = true,
     Duration? timeout,
+    bool? dedupeInFlight,
   }) async {
-    final effectiveTimeout = timeout ?? defaultTimeout;
-    return _requestWithRetry((attempt) async {
-      final stopwatch = Stopwatch()..start();
-      late Uri uri; // Declare uri outside try block for catch block access
-      try {
-        uri = _buildUri(endpoint, queryParams: queryParams);
+    final uri = _buildUri(endpoint, queryParams: queryParams);
+    final shouldDedupe = dedupeInFlight ?? _isReadOnlyAnalyticalPost(uri);
+    final String? dedupeKey = shouldDedupe
+        ? 'POST:${uri.toString()}:${body != null ? jsonEncode(body) : ''}'
+        : null;
+    if (dedupeKey != null) {
+      final existing = _inFlightPosts[dedupeKey];
+      if (existing != null) {
+        final shared = await existing;
+        return parser(shared);
+      }
+    }
 
+    final effectiveTimeout = timeout ?? defaultTimeout;
+    late final Future<dynamic> rawFuture;
+    rawFuture = _requestWithRetry((attempt) async {
+      final stopwatch = Stopwatch()..start();
+      try {
         final requestHeaders = await _createHeaders(
           additionalHeaders: headers,
           requireAuth: requireAuth,
@@ -430,7 +482,22 @@ class ApiClient {
           duration: stopwatch.elapsedMilliseconds,
         );
 
-        return _handleResponse(response, parser);
+        if (dedupeKey != null &&
+            response.statusCode >= 200 &&
+            response.statusCode < 300) {
+          if (response.body.isEmpty) {
+            return null;
+          }
+          final trimmed = response.body.trimLeft();
+          if (trimmed.startsWith('<')) {
+            throw ApiException(
+              'Unexpected HTML from API (wrong base URL or gateway SPA fallback)',
+              statusCode: response.statusCode,
+            );
+          }
+          return jsonDecode(response.body);
+        }
+        return _handleResponse(response, dedupeKey != null ? (d) => d : parser);
       } catch (e) {
         stopwatch.stop();
         AppLogger.error(
@@ -449,6 +516,19 @@ class ApiClient {
         throw ApiException('Network error: ${e.toString()}');
       }
     }, retryOnTimeout: false);
+
+    if (dedupeKey == null) {
+      return await rawFuture as T;
+    }
+    _inFlightPosts[dedupeKey] = rawFuture;
+    try {
+      final raw = await rawFuture;
+      return parser(raw);
+    } finally {
+      if (identical(_inFlightPosts[dedupeKey], rawFuture)) {
+        _inFlightPosts.remove(dedupeKey);
+      }
+    }
   }
 
   /// Make PUT request
@@ -510,6 +590,59 @@ class ApiClient {
         }
         if (e is TimeoutException) {
           throw ApiException('Request timed out: ${e.message}');
+        }
+        throw ApiException('Network error: ${e.toString()}');
+      }
+    }, retryOnTimeout: false);
+  }
+
+  /// Make PATCH request
+  Future<T> patch<T>(
+    String endpoint, {
+    required T Function(dynamic data) parser,
+    Map<String, String>? headers,
+    Map<String, dynamic>? queryParams,
+    body,
+    bool requireAuth = true,
+    Duration? timeout,
+  }) async {
+    final effectiveTimeout = timeout ?? defaultTimeout;
+    return _requestWithRetry((attempt) async {
+      final uri = _buildUri(endpoint, queryParams: queryParams);
+      final requestHeaders = await _createHeaders(
+        additionalHeaders: headers,
+        requireAuth: requireAuth,
+      );
+      try {
+        final stopwatch = Stopwatch()..start();
+        final response = await _client
+            .patch(
+              uri,
+              headers: requestHeaders,
+              body: body != null ? jsonEncode(body) : null,
+            )
+            .timeout(effectiveTimeout);
+        stopwatch.stop();
+        ServiceRegistry.telemetry.recordApi(
+          category,
+          'PATCH',
+          uri.path,
+          response.statusCode,
+          duration: stopwatch.elapsed,
+          extra: {'full_url': uri.toString(), 'attempt': attempt},
+        );
+        ProductTelemetry.instance.apiTiming(
+          method: 'PATCH',
+          path: uri.path,
+          status: response.statusCode,
+          durationMs: stopwatch.elapsedMilliseconds,
+          category: category,
+        );
+        return _handleResponse(response, parser);
+      } catch (e) {
+        if (e is ApiException) rethrow;
+        if (e is TimeoutException) {
+          throw ApiException('PATCH timed out: ${e.message}');
         }
         throw ApiException('Network error: ${e.toString()}');
       }

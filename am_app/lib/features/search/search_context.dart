@@ -1,3 +1,5 @@
+import 'package:am_common/am_common.dart';
+
 import '../../core/router/app_routes.dart';
 import '../../core/router/share_url_builder.dart';
 
@@ -8,6 +10,8 @@ enum SearchContext {
   fo,
   chart,
   paper,
+  /// Paper desk Orders mid-tab (bridge-bound; same URL as [paper]).
+  paperOrders,
   market,
   portfolio,
   trade,
@@ -23,7 +27,11 @@ class SearchContextResolver {
     final marketTab = ShareUrlBuilder.marketTabFromLocation(path);
     if (marketTab == 'equity-insider') return SearchContext.equityInsider;
     if (marketTab == 'futures-options') return SearchContext.fo;
-    if (marketTab == 'paper') return SearchContext.paper;
+    if (marketTab == 'paper') {
+      // Orders mid-tab is not in the URL — bridge marks when blotter is active.
+      if (OrdersSearchBridge.isBound) return SearchContext.paperOrders;
+      return SearchContext.paper;
+    }
     if (marketTab == 'chart') return SearchContext.chart;
     if (path.startsWith(AppRoutes.chartWorkspace) ||
         path.startsWith(AppRoutes.chartCompare) ||
@@ -49,7 +57,8 @@ class SearchContextResolver {
       ctx == SearchContext.equityInsider ||
       ctx == SearchContext.fo ||
       ctx == SearchContext.chart ||
-      ctx == SearchContext.paper;
+      ctx == SearchContext.paper ||
+      ctx == SearchContext.paperOrders;
 
   static String _normalize(String location) {
     final path = Uri.parse(location).path;

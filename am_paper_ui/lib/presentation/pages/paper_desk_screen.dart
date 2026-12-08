@@ -31,9 +31,7 @@ class PaperDeskScreen extends StatefulWidget {
 class _PaperDeskScreenState extends State<PaperDeskScreen> {
   static const _ticketWidth = 340.0;
   static const _wideBreakpoint = 1100.0;
-  static const _watchlistMinWidth = 240.0;
-  static const _watchlistMaxWidth = 520.0;
-  static const _watchlistDefaultWidth = 300.0;
+  static const _watchlistWidth = 420.0;
 
   String _symbol = '';
   String _side = 'BUY';
@@ -43,7 +41,6 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   _TicketPlacement _placement = _TicketPlacement.floatTopRight;
   Offset _ticketOffset = Offset.zero;
   Size _deskSize = Size.zero;
-  double _watchlistWidth = _watchlistDefaultWidth;
 
   /// Narrow layout: show Desk (FA / orders) without Watchlist|Desk tabs.
   final _narrowTabs = GlobalKey<_NarrowDeskBodyState>();
@@ -188,6 +185,14 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
     _narrowTabs.currentState?.showDesk();
   }
 
+  void _openPositionsDesk() {
+    setState(() {
+      _midTab = _MidTab.positions;
+      _narrowShowDesk = true;
+    });
+    _narrowTabs.currentState?.showDesk();
+  }
+
   Widget _ticket({required bool floating}) {
     return PaperOrderTicket(
       symbol: _symbol,
@@ -313,6 +318,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
               midTab: _midTab,
               showDesk: _narrowShowDesk,
               onShowDeskChanged: (v) => setState(() => _narrowShowDesk = v),
+              onOpenPositions: _openPositionsDesk,
               onSelectSymbol: _selectSymbol,
               onBuySell: _buySell,
               onOpenFundamentals: _openFundamentalAnalysis,
@@ -340,8 +346,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                           setState(() {
                             _deskSize = deskSize;
                             if (!_orderOpen) return;
-                            if (_placement ==
-                                _TicketPlacement.floatTopRight) {
+                            if (_placement == _TicketPlacement.floatTopRight) {
                               _ticketOffset = _snapTopRight(deskSize);
                             } else if (_placement ==
                                 _TicketPlacement.floatBottomNearWatchlist) {
@@ -368,37 +373,21 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                                     selectedSymbol: _symbol,
                                     onSelectSymbol: _selectSymbol,
                                     onBuySell: _buySell,
-                                    onOpenFundamentals: _openFundamentalAnalysis,
+                                    onOpenFundamentals:
+                                        _openFundamentalAnalysis,
                                     showSearch: false,
                                   ),
                                 ),
                               ),
-                              MouseRegion(
-                                cursor: SystemMouseCursors.resizeColumn,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onHorizontalDragUpdate: (details) {
-                                    setState(() {
-                                      _watchlistWidth = (_watchlistWidth +
-                                              details.delta.dx)
-                                          .clamp(
-                                        _watchlistMinWidth,
-                                        _watchlistMaxWidth,
-                                      );
-                                    });
-                                  },
-                                  child: SizedBox(
-                                    width: 6,
-                                    child: Center(
-                                      child: Container(
-                                        width: 2,
-                                        height: 48,
-                                        decoration: BoxDecoration(
-                                          color: context.colors.divider,
-                                          borderRadius:
-                                              BorderRadius.circular(1),
-                                        ),
-                                      ),
+                              SizedBox(
+                                width: 6,
+                                child: Center(
+                                  child: Container(
+                                    width: 2,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: context.colors.divider,
+                                      borderRadius: BorderRadius.circular(1),
                                     ),
                                   ),
                                 ),
@@ -438,7 +427,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   }
 }
 
-enum _NarrowSurface { watchlist, positions }
+enum _NarrowSurface { watchlist }
 
 /// Narrow: Watchlist | Positions always reachable; desk mid-pane opens for FA/orders.
 class _NarrowDeskBody extends StatefulWidget {
@@ -449,6 +438,7 @@ class _NarrowDeskBody extends StatefulWidget {
     required this.midTab,
     required this.showDesk,
     required this.onShowDeskChanged,
+    required this.onOpenPositions,
     required this.onSelectSymbol,
     required this.onBuySell,
     required this.onOpenFundamentals,
@@ -460,6 +450,7 @@ class _NarrowDeskBody extends StatefulWidget {
   final _MidTab midTab;
   final bool showDesk;
   final ValueChanged<bool> onShowDeskChanged;
+  final VoidCallback onOpenPositions;
   final ValueChanged<String> onSelectSymbol;
   final void Function(String symbol, String side) onBuySell;
   final ValueChanged<String> onOpenFundamentals;
@@ -485,8 +476,6 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
     Widget body;
     if (widget.showDesk) {
       body = widget.midTabBar(context);
-    } else if (_surface == _NarrowSurface.positions) {
-      body = const PaperPositionsPnlPane();
     } else {
       body = PaperWatchlistPane(
         selectedSymbol: widget.symbol,
@@ -519,8 +508,11 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
             ],
           ),
         ),
-        if (!widget.showDesk)
-          Material(
+        _PaperWatchlistBottomClearance(
+          // Keep the Paper sub-navigation mounted while the desk tabs are
+          // open, so users can always return to the watchlist.
+          enabled: true,
+          child: Material(
             color: colors.surface,
             child: SafeArea(
               top: false,
@@ -529,28 +521,56 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
                   Expanded(
                     child: _NarrowSurfaceChip(
                       label: 'Watchlist',
-                      selected: _surface == _NarrowSurface.watchlist,
+                      selected: !widget.showDesk &&
+                          _surface == _NarrowSurface.watchlist,
                       accent: accent,
-                      onTap: () => setState(
-                        () => _surface = _NarrowSurface.watchlist,
-                      ),
+                      onTap: () => setState(() {
+                        _surface = _NarrowSurface.watchlist;
+                        widget.onShowDeskChanged(false);
+                      }),
                     ),
                   ),
                   Expanded(
                     child: _NarrowSurfaceChip(
                       label: 'Positions',
-                      selected: _surface == _NarrowSurface.positions,
+                      selected:
+                          widget.showDesk && widget.midTab == _MidTab.positions,
                       accent: accent,
-                      onTap: () => setState(
-                        () => _surface = _NarrowSurface.positions,
-                      ),
+                      onTap: widget.onOpenPositions,
                     ),
                   ),
                 ],
               ),
             ),
           ),
+        ),
       ],
+    );
+  }
+}
+
+class _PaperWatchlistBottomClearance extends StatelessWidget {
+  const _PaperWatchlistBottomClearance({
+    required this.enabled,
+    required this.child,
+  });
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = enabled ? GlobalBottomNavScope.maybeOf(context) : null;
+    if (nav == null || nav.animation == null) return child;
+
+    return AnimatedBuilder(
+      animation: Listenable.merge([nav.animation, nav.searchOpen]),
+      builder: (context, _) => AnimatedPadding(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(bottom: nav.visibleHeight),
+        child: child,
+      ),
     );
   }
 }

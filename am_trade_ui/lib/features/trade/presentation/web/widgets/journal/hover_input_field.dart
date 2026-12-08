@@ -16,7 +16,8 @@ class _HoverInputFieldState extends State<HoverInputField> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
@@ -24,12 +25,10 @@ class _HoverInputFieldState extends State<HoverInputField> {
         duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
           border: Border.all(
-            color: _isHovered
-                ? ModuleColors.trade // Purple color
-                : theme.dividerColor.withOpacity(0.5),
+            color: _isHovered ? accent : colors.border.withValues(alpha: 0.5),
             width: _isHovered ? 2.0 : 1.0,
           ),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadii.input,
         ),
         child: widget.child,
       ),

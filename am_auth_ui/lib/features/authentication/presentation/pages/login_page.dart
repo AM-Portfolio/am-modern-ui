@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:am_design_system/am_design_system.dart';
-import 'package:am_design_system/core/config/feature_flags.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,11 +26,13 @@ import '../widgets/web_qr_login_section.dart';
 class LoginPage extends StatefulWidget {
   final String? appName;
   final IconData? appIcon;
+  final Uri? routeUri;
 
   const LoginPage({
     super.key,
     this.appName,
     this.appIcon,
+    this.routeUri,
   });
 
   @override
@@ -79,7 +80,7 @@ class _LoginPageState extends State<LoginPage> {
               final router = GoRouter.maybeOf(context);
               if (router != null) {
                 final target = AuthRedirect.postLoginLocation(
-                  GoRouterState.of(context).uri,
+                  widget.routeUri ?? Uri.base,
                 );
                 if (kIsWeb && AuthRedirect.isQaPortalTarget(target)) {
                   unawaited(handoffToQaPortalAfterLogin(target));
@@ -117,8 +118,8 @@ class _LoginPageState extends State<LoginPage> {
           },
           builder: (context, state) {
             if (kIsWeb) {
-              final redirect =
-                  GoRouterState.of(context).uri.queryParameters['redirect'];
+              final redirect = widget.routeUri?.queryParameters['redirect'] ??
+                  Uri.base.queryParameters['redirect'];
               final restoringSession = redirect != null &&
                   redirect.startsWith('/app') &&
                   (state is AuthInitial ||

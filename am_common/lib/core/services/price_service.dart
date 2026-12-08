@@ -109,6 +109,8 @@ class PriceService {
 
   QuoteChange? getQuote(String symbol) => _priceCache[symbol];
 
+  DateTime? getQuoteTime(String symbol) => _lastQuoteTimes[symbol];
+
   double? getPrice(String symbol) => _priceCache[symbol]?.lastPrice;
 
   Map<String, QuoteChange> getQuotes(List<String> symbols) {
@@ -534,7 +536,11 @@ class PriceService {
         );
         return;
       }
-      if (quoteTime != null) _lastQuoteTimes[symbol] = quoteTime;
+      if (quoteTime != null) {
+        _lastQuoteTimes[symbol] = quoteTime;
+      } else {
+        _lastQuoteTimes.remove(symbol);
+      }
 
       // #region agent log
       agentDebugLog(

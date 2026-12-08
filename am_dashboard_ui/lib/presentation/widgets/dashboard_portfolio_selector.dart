@@ -1,6 +1,7 @@
 import 'package:am_common/am_common.dart';
 import 'package:am_dashboard_ui/domain/models/accounts_hub.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_overlay_provider.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_scope.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/has_demo_portfolio_provider.dart';
@@ -41,7 +42,9 @@ class DashboardPortfolioChoice {
   DashboardPortfolioChoice copyWith({
     String? name,
     String? externalId,
+    String? familyMemberId,
     String? familyMemberName,
+    bool clearFamily = false,
   }) {
     return DashboardPortfolioChoice(
       id: id,
@@ -52,8 +55,9 @@ class DashboardPortfolioChoice {
       isPaper: isPaper,
       brokerType: brokerType,
       externalId: externalId ?? this.externalId,
-      familyMemberId: familyMemberId,
-      familyMemberName: familyMemberName ?? this.familyMemberName,
+      familyMemberId: clearFamily ? null : (familyMemberId ?? this.familyMemberId),
+      familyMemberName:
+          clearFamily ? null : (familyMemberName ?? this.familyMemberName),
     );
   }
 }
@@ -77,11 +81,7 @@ bool _isCdslChoice({required String name, String? brokerType, String? kind}) {
 
 final dashboardPortfolioChoicesProvider =
     FutureProvider<List<DashboardPortfolioChoice>>((ref) async {
-      final client = await ref.watch(portfolioApiClientProvider.future);
-      final data = await client.get<dynamic>(
-        '/v1/portfolios/list',
-        parser: (raw) => raw,
-      );
+      final data = await ref.watch(dashboardPortfolioListRawProvider.future);
       return parseDashboardPortfolioChoices(data);
     });
 
@@ -263,6 +263,23 @@ DashboardPortfolioChoice _enrichOneChoice(
   required String? pran,
 }) {
   final famId = c.familyMemberId?.trim();
+  // Orphan soft-family stamp: treat as primary so money stays in You/All.
+  final orphan = famId != null &&
+      famId.isNotEmpty &&
+      !memberNameById.containsKey(famId);
+  if (orphan) {
+    return c.copyWith(
+      name: stripPortfolioFamilySuffix(c.name),
+      clearFamily: true,
+      externalId:
+          c.externalId ??
+          byPortfolio[c.id] ??
+          byBroker[(c.brokerType ?? '').toUpperCase()] ??
+          (((c.brokerType ?? c.name).toUpperCase().contains('NPS'))
+              ? pran
+              : null),
+    );
+  }
   final needsName =
       famId != null &&
       famId.isNotEmpty &&

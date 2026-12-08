@@ -40,6 +40,7 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
   JournalReportCardDto? _report;
   var _loading = true;
   String? _error;
+  int _requestGeneration = 0;
 
   @override
   void initState() {
@@ -70,7 +71,8 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
     for (final e in entries) {
       if (!JournalFolderFilter.isTradeLikeEntry(e)) continue;
       if (start != null && e.entryDate.isBefore(start)) continue;
-      if (end != null && e.entryDate.isAfter(end.add(const Duration(days: 1)))) {
+      if (end != null &&
+          e.entryDate.isAfter(end.add(const Duration(days: 1)))) {
         continue;
       }
       final outcome = e.postTradeReview?.tradeOutcome;
@@ -81,6 +83,7 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
 
   Future<void> _load() async {
     if (!mounted) return;
+    final generation = ++_requestGeneration;
     setState(() {
       _loading = true;
       _error = null;
@@ -88,24 +91,13 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
     try {
       final start = widget.startDate;
       final end = widget.endDate;
-      final mistakes = await widget.journalCubit.loadMistakesSummary(
-        start: start,
-        end: end,
-      );
-      final lessons = await widget.journalCubit.loadLessons(
-        start: start,
-        end: end,
-        limit: 20,
-      );
-      final adherence = await widget.journalCubit.loadAdherence(
-        start: start,
-        end: end,
-      );
-      final report = await widget.journalCubit.loadReportCard(
-        start: start,
-        end: end,
-      );
-      if (!mounted) return;
+      final (mistakes, lessons, adherence, report) = await (
+        widget.journalCubit.loadMistakesSummary(start: start, end: end),
+        widget.journalCubit.loadLessons(start: start, end: end, limit: 20),
+        widget.journalCubit.loadAdherence(start: start, end: end),
+        widget.journalCubit.loadReportCard(start: start, end: end),
+      ).wait;
+      if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _mistakes = mistakes;
         _lessons = lessons;
@@ -114,7 +106,7 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -153,9 +145,8 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
 
     final pnlFmt = NumberFormat.currency(symbol: '₹ ', decimalDigits: 0);
     final a = _adherence;
-    final emptyInsights = (a?.sampleSize ?? 0) == 0 &&
-        _mistakes.isEmpty &&
-        _lessons.isEmpty;
+    final emptyInsights =
+        (a?.sampleSize ?? 0) == 0 && _mistakes.isEmpty && _lessons.isEmpty;
     final unreviewed = emptyInsights ? _unreviewedCount : 0;
     final topMistake = (_report?.mistakes?.isNotEmpty ?? false)
         ? (_report!.mistakes!.first.mistakeCategory ??
@@ -269,9 +260,7 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
                 ),
                 _InsightMetric(
                   title: 'Top mistake',
-                  value: topMistake == null
-                      ? '—'
-                      : humanizeEnum(topMistake),
+                  value: topMistake == null ? '—' : humanizeEnum(topMistake),
                   icon: Icons.warning_amber_rounded,
                 ),
                 _InsightMetric(
@@ -379,8 +368,7 @@ class _InsightMetricsRow extends StatelessWidget {
         final wide = constraints.maxWidth >= 960;
         final mid = constraints.maxWidth >= 640;
         final perRow = wide ? 6 : (mid ? 3 : 2);
-        final itemWidth =
-            (constraints.maxWidth - gap * (perRow - 1)) / perRow;
+        final itemWidth = (constraints.maxWidth - gap * (perRow - 1)) / perRow;
 
         return Wrap(
           spacing: gap,

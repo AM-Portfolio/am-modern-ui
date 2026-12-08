@@ -2,6 +2,7 @@ import 'package:am_portfolio_ui/features/portfolio/internal/domain/entities/port
 import 'package:am_trade_ui/features/trade/internal/data/dtos/trade_portfolio_dto.dart';
 import 'package:am_trade_ui/features/trade/internal/data/portfolio_book_merge.dart';
 import 'package:am_trade_ui/features/trade/presentation/models/visible_trade_portfolios.dart';
+import 'package:am_trade_ui/features/trade/presentation/models/trade_portfolio_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -40,12 +41,27 @@ void main() {
         {'portfolioId': 'all', 'portfolioName': 'All Portfolios'},
       ]);
 
-      expect(books.map((book) => book.portfolioId), ['broker-1', 'email-1', 'paper-1']);
+      expect(books.map((book) => book.portfolioId),
+          ['broker-1', 'email-1', 'paper-1']);
       expect(books.map((book) => book.name), [
         'MCP-UC-A-Broker',
         'MCP-UC-B-Email',
         'Paper OMS test',
       ]);
+    });
+
+    test('portfolio service books preserve family ownership', () {
+      final books = parsePortfolioServiceBooks([
+        {
+          'portfolioId': 'family-book',
+          'portfolioName': 'Dhan',
+          'familyMemberId': 'member-1',
+          'familyMemberName': 'Sam Member',
+        },
+      ]);
+
+      expect(books.single.familyMemberId, 'member-1');
+      expect(books.single.familyMemberName, 'Sam Member');
     });
 
     test('trade metrics win when the same id is on both lists', () {
@@ -73,10 +89,91 @@ void main() {
       expect(merged.portfolios.last.portfolioId, 'broker-1');
       expect(merged.totalCount, 2);
     });
+
+    test('shared demo trade id collapses onto personal DEMO shell id', () {
+      const trade = TradePortfolioListDto(
+        portfolios: [
+          TradePortfolioDto(
+            portfolioId: 'shared-template-id',
+            name: 'Demo Portfolio',
+            totalTrades: 89,
+            netProfitLoss: 66589.54,
+          ),
+        ],
+      );
+      final merged = mergePortfolioBooks(trade, [
+        const TradePortfolioDto(
+          portfolioId: 'personal-demo-id',
+          name: 'Demo Portfolio',
+          holdingsCount: 89,
+        ),
+      ]);
+
+      expect(merged.portfolios, hasLength(1));
+      expect(merged.portfolios.single.portfolioId, 'personal-demo-id');
+      expect(merged.portfolios.single.totalTrades, 89);
+      expect(merged.portfolios.single.name, 'Demo Portfolio');
+    });
+
+    test('same personal demo id on trade and shell stays one card', () {
+      const trade = TradePortfolioListDto(
+        portfolios: [
+          TradePortfolioDto(
+            portfolioId: 'personal-demo-id',
+            name: 'Demo Portfolio',
+            totalTrades: 89,
+          ),
+        ],
+      );
+      final merged = mergePortfolioBooks(trade, [
+        const TradePortfolioDto(
+          portfolioId: 'personal-demo-id',
+          name: 'Demo Portfolio',
+          holdingsCount: 89,
+        ),
+      ]);
+
+      expect(merged.portfolios, hasLength(1));
+      expect(merged.portfolios.single.totalTrades, 89);
+    });
+
+    test('canonical and legacy demo rows collapse to one row in either order',
+        () {
+      const canonical = TradePortfolioDto(
+        portfolioId: 'personal-demo-id',
+        name: 'Demo Portfolio',
+        totalTrades: 89,
+      );
+      const legacy = TradePortfolioDto(
+        portfolioId: 'shared-template-id',
+        name: 'Demo Portfolio',
+        totalTrades: 12,
+      );
+      const shell = TradePortfolioDto(
+        portfolioId: 'personal-demo-id',
+        name: 'Demo Portfolio',
+        holdingsCount: 89,
+      );
+
+      for (final rows in [
+        [canonical, legacy],
+        [legacy, canonical],
+      ]) {
+        final merged = mergePortfolioBooks(
+          TradePortfolioListDto(portfolios: rows),
+          [shell],
+        );
+
+        expect(merged.portfolios, hasLength(1));
+        expect(merged.portfolios.single.portfolioId, 'personal-demo-id');
+        expect(merged.portfolios.single.totalTrades, 89);
+      }
+    });
   });
 
   group('visible trade portfolios', () {
-    test('shell paper book and the open url stay visible before trade rows', () {
+    test('shell paper book and the open url stay visible before trade rows',
+        () {
       final visible = mergeVisibleTradePortfolios(
         trade: const [],
         shell: const [
@@ -98,6 +195,22 @@ void main() {
         'broker-1',
       ]);
       expect(visible.first.name, 'Paper');
+    });
+
+    test('trade family ownership overrides missing shell metadata', () {
+      final visible = mergeVisibleTradePortfolios(
+        trade: const [
+          TradePortfolioViewModel(
+            id: 'family-book',
+            name: 'Dhan',
+            familyMemberId: 'member-1',
+            familyMemberName: 'Sam Member',
+          ),
+        ],
+      );
+
+      expect(visible.single.familyMemberId, 'member-1');
+      expect(visible.single.familyMemberName, 'Sam Member');
     });
   });
 }

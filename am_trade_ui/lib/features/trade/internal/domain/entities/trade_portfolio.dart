@@ -11,6 +11,8 @@ abstract class TradePortfolio with _$TradePortfolio {
     required String id,
     required String name,
     String? ownerId,
+    String? familyMemberId,
+    String? familyMemberName,
     double? totalValue,
     double? totalGainLoss,
     double? totalGainLossPercentage,
@@ -61,5 +63,6 @@ abstract class TradePortfolioList with _$TradePortfolioList {
   }) = _TradePortfolioList;
 
   /// Create empty portfolio list
-  factory TradePortfolioList.empty(String userId) => TradePortfolioList(userId: userId, portfolios: []);
+  factory TradePortfolioList.empty(String userId) =>
+      TradePortfolioList(userId: userId, portfolios: []);
 }

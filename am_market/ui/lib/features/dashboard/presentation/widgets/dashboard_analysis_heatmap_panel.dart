@@ -23,6 +23,7 @@ class DashboardAnalysisHeatmapPanel extends StatelessWidget {
       timeframe: timeframe,
       pageSize: pageSize,
       onSelectStock: onSelectStock,
+      mobileCompact: true,
     );
   }
 }

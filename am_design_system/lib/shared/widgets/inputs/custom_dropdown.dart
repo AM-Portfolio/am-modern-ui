@@ -223,7 +223,6 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>> {
                         )
                       : BoxDecoration(
                           color: widget.menuBackgroundColor ??
-                              widget.backgroundColor ??
                               theme.colorScheme.surface,
                           borderRadius: BorderRadius.circular(_menuRadius),
                           border: Border.all(

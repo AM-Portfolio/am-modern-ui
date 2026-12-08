@@ -24,17 +24,17 @@ class TagsSection extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: colors.divider),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.card,
         color: colors.cardSurface.withValues(alpha: 0.08),
       ),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.label, size: 16, color: accent),
-              const SizedBox(width: 6),
+              Icon(Icons.label, size: AppSpacing.md, color: accent),
+              const SizedBox(width: AppSpacing.xs + AppSpacing.xxs),
               Text(
                 'Tags',
                 style: theme.textTheme.labelMedium?.copyWith(
@@ -44,7 +44,7 @@ class TagsSection extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.sm + AppSpacing.xxs),
           IgnorePointer(
             ignoring: !isEditMode,
             child: TagsSelector(selectedTags: selectedTags, onTagToggled: onTagToggled),

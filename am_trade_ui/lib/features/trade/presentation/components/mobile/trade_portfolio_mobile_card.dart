@@ -173,7 +173,7 @@ class TradePortfolioMobileCard extends StatelessWidget {
               // Trade Metrics — equal Expanded columns (flat, no nested outline)
               Row(
                   children: [
-                    _buildMetric(context, 'Trades', portfolio.displayTotalTrades, Icons.swap_horiz, ModuleColors.trade),
+                    _buildMetric(context, portfolio.activityMetricLabel, portfolio.displayActivityMetric, Icons.swap_horiz, ModuleColors.trade),
                     _buildMetric(
                       context,
                       'Realized',
@@ -219,7 +219,7 @@ class TradePortfolioMobileCard extends StatelessWidget {
                     ],
                   ),
                   Text(
-                    '${isPositive ? '+' : ''}${portfolio.displayGainLoss}',
+                    '${isPositive && !portfolio.isLiveSummaryLoading ? '+' : ''}${portfolio.displayGainLoss}',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,

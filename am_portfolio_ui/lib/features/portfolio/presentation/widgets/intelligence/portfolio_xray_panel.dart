@@ -15,7 +15,6 @@ import '../../../internal/domain/entities/portfolio_intelligence.dart';
 import '../../../internal/data/dtos/accounts_hub_dto.dart';
 import '../../../providers/accounts_hub_provider.dart';
 import '../../../providers/portfolio_intelligence_providers.dart';
-import '../../../providers/portfolio_providers.dart';
 import '../../cubit/portfolio_analytics_cubit.dart';
 import '../../cubit/portfolio_analytics_state.dart';
 import '../../cubit/portfolio_cubit.dart';
@@ -23,8 +22,8 @@ import '../../cubit/portfolio_state.dart';
 import 'intelligence_currency.dart';
 import 'intelligence_donut.dart';
 import 'intelligence_glass_card.dart';
-import 'xray_class_add_sheet.dart';
 import 'xray_display_name.dart';
+import 'xray_holdings_overlay_sheet.dart';
 
 export 'xray_display_name.dart' show xrayDisplayName;
 
@@ -79,17 +78,70 @@ List<XrayWeight> _portfolioWeightsFromHub(
 }
 
 /// Blank, dash, and Unknown are the same X-Ray bucket.
+/// Mutual Fund / ETF aliases share buckets with intelligence product sectors.
 @visibleForTesting
 bool xrayGroupMatches(String? holdingValue, String weightName) {
-  String key(String? raw) {
-    final t = (raw ?? '').trim().toLowerCase();
-    if (t.isEmpty || t == '-' || t == 'unknown' || t == 'unknown sector') {
-      return 'unknown';
-    }
-    return t;
-  }
+  return _xrayGroupKey(holdingValue) == _xrayGroupKey(weightName);
+}
 
-  return key(holdingValue) == key(weightName);
+String _xrayGroupKey(String? raw) {
+  var t = (raw ?? '').trim().toLowerCase();
+  if (t.isEmpty || t == '-' || t == 'unknown' || t == 'unknown sector') {
+    return 'unknown';
+  }
+  if (t == 'mutual funds' ||
+      t == 'mutual fund' ||
+      t == 'mutual_fund' ||
+      t == 'mutual_fund_demat' ||
+      t == 'mutual_fund_folio' ||
+      t == 'mutualfund' ||
+      t == 'mf') {
+    return 'mutual funds';
+  }
+  if (t == 'exchange traded funds (etfs)' ||
+      t == 'exchange traded funds' ||
+      t == 'etfs & index funds' ||
+      t == 'etfs' ||
+      t == 'etf' ||
+      t == 'exchange_traded') {
+    return 'exchange traded funds (etfs)';
+  }
+  if (t == 'other' || t == 'others') {
+    return 'other';
+  }
+  return t;
+}
+
+/// Sector/Industry expand: product buckets also match via assetClass / symbol cues.
+@visibleForTesting
+bool xrayHoldingMatchesWeight({
+  required PortfolioHolding holding,
+  required String weightName,
+  required bool industryTab,
+}) {
+  final label = industryTab ? holding.industry : holding.sector;
+  if (xrayGroupMatches(label, weightName)) return true;
+
+  final bucket = _xrayGroupKey(weightName);
+  final cls = _normalizeAssetClassKey(holding.assetClass);
+  if (bucket == 'mutual funds') {
+    if (cls == 'MUTUAL_FUND') return true;
+    final sym = holding.symbol.trim().toUpperCase();
+    final name = holding.name.toUpperCase();
+    final etfCue =
+        sym.contains('BEES') || sym.contains('ETF') || name.contains('ETF');
+    return sym.startsWith('INF') && !etfCue;
+  }
+  if (bucket == 'exchange traded funds (etfs)') {
+    if (cls == 'ETF') return true;
+    final sym = holding.symbol.trim().toUpperCase();
+    final name = holding.name.toUpperCase();
+    return sym.contains('BEES') ||
+        sym.contains('ETF') ||
+        name.contains('ETF') ||
+        name.contains('EXCHANGE TRADED');
+  }
+  return false;
 }
 
 /// Normalize Class-tab / holdings `assetClass` for expand matching.
@@ -207,7 +259,8 @@ class PortfolioXrayPanel extends ConsumerStatefulWidget {
     this.readOnly = false,
     this.accentColor,
     this.bookTotalValueInr,
-    @visibleForTesting this.holdingsOverride,
+    this.holdings,
+    @Deprecated('Use holdings') @visibleForTesting this.holdingsOverride,
     super.key,
   });
 
@@ -223,7 +276,11 @@ class PortfolioXrayPanel extends ConsumerStatefulWidget {
   /// Overview Total Balance for this book — Total Exposure must match this NAV.
   final double? bookTotalValueInr;
 
-  /// Test-only holdings injection when PortfolioCubit is unavailable.
+  /// Explicit holdings for sector expand (Dashboard + Overview). Falls back to PortfolioCubit.
+  final List<PortfolioHolding>? holdings;
+
+  /// Test-only alias — prefer [holdings].
+  @Deprecated('Use holdings')
   @visibleForTesting
   final List<PortfolioHolding>? holdingsOverride;
 
@@ -566,7 +623,8 @@ class _PortfolioXrayPanelState extends ConsumerState<PortfolioXrayPanel>
     final donutCap =
         widget.fillHeight ? _donutSizeFill : _donutSizePhone;
 
-    List<PortfolioHolding>? holdings = widget.holdingsOverride;
+    List<PortfolioHolding>? holdings =
+        widget.holdings ?? widget.holdingsOverride;
     MarketCapAllocation? mcap;
     if (holdings == null) {
       try {
@@ -647,6 +705,9 @@ class _PortfolioXrayPanelState extends ConsumerState<PortfolioXrayPanel>
         final active = _activeIndex(weights);
 
         final body = _XrayBody(
+          portfolioId: widget.portfolioId,
+          // ignore: deprecated_member_use_from_same_package
+          hasHoldingsOverride: widget.holdingsOverride != null,
           weights: weights,
           tab: _tab,
           expandedId: _expandedId,
@@ -721,6 +782,7 @@ class _PortfolioXrayPanelState extends ConsumerState<PortfolioXrayPanel>
 
 class _XrayBody extends StatelessWidget {
   const _XrayBody({
+    required this.portfolioId,
     required this.weights,
     required this.tab,
     required this.expandedId,
@@ -745,6 +807,7 @@ class _XrayBody extends StatelessWidget {
     required this.onDonutSide,
     required this.showTabsInBody,
     required this.tabs,
+    this.hasHoldingsOverride = false,
     this.fillHeight = true,
     this.sideBySide = false,
     this.mobileShowList = false,
@@ -752,6 +815,8 @@ class _XrayBody extends StatelessWidget {
     this.accentColor,
   });
 
+  final String portfolioId;
+  final bool hasHoldingsOverride;
   final List<XrayWeight> weights;
   final int tab;
   final String? expandedId;
@@ -825,6 +890,18 @@ class _XrayBody extends StatelessWidget {
             expanded: expandedId == w.name,
             onSelect: () => onSelect(w.name),
             onExpand: () => onExpand(w.name),
+            onOpenMore: () => showXrayHoldingsDrilldown(
+              context: context,
+              portfolioId: portfolioId,
+              weight: w,
+              tab: tab,
+              color: color,
+              groupPct: w.weightPct,
+              initialHoldings: resolved.holdings,
+              hasHoldingsOverride: hasHoldingsOverride,
+              accentColor: accentColor,
+              filterLiveHoldings: (all) => _holdingsFromList(all, w).holdings,
+            ),
             holdings: resolved.holdings,
             emptyMessage: resolved.emptyMessage,
             groupPct: w.weightPct,
@@ -1025,7 +1102,14 @@ class _XrayBody extends StatelessWidget {
             ),
           ),
         Text(
-          '100%',
+          () {
+            final sum = weights.fold<double>(0, (a, w) => a + w.weightPct);
+            final rounded = (sum * 10).round() / 10;
+            final label = rounded == rounded.roundToDouble()
+                ? '${rounded.round()}%'
+                : '${rounded.toStringAsFixed(1)}%';
+            return label;
+          }(),
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: Theme.of(context).hintColor,
                 fontWeight: FontWeight.w700,
@@ -1037,19 +1121,36 @@ class _XrayBody extends StatelessWidget {
 
   ({List<PortfolioHolding> holdings, String emptyMessage}) _holdingsFor(
     XrayWeight weight,
+  ) =>
+      _holdingsFromList(holdings, weight);
+
+  ({List<PortfolioHolding> holdings, String emptyMessage}) _holdingsFromList(
+    List<PortfolioHolding>? all,
+    XrayWeight weight,
   ) {
     const noHoldings = 'No holdings for this group';
     const capUnavailable = 'Cap breakdown unavailable';
-    final all = holdings;
     if (all == null || all.isEmpty) {
       return (holdings: const [], emptyMessage: noHoldings);
     }
     // Tabs: Sector(0), Industry(1), Cap(2), Class(3), By Portfolio(4).
     Iterable<PortfolioHolding> filtered;
     if (tab == 0) {
-      filtered = all.where((h) => xrayGroupMatches(h.sector, weight.name));
+      filtered = all.where(
+        (h) => xrayHoldingMatchesWeight(
+          holding: h,
+          weightName: weight.name,
+          industryTab: false,
+        ),
+      );
     } else if (tab == 1) {
-      filtered = all.where((h) => xrayGroupMatches(h.industry, weight.name));
+      filtered = all.where(
+        (h) => xrayHoldingMatchesWeight(
+          holding: h,
+          weightName: weight.name,
+          industryTab: true,
+        ),
+      );
     } else if (tab == 2) {
       final display = xrayDisplayName(weight.name);
       final tops = marketCapAllocation?.segments
@@ -1266,6 +1367,7 @@ class _WeightBar extends StatelessWidget {
     required this.expanded,
     required this.onSelect,
     required this.onExpand,
+    required this.onOpenMore,
     required this.holdings,
     required this.groupPct,
     this.emptyMessage = 'No holdings for this group',
@@ -1279,28 +1381,10 @@ class _WeightBar extends StatelessWidget {
   final bool expanded;
   final VoidCallback onSelect;
   final VoidCallback onExpand;
+  final VoidCallback onOpenMore;
   final List<PortfolioHolding> holdings;
   final double groupPct;
   final String emptyMessage;
-
-  void _openMore(BuildContext context) {
-    final label = xrayDisplayName(weight.name);
-    showIntelligenceSheet(
-      context: context,
-      title: label,
-      subtitle:
-          '${holdings.length} holdings · ${weight.weightPct.toStringAsFixed(1)}% · ${formatIntelligenceCompactInr(weight.valueInr)}',
-      body: SizedBox(
-        height: 420,
-        child: _HoldingsTable(
-          holdings: holdings,
-          groupPct: groupPct,
-          color: color,
-          scrollable: true,
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1437,7 +1521,7 @@ class _WeightBar extends StatelessWidget {
                     const SizedBox(height: 8),
                     IntelligenceTextLink(
                       label: '+${holdings.length - 5} more',
-                      onPressed: () => _openMore(context),
+                      onPressed: onOpenMore,
                     ),
                   ],
                 ],

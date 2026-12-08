@@ -16,7 +16,6 @@ import 'pages/portfolio_holdings_web_page.dart';
 import 'pages/portfolio_heatmap_web_page.dart';
 import 'pages/portfolio_baskets_web_page.dart';
 import 'package:am_user_ui/am_user_ui.dart';
-import 'package:am_portfolio_ui/features/portfolio/presentation/widgets/intelligence/xray_class_add_sheet.dart';
 import 'package:am_portfolio_ui/features/portfolio/presentation/widgets/asset_class/add_asset_class_workspace.dart';
 import 'package:am_portfolio_ui/features/basket/presentation/basket_navigation.dart';
 import 'package:am_portfolio_ui/features/basket/presentation/widgets/discover/discover_view_mode.dart';
@@ -81,6 +80,7 @@ class _PortfolioWebScreenState extends ConsumerState<PortfolioWebScreen> {
   bool _isUploadingPortfolio = false;
   /// True only after the user edits/selects something on an in-shell form.
   bool _operationDirty = false;
+  final _contentOverlayController = ScopedContentOverlayController();
 
   @override
   void initState() {
@@ -92,6 +92,7 @@ class _PortfolioWebScreenState extends ConsumerState<PortfolioWebScreen> {
 
   @override
   void dispose() {
+    _contentOverlayController.dispose();
     GlobalAddActionsBus.instance.removeListener(_onGlobalAddAction);
     super.dispose();
   }
@@ -128,6 +129,10 @@ class _PortfolioWebScreenState extends ConsumerState<PortfolioWebScreen> {
   @override
   void didUpdateWidget(PortfolioWebScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab ||
+        widget.selectedPortfolioId != oldWidget.selectedPortfolioId) {
+      _contentOverlayController.dismiss();
+    }
     if (widget.selectedPortfolioId != oldWidget.selectedPortfolioId ||
         widget.selectedPortfolioName != oldWidget.selectedPortfolioName ||
         widget.portfolios != oldWidget.portfolios) {
@@ -227,6 +232,7 @@ class _PortfolioWebScreenState extends ConsumerState<PortfolioWebScreen> {
   }
 
   Future<void> _navigateToTabSlug(String slug) async {
+    _contentOverlayController.dismiss();
     if (await _promptDiscardChanges()) {
       widget.onTabChanged?.call(slug);
     }
@@ -236,6 +242,7 @@ class _PortfolioWebScreenState extends ConsumerState<PortfolioWebScreen> {
     String portfolioId,
     String portfolioName,
   ) async {
+    _contentOverlayController.dismiss();
     if (!await _promptDiscardChanges()) return;
     if (!mounted) return;
 
@@ -247,9 +254,24 @@ class _PortfolioWebScreenState extends ConsumerState<PortfolioWebScreen> {
     try {
       context.selectPortfolio(portfolioId, portfolioName);
     } catch (_) {
-      if (widget.initialTab != 'baskets') {
-        context.read<PortfolioCubit>().loadPortfolioById(portfolioId);
-      }
+      // Shell selection optional when scope missing.
+    }
+    // Always reload Cubit so Heatmap TOTAL/TODAY and Overview follow the dropdown.
+    // Resubscribe immediately — waiting for URL validation left the prior book's
+    // STOMP ticks free to overwrite Total Balance after switch.
+    if (widget.initialTab != 'baskets') {
+      try {
+        final cubit = context.read<PortfolioCubit>();
+        if (portfolioId == 'all') {
+          cubit.loadAllPortfolios();
+        } else {
+          cubit.subscribeToPortfolioUpdates(
+            portfolioId: portfolioId,
+            forceResubscribe: true,
+          );
+          cubit.loadPortfolioById(portfolioId);
+        }
+      } catch (_) {}
     }
     widget.onPortfolioChanged?.call(portfolioId, portfolioName);
   }
@@ -378,6 +400,7 @@ class _PortfolioWebScreenState extends ConsumerState<PortfolioWebScreen> {
           title: null,
           subtitle: null,
           showModuleBottomNavigation: false,
+          contentOverlayController: _contentOverlayController,
           headerActions: const [],
           onBackToGlobal: () {
             _promptDiscardChanges().then((ok) {

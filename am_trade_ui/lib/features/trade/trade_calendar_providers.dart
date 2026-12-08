@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'presentation/cubit/trade_calendar_cubit.dart';
@@ -5,16 +7,29 @@ import 'providers/trade_internal_providers.dart';
 import 'trade_controller_providers.dart';
 
 /// Provider for TradeCalendarCubit
-final tradeCalendarCubitProvider = FutureProvider.family<TradeCalendarCubit, String>((
+final tradeCalendarCubitProvider =
+    FutureProvider.autoDispose.family<TradeCalendarCubit, String>((
   ref,
   portfolioId,
 ) async {
+  final retention = ref.keepAlive();
+  Timer? disposeTimer;
+  ref.onCancel(() {
+    disposeTimer = Timer(const Duration(seconds: 30), retention.close);
+  });
+  ref.onResume(() => disposeTimer?.cancel());
+  ref.onDispose(() => disposeTimer?.cancel());
+
   final getTradeCalendar = await ref.watch(getTradeCalendarProvider.future);
-  final getTradeCalendarByMonth = await ref.watch(getTradeCalendarByMonthProvider.future);
-  final getTradeCalendarByDay = await ref.watch(getTradeCalendarByDayProvider.future);
-  final getTradeCalendarByDateRange = await ref.watch(getTradeCalendarByDateRangeProvider.future);
+  final getTradeCalendarByMonth =
+      await ref.watch(getTradeCalendarByMonthProvider.future);
+  final getTradeCalendarByDay =
+      await ref.watch(getTradeCalendarByDayProvider.future);
+  final getTradeCalendarByDateRange =
+      await ref.watch(getTradeCalendarByDateRangeProvider.future);
   final getCalendarLatestActivity =
       await ref.watch(getCalendarLatestActivityProvider.future);
+  final repository = await ref.watch(tradeRepositoryProvider.future);
 
   final cubit = TradeCalendarCubit(
     getTradeCalendar,
@@ -22,19 +37,15 @@ final tradeCalendarCubitProvider = FutureProvider.family<TradeCalendarCubit, Str
     getTradeCalendarByDay,
     getTradeCalendarByDateRange,
     getCalendarLatestActivity,
+    repository: repository,
   );
 
-  // Industry-standard reactive pattern: Listen to the trades stream for this portfolio.
-  // Whenever the trade details are updated (via add/edit/delete or WebSockets),
-  // this listener will automatically refresh the calendar data to stay perfectly in sync.
-  ref.listen(watchTradesByPortfolioProvider(portfolioId), (previous, next) {
-    // Only refresh if we have valid new data and the lists are referentially different
-    if (next.hasValue && previous?.value != next.value) {
-      // Only refresh if the calendar is already loaded to prevent unwanted API calls
-      // on calendar init
-      if (cubit.isLoaded) {
-        cubit.refresh(portfolioId: portfolioId, forceReload: true);
-      }
+  // Refresh only when an actual trade mutation is signaled (avoids eagerly
+  // fetching /v1/trades/details/portfolio on calendar open and re-fetching custom range).
+  ref.listen(tradePortfolioMutationTickProvider(portfolioId), (previous, next) {
+    if (next.hasValue && previous?.value != next.value && cubit.isLoaded) {
+      cubit.invalidateLatestActivity(portfolioId);
+      cubit.refresh(portfolioId: portfolioId, forceReload: true);
     }
   });
 

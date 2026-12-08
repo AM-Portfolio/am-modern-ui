@@ -1,8 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:am_common/core/config/config_service.dart';
-import 'package:am_common/core/config/app_config.dart';
 
-import 'package:am_library/am_library.dart';
 import 'internal/data/datasources/trade_controller_remote_data_source.dart';
 import 'internal/data/dtos/metrics_filter_config_dto.dart';
 import 'internal/data/repositories/trade_controller_repository_impl.dart';
@@ -22,11 +19,12 @@ final _tradeControllerRemoteDataSourceProvider = FutureProvider<TradeControllerR
 });
 
 /// Provider for TradeControllerRepository
-final _tradeControllerRepositoryProvider = FutureProvider<TradeControllerRepository>((ref) async {
+final tradeControllerRepositoryProvider = FutureProvider<TradeControllerRepository>((ref) async {
   final remoteDataSource = await ref.watch(_tradeControllerRemoteDataSourceProvider.future);
 
   return TradeControllerRepositoryImpl(remoteDataSource: remoteDataSource);
 });
+final _tradeControllerRepositoryProvider = tradeControllerRepositoryProvider;
 
 // ============================================================================
 // Public Providers (For UI consumption)
@@ -46,6 +44,20 @@ final watchTradesByPortfolioProvider = StreamProvider.family<List<TradeDetails>,
   if (portfolioId.isEmpty) return;
   final repository = await ref.watch(_tradeControllerRepositoryProvider.future);
   yield* repository.watchTradeDetailsByPortfolio(portfolioId);
+});
+
+/// Emits an incrementing tick when trades mutate for [portfolioId] without
+/// eagerly fetching `/v1/trades/details/portfolio/{portfolioId}`.
+final tradePortfolioMutationTickProvider =
+    StreamProvider.family.autoDispose<int, String>((ref, portfolioId) async* {
+  if (portfolioId.isEmpty) return;
+  final repository = await ref.watch(_tradeControllerRepositoryProvider.future);
+  var version = 0;
+  await for (final mutated in repository.watchPortfolioMutations()) {
+    if (mutated == '*' || mutated == portfolioId) {
+      yield ++version;
+    }
+  }
 });
 
 /// Provider to get trades by various filter criteria with pagination

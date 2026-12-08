@@ -2,7 +2,7 @@ import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-/// Compact mobile card for a today's paper order.
+/// Compact mobile card for a today's paper order (glyph + status badge + chevron).
 class PaperOrderMobileCard extends StatelessWidget {
   const PaperOrderMobileCard({
     super.key,
@@ -11,9 +11,15 @@ class PaperOrderMobileCard extends StatelessWidget {
     required this.orderType,
     required this.qtyLabel,
     required this.price,
-    required this.status,
+    required this.statusBadge,
+    required this.statusColor,
+    required this.metaStatus,
     required this.timeLabel,
-    this.trailing,
+    required this.orderId,
+    this.onTap,
+    this.enableSwipe = false,
+    this.onCancel,
+    this.onEdit,
   });
 
   final String side;
@@ -21,9 +27,19 @@ class PaperOrderMobileCard extends StatelessWidget {
   final String orderType;
   final String qtyLabel;
   final double price;
-  final String status;
+
+  /// Human label: Pending / Executed / Failed.
+  final String statusBadge;
+  final Color statusColor;
+
+  /// Raw display status for the meta line (OPEN / FILLED / …).
+  final String metaStatus;
   final String timeLabel;
-  final Widget? trailing;
+  final String orderId;
+  final VoidCallback? onTap;
+  final bool enableSwipe;
+  final VoidCallback? onCancel;
+  final VoidCallback? onEdit;
 
   Color _sideColor(BuildContext context) {
     final colors = context.colors;
@@ -39,84 +55,260 @@ class PaperOrderMobileCard extends StatelessWidget {
     final priceLabel = price > 0 ? '₹${fmt.format(price)}' : '—';
     final textTheme = Theme.of(context).textTheme;
     final sideColor = _sideColor(context);
+    final accent = ModuleColors.market;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.cardSurface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colors.divider),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final card = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          decoration: BoxDecoration(
+            color: colors.cardSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: accent.withValues(alpha: 0.28),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _Glyph(side: side, color: sideColor),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(
-                            symbol,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      symbol,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  _SidePill(side: side, color: sideColor),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '$orderType • Qty $qtyLabel • $metaStatus',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          side,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: sideColor,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              priceLabel,
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              timeLabel,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$orderType · Qty $qtyLabel · $status',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _StatusBadge(
+                          label: statusBadge,
+                          color: statusColor,
+                        ),
+                        const Spacer(),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: colors.textSecondary,
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    priceLabel,
-                    style: textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    timeLabel,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
             ],
           ),
-          if (trailing != null) ...[
-            const SizedBox(height: 6),
-            Align(alignment: Alignment.centerRight, child: trailing!),
-          ],
+        ),
+      ),
+    );
+    if (!enableSwipe) return card;
+    return Dismissible(
+      key: ValueKey(orderId),
+      direction: DismissDirection.horizontal,
+      background: _SwipeAction(
+          color: colors.statusError,
+          icon: Icons.close,
+          label: 'Cancel',
+          alignLeft: true),
+      secondaryBackground: _SwipeAction(
+          color: colors.marketPositiveIndicator,
+          icon: Icons.edit,
+          label: 'Edit',
+          alignLeft: false),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          final ok = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                    title: const Text('Cancel order?'),
+                    content: Text('$symbol · $orderType'),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Keep')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Cancel order'))
+                    ],
+                  ));
+          if (ok == true) onCancel?.call();
+          return false;
+        }
+        onEdit?.call();
+        return false;
+      },
+      child: card,
+    );
+  }
+}
+
+class _SwipeAction extends StatelessWidget {
+  const _SwipeAction(
+      {required this.color,
+      required this.icon,
+      required this.label,
+      required this.alignLeft});
+  final Color color;
+  final IconData icon;
+  final String label;
+  final bool alignLeft;
+  @override
+  Widget build(BuildContext context) => Container(
+        color: color,
+        alignment: alignLeft ? Alignment.centerLeft : Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: Colors.white),
+          const SizedBox(width: 8),
+          Text(label,
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w700))
+        ]),
+      );
+}
+
+class _Glyph extends StatelessWidget {
+  const _Glyph({required this.side, required this.color});
+
+  final String side;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: colors.cardSurface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colors.divider),
+      ),
+      child: Icon(
+        side == 'SELL' ? Icons.trending_down : Icons.trending_up,
+        size: 22,
+        color: color,
+      ),
+    );
+  }
+}
+
+class _SidePill extends StatelessWidget {
+  const _SidePill({required this.side, required this.color});
+
+  final String side;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.55)),
+      ),
+      child: Text(
+        side,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontSize: 10,
+            ),
+      ),
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.55)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
         ],
       ),
     );

@@ -47,8 +47,12 @@ abstract class PortfolioRemoteDataSource {
     PortfolioAnalyticsRequestDto request,
   );
 
-  /// Portfolio Intelligence (Health + Risk + X-Ray)
-  Future<PortfolioIntelligence> getPortfolioIntelligence(String portfolioId);
+  /// Portfolio Intelligence (Health + Risk + X-Ray).
+  /// Optional [nav] skips a second overview call on the server for X-Ray align.
+  Future<PortfolioIntelligence> getPortfolioIntelligence(
+    String portfolioId, {
+    double? nav,
+  });
 
   /// Heatmap fund/ETF lookthrough (fund → sector → stock).
   Future<HeatmapLookthrough> getHeatmapLookthrough(
@@ -665,12 +669,13 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
 
   @override
   Future<PortfolioIntelligence> getPortfolioIntelligence(
-    String portfolioId,
-  ) async {
+    String portfolioId, {
+    double? nav,
+  }) async {
     CommonLogger.methodEntry(
       'getPortfolioIntelligence',
       tag: 'PortfolioRemoteDataSource',
-      metadata: {'portfolioId': portfolioId},
+      metadata: {'portfolioId': portfolioId, 'nav': nav},
     );
 
     try {
@@ -679,7 +684,11 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
         _baseUrl,
         PortfolioEndpoints.intelligence(scope.id),
       );
-      final fullUri = _withPersona(baseUri, scope.persona);
+      var fullUri = _withPersona(baseUri, scope.persona);
+      if (nav != null && nav > 0) {
+        final sep = fullUri.contains('?') ? '&' : '?';
+        fullUri = '$fullUri${sep}nav=${nav.toStringAsFixed(2)}';
+      }
       final result = await _apiClient.post<PortfolioIntelligence>(
         fullUri,
         body: <String, dynamic>{},
@@ -727,10 +736,12 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
     );
 
     try {
+      final scope = _allScope(portfolioId);
       final baseUri = _buildUri(
         _baseUrl,
-        PortfolioEndpoints.stress(portfolioId),
+        PortfolioEndpoints.stress(scope.id),
       );
+      final fullUri = _withPersona(baseUri, scope.persona);
       final body = <String, dynamic>{};
       if (custom != null) {
         body['custom'] = custom;
@@ -740,7 +751,7 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
         body['preset'] = preset;
       }
       final result = await _apiClient.post<StressResult>(
-        baseUri,
+        fullUri,
         body: body,
         parser: (data) =>
             StressResult.fromJson(Map<String, dynamic>.from(data! as Map)),
@@ -783,15 +794,16 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
     if (wire != null && wire.trim().isNotEmpty) {
       params['wire'] = wire.trim();
     }
+    final scope = _allScope(portfolioId);
     final base = _buildUri(
       _baseUrl,
-      PortfolioEndpoints.suggest(portfolioId),
+      PortfolioEndpoints.suggest(scope.id),
     );
     final qs = params.entries
         .map((e) =>
             '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
         .join('&');
-    final baseUri = '$base?$qs';
+    final baseUri = _withPersona('$base?$qs', scope.persona);
     final result = await _apiClient.get<Map<String, dynamic>>(
       baseUri,
       parser: (data) => Map<String, dynamic>.from(data! as Map),
@@ -817,12 +829,14 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
     );
 
     try {
+      final scope = _allScope(portfolioId);
       final baseUri = _buildUri(
         _baseUrl,
-        PortfolioEndpoints.whatIf(portfolioId),
+        PortfolioEndpoints.whatIf(scope.id),
       );
+      final fullUri = _withPersona(baseUri, scope.persona);
       final result = await _apiClient.post<WhatIfResult>(
-        baseUri,
+        fullUri,
         body: body,
         parser: (data) =>
             WhatIfResult.fromJson(Map<String, dynamic>.from(data! as Map)),
@@ -1224,6 +1238,30 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
       );
       if (!_useMockData) {
         rethrow;
+      }
+    }
+
+    // Trade can treat a downstream Portfolio 404 as an idempotent success.
+    // Check the same list that supplies broker cards before reporting success.
+    if (!deletedOnPortfolio && !_useMockData) {
+      final uri = _buildUri(_baseUrl, PortfolioEndpoints.list);
+      final stillListed = await _apiClient.get<bool>(
+        uri,
+        parser: (data) {
+          if (data is! List) {
+            throw StateError('Could not verify portfolio deletion.');
+          }
+          return data.any((row) {
+            if (row is! Map) {
+              throw StateError('Could not verify portfolio deletion.');
+            }
+            return (row['portfolioId'] ?? row['id'])?.toString() ==
+                portfolioId;
+          });
+        },
+      );
+      if (stillListed) {
+        throw StateError('The portfolio is still listed after deletion.');
       }
     }
   }

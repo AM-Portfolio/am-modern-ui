@@ -42,6 +42,7 @@ export 'features/attachment/internal/presentation/cubits/attachment_cubit.dart';
 export 'features/attachment/internal/presentation/cubits/attachment_state.dart';
 
 // Services
+export 'features/attachment/attachment_providers.dart';
 export 'features/attachment/internal/services/cloudinary_upload_service.dart';
 export 'features/attachment/internal/services/file_upload_service.dart';
 export 'core/services/price_service.dart';
@@ -125,5 +126,6 @@ export 'src/widgets/search/am_command_palette.dart';
 export 'src/widgets/search/global_search_bridge.dart';
 export 'src/widgets/search/chart_search_bridge.dart';
 export 'src/widgets/search/journal_search_bridge.dart';
+export 'src/widgets/search/orders_search_bridge.dart';
 export 'src/widgets/search/mobile_search_scope.dart';
 export 'src/widgets/search/mobile_global_search_overlay.dart';
