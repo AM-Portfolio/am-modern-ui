@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:am_design_system/am_design_system.dart';
+import 'package:am_common/am_common.dart';
 import 'package:am_doc_intelligence_ui/features/recent_imports_store.dart';
 
 /// Right-rail stack: Recent → Capabilities (privacy lives next to password).
@@ -23,9 +24,15 @@ class ImportHoldingsInfoRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gap = isCompact ? 10.0 : 14.0;
-    return Column(
+    return AnimatedBuilder(
+      animation: PortfolioDataRefresh.instance,
+      builder: (context, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+          if (PortfolioDataRefresh.instance.importActive) ...[
+            _ActiveImportCard(isCompact: isCompact),
+            SizedBox(height: gap),
+          ],
         if (showPrivacy) ...[
           ImportPrivacyCard(isCompact: isCompact),
           SizedBox(height: gap),
@@ -39,6 +46,67 @@ class ImportHoldingsInfoRail extends StatelessWidget {
         SizedBox(height: gap),
         ImportCapabilitiesCard(isCompact: isCompact),
       ],
+      ),
+    );
+  }
+}
+
+class _ActiveImportCard extends StatelessWidget {
+  const _ActiveImportCard({required this.isCompact});
+
+  final bool isCompact;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = PortfolioDataRefresh.instance;
+    final expected = progress.expectedPortfolios;
+    final fraction = expected > 0
+        ? (progress.completedPortfolios / expected).clamp(0.0, 1.0).toDouble()
+        : null;
+    final accent = Theme.of(context).colorScheme.primary;
+    return GlassCard(
+      child: Padding(
+        padding: EdgeInsets.all(isCompact ? 14 : 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 19,
+                  height: 19,
+                  child: CircularProgressIndicator(
+                    value: fraction,
+                    strokeWidth: 2.2,
+                    semanticsLabel: 'Portfolio import in progress',
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    progress.importStage == 'PARSING'
+                        ? 'Reading your statement'
+                        : 'Saving your portfolios',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: accent,
+                    ),
+                  ),
+                ),
+                if (expected > 0)
+                  Text('${progress.completedPortfolios}/$expected'),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(value: fraction, minHeight: 4),
+            const SizedBox(height: 8),
+            Text(
+              progress.importMessage,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -279,40 +347,54 @@ class _ImportRecentCardState extends State<ImportRecentCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('When: ${entry.whenLabel}',
-                    style: TextStyle(color: muted, fontSize: 13)),
+                Text(
+                  'When: ${entry.whenLabel}',
+                  style: TextStyle(color: muted, fontSize: 13),
+                ),
                 const SizedBox(height: 6),
-                Text('Process by: ${entry.processByLabel}',
-                    style: TextStyle(color: muted, fontSize: 13)),
+                Text(
+                  'Process by: ${entry.processByLabel}',
+                  style: TextStyle(color: muted, fontSize: 13),
+                ),
                 const SizedBox(height: 6),
-                Text('Status: ${entry.status}',
+                Text(
+                  'Status: ${entry.status}',
                     style: TextStyle(
                       color: _statusColor(context, entry.status),
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
-                    )),
+                  ),
+                ),
                 if ((entry.detail ?? '').isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Text(entry.detail!,
-                      style: TextStyle(color: muted, fontSize: 13)),
+                  Text(
+                    entry.detail!,
+                    style: TextStyle(color: muted, fontSize: 13),
+                  ),
                 ],
                 const SizedBox(height: 12),
-                Text('Files',
+                Text(
+                  'Files',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: accent,
                       fontSize: 12,
-                    )),
+                  ),
+                ),
                 const SizedBox(height: 4),
                 if (entry.files.isEmpty)
-                  Text(entry.filesSummary,
-                      style: TextStyle(color: muted, fontSize: 13))
+                  Text(
+                    entry.filesSummary,
+                    style: TextStyle(color: muted, fontSize: 13),
+                  )
                 else
                   for (final f in entry.files)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
-                      child:
-                          Text(f, style: TextStyle(color: muted, fontSize: 13)),
+                      child: Text(
+                        f,
+                        style: TextStyle(color: muted, fontSize: 13),
+                      ),
                     ),
               ],
             ),
@@ -510,20 +592,36 @@ class _ImportRecentCardState extends State<ImportRecentCard> {
             ),
             SizedBox(height: widget.isCompact ? 10 : 12),
             if (widget.entries.isEmpty)
-              Text(
-                'No imports yet — mailbox or upload will show here.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: muted,
-                      height: 1.35,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 16,
+                  horizontal: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.upload_file_outlined, color: muted, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Your imports will appear here. Start with a statement or connect a broker.',
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: muted, height: 1.35),
+                      ),
+                    ),
+                  ],
                     ),
               )
             else if (rows.isEmpty)
               Text(
                 'No rows for this filter.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: muted,
-                      height: 1.35,
-                    ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: muted, height: 1.35),
               )
             else if (widget.isCompact)
               _buildCompactRecentList(rows, accent: accent, muted: muted)
@@ -616,8 +714,11 @@ class _ImportRecentCardState extends State<ImportRecentCard> {
                               minWidth: 28,
                               minHeight: 28,
                             ),
-                            icon: Icon(Icons.visibility_outlined,
-                                size: 16, color: accent),
+                            icon: Icon(
+                              Icons.visibility_outlined,
+                              size: 16,
+                              color: accent,
+                            ),
                             onPressed: () => _showView(e),
                           ),
                           if (widget.onDelete != null)
@@ -629,9 +730,11 @@ class _ImportRecentCardState extends State<ImportRecentCard> {
                                 minWidth: 28,
                                 minHeight: 28,
                               ),
-                              icon: Icon(Icons.delete_outline,
+                              icon: Icon(
+                                Icons.delete_outline,
                                   size: 16,
-                                  color: Theme.of(context).colorScheme.error),
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                               onPressed: () => _confirmDelete(e),
                             ),
                         ],

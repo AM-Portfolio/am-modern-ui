@@ -164,7 +164,8 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
             status: _mapFileStatus(file.status),
             at: at,
             files: [file.fileName],
-            detail: file.errorMessage ??
+            detail:
+                file.errorMessage ??
                 (file.detectedBroker != null
                     ? file.detectedBroker
                     : file.status),
@@ -180,8 +181,9 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
   ) {
     return items.map((e) {
       final label = e.broker.isNotEmpty ? e.broker : 'Gmail';
-      final title =
-          e.filename?.isNotEmpty == true ? e.filename! : 'Gmail · $label';
+      final title = e.filename?.isNotEmpty == true
+          ? e.filename!
+          : 'Gmail · $label';
       return RecentImportEntry(
         id: 'mb-${e.id}',
         source: 'mailbox',
@@ -273,7 +275,8 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
             ? brokerKeyDisplayName(ordered.first)
             : '${ordered.length} sources';
     final current = _portfolioNameController.text.trim();
-    final shouldReplaceName = current.isEmpty ||
+    final shouldReplaceName =
+        current.isEmpty ||
         current == (_autoPortfolioName ?? '') ||
         (_autoPortfolioName != null && current == _autoPortfolioName);
     setState(() {
@@ -396,8 +399,9 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
       npsPasswordController: _npsPasswordController,
       documentType: _documentType,
       onDocumentTypeChanged: (v) => setState(() {
-        _documentType =
-            (v == null || v.isEmpty || v == kImportDocTypeAuto) ? null : v;
+        _documentType = (v == null || v.isEmpty || v == kImportDocTypeAuto)
+            ? null
+            : v;
         // Doc-type chips can seed the matching source when none selected yet.
         if (_selectedSourceKeys.isEmpty) {
           if (_documentType == 'MUTUAL_FUND') {
@@ -439,9 +443,10 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
           child: EmailExtractorView(
             compactImportMode: true,
             useSharedImportControls: true,
-            sharedSourceEmailIds: orderedImportSources(
-              _selectedSourceKeys,
-            ).map(brokerKeyToEmailId).whereType<String>().toList(),
+            sharedSourceEmailIds: orderedImportSources(_selectedSourceKeys)
+                .map(brokerKeyToEmailId)
+                .whereType<String>()
+                .toList(),
             passwordController: _passwordController,
             npsPasswordController: _npsPasswordController,
             portfolioNameController: _portfolioNameController,
@@ -462,9 +467,10 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
           child: DocumentProcessorView(
             embeddedInImportShell: true,
             useSharedImportControls: true,
-            sharedSourceDocCodes: orderedImportSources(
-              _selectedSourceKeys,
-            ).map(brokerKeyToDocCode).whereType<String>().toList(),
+            sharedSourceDocCodes: orderedImportSources(_selectedSourceKeys)
+                .map(brokerKeyToDocCode)
+                .whereType<String>()
+                .toList(),
             sharedDocumentType: _documentType,
             portfolioNameController: _portfolioNameController,
             passwordController: _passwordController,
@@ -551,45 +557,109 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
   Widget _webHeader({bool isCompact = false}) {
     final hPad = isCompact ? 16.0 : 24.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(hPad, isCompact ? 10 : 14, hPad, 10),
+      padding: EdgeInsets.fromLTRB(hPad, isCompact ? 8 : 12, hPad, 10),
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 14 : 18,
+          vertical: isCompact ? 12 : 14,
+        ),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+              Theme.of(context).colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.42),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant
+                .withValues(alpha: 0.45),
+          ),
+        ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 4,
-            height: isCompact ? 24 : 28,
+              width: 38,
+              height: 38,
             decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.account_balance_wallet_outlined,
               color: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(4),
+                size: 20,
             ),
           ),
-          const SizedBox(width: 10),
+            const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Upload Portfolio',
+                    'Upload portfolio',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.5,
                         height: 1.1,
-                        fontSize: isCompact ? 20 : null,
+                      fontSize: isCompact ? 19 : null,
                       ),
                 ),
+                  const SizedBox(height: 3),
                 Text(
-                  'Import from file or broker',
+                    'Bring your holdings together from a statement or broker.',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.65),
+                      color: Theme.of(context).colorScheme.onSurface
+                          .withValues(alpha: 0.68),
                       ),
                 ),
               ],
             ),
           ),
+            if (!isCompact) ...[
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface
+                      .withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant
+                        .withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.description_outlined,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'PDF · XLS · XLSX',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
         ],
+      ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

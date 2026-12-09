@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
 import 'client_creator.dart';
+
 import 'package:am_common/am_common.dart';
 import 'package:am_library/am_library.dart';
 import 'package:am_doc_intelligence_ui/models/batch_sync_models.dart';
@@ -52,7 +55,9 @@ class ApiService {
 
     // Fallback to static demo credentials only if the session storage is completely empty
     final finalToken = (token != null && token.isNotEmpty) ? token : _authToken;
-    final finalUserId = (userId != null && userId.isNotEmpty) ? userId : _userId;
+    final finalUserId = (userId != null && userId.isNotEmpty)
+        ? userId
+        : _userId;
 
     return {
       'Authorization': 'Bearer $finalToken',
@@ -92,15 +97,20 @@ class ApiService {
   }
 
   Future<Map<String, dynamic>> processDocument(
-      Uint8List fileBytes, String filename, String docType,
-      {String brokerType = 'ZERODHA', String? portfolioId}) async {
+    Uint8List fileBytes,
+    String filename,
+    String docType, {
+    String brokerType = 'ZERODHA',
+    String? portfolioId,
+  }) async {
     // Same ingress pattern as types (/doc/processor) and other modules
     // (/portfolio, /market): Traefik → service with Keycloak Bearer.
     // Do NOT use /am/... here — asrax-proxy is a separate auth path and
     // is what returned 401 while Keycloak worked everywhere else.
     final url = '$_docBase/documents/process';
     debugPrint(
-        '[ApiService] POST $url (type=$docType, broker=$brokerType, portfolio=$portfolioId)');
+      '[ApiService] POST $url (type=$docType, broker=$brokerType, portfolio=$portfolioId)',
+    );
     var request = http.MultipartRequest('POST', Uri.parse(url));
     final headers = await _getHeaders();
     request.headers.addAll(headers);
@@ -122,8 +132,9 @@ class ApiService {
       request.fields['portfolioId'] = trimmedPortfolio;
     }
 
-    request.files
-        .add(http.MultipartFile.fromBytes('file', fileBytes, filename: filename));
+    request.files.add(
+      http.MultipartFile.fromBytes('file', fileBytes, filename: filename),
+    );
 
     final client = _makeClient();
     try {
@@ -134,7 +145,8 @@ class ApiService {
         return jsonDecode(response.body);
       }
       throw Exception(
-          'Process failed: ${response.statusCode}\n${response.body}');
+        'Process failed: ${response.statusCode}\n${response.body}',
+      );
     } finally {
       client.close();
     }
@@ -180,11 +192,13 @@ class ApiService {
     request.headers.addAll(headers);
 
     for (var i = 0; i < fileBytes.length; i++) {
-      request.files.add(http.MultipartFile.fromBytes(
+      request.files.add(
+        http.MultipartFile.fromBytes(
         'files',
         fileBytes[i],
         filename: filenames[i],
-      ));
+        ),
+      );
     }
 
     void addAlignedField(String name, List<String?>? values) {
@@ -216,7 +230,9 @@ class ApiService {
         );
       }
       if (SyncUnavailableException.looksLikeNetworkOrMissingRoute(
-          response.body, response.statusCode)) {
+        response.body,
+        response.statusCode,
+      )) {
         throw SyncUnavailableException(
           message: _syncUnavailableMessage(),
           statusCode: response.statusCode,
@@ -260,14 +276,17 @@ class ApiService {
         );
       }
       throw Exception(
-          'Status failed: ${response.statusCode}\n${response.body}');
+        'Status failed: ${response.statusCode}\n${response.body}',
+      );
     } finally {
       client.close();
     }
   }
 
   /// Lists batch sync history for the signed-in user (newest first).
-  Future<BatchSyncHistoryResponse> listBatchSyncHistory({int limit = 50}) async {
+  Future<BatchSyncHistoryResponse> listBatchSyncHistory({
+    int limit = 50,
+  }) async {
     final capped = limit.clamp(1, 100);
     final url = '$_docBase/documents/sync?limit=$capped';
     debugPrint('[ApiService] GET $url');
@@ -283,7 +302,8 @@ class ApiService {
         );
       }
       throw Exception(
-          'Batch history failed: ${response.statusCode}\n${response.body}');
+        'Batch history failed: ${response.statusCode}\n${response.body}',
+      );
     } finally {
       client.close();
     }
@@ -306,12 +326,14 @@ class ApiService {
         if (items is! List) return const [];
         return items
             .whereType<Map>()
-            .map((e) =>
-                ExtractHistoryItem.fromJson(Map<String, dynamic>.from(e)))
+            .map(
+              (e) => ExtractHistoryItem.fromJson(Map<String, dynamic>.from(e)),
+            )
             .toList();
       }
       throw Exception(
-          'Extract history failed: ${response.statusCode}\n${response.body}');
+        'Extract history failed: ${response.statusCode}\n${response.body}',
+      );
     } finally {
       client.close();
     }
@@ -353,7 +375,8 @@ class ApiService {
         );
       }
       throw Exception(
-          'Resolve failed: ${response.statusCode}\n${response.body}');
+        'Resolve failed: ${response.statusCode}\n${response.body}',
+      );
     } finally {
       client.close();
     }
@@ -368,7 +391,8 @@ class ApiService {
     debugPrint('[ApiService] Health -> GET $url');
     try {
       final client = _makeClient();
-      final response = await client.get(Uri.parse(url))
+      final response = await client
+          .get(Uri.parse(url))
           .timeout(const Duration(seconds: 5));
       client.close();
       debugPrint('[ApiService] Health status: ${response.statusCode}');
@@ -464,8 +488,10 @@ class ApiService {
     final m = (mailbox ?? '').trim();
     if (m.isNotEmpty) params['mailbox'] = m;
     final qs = params.entries
-        .map((e) =>
-            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .map(
+          (e) =>
+              '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}',
+        )
         .join('&');
     final url = qs.isEmpty
         ? '$_emailBase/discover/gmail/$broker'
@@ -494,14 +520,14 @@ class ApiService {
     final request = http.MultipartRequest('POST', Uri.parse(url));
     final headers = await _getHeaders();
     request.headers.addAll(headers);
-    request.files.add(http.MultipartFile.fromBytes(
-      'file',
-      fileBytes,
-      filename: filename,
-    ));
+    request.files.add(
+      http.MultipartFile.fromBytes('file', fileBytes, filename: filename),
+    );
     final client = _makeClient();
     try {
-      final streamed = await client.send(request).timeout(const Duration(seconds: 30));
+      final streamed = await client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
       final response = await http.Response.fromStream(streamed)
           .timeout(const Duration(seconds: 30));
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -530,16 +556,18 @@ class ApiService {
     request.headers.addAll(headers);
     final pwd = (password ?? '').trim();
     if (pwd.isNotEmpty) {
-      request.fields['password'] = broker.toLowerCase() == 'nps' ? pwd : pwd.toUpperCase();
+      request.fields['password'] = broker.toLowerCase() == 'nps'
+          ? pwd
+          : pwd.toUpperCase();
     }
-    request.files.add(http.MultipartFile.fromBytes(
-      'file',
-      fileBytes,
-      filename: filename,
-    ));
+    request.files.add(
+      http.MultipartFile.fromBytes('file', fileBytes, filename: filename),
+    );
     final client = _makeClient();
     try {
-      final streamed = await client.send(request).timeout(const Duration(seconds: 120));
+      final streamed = await client
+          .send(request)
+          .timeout(const Duration(seconds: 120));
       final response = await http.Response.fromStream(streamed)
           .timeout(const Duration(seconds: 120));
       debugPrint('[ApiService] extract/upload: ${response.statusCode}');
@@ -574,16 +602,15 @@ class ApiService {
   }) async {
     final raw = (pan ?? '').trim();
     // NPS statement passwords are case-sensitive (e.g. 99om0111); PAN is uppercased.
-    final unlock =
-        broker.toLowerCase() == 'nps' ? raw : raw.toUpperCase();
-    final params = <String, String>{
-      'pan': unlock,
-    };
+    final unlock = broker.toLowerCase() == 'nps' ? raw : raw.toUpperCase();
+    final params = <String, String>{'pan': unlock};
     final m = (mailbox ?? '').trim();
     if (m.isNotEmpty) params['mailbox'] = m;
     final qs = params.entries
-        .map((e) =>
-            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .map(
+          (e) =>
+              '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}',
+        )
         .join('&');
     final url = '$_emailBase/extract/gmail/$broker?$qs';
     debugPrint('[ApiService] GET $url');
@@ -654,10 +681,10 @@ class ApiService {
         final out = <Map<String, String>>[];
         for (final item in data) {
           if (item is! Map) continue;
-          final id = item['portfolioId']?.toString() ??
-              item['id']?.toString() ??
-              '';
-          final name = item['portfolioName']?.toString() ??
+          final id =
+              item['portfolioId']?.toString() ?? item['id']?.toString() ?? '';
+          final name =
+              item['portfolioName']?.toString() ??
               item['name']?.toString() ??
               '';
           if (id.isEmpty) continue;
@@ -667,16 +694,38 @@ class ApiService {
       },
     );
   }
+
+  /// Fetches the owner-scoped status for one document fan-out import.
+  Future<Map<String, dynamic>?> getPortfolioImportStatus(
+    String importId,
+  ) async {
+    final base = EnvDomains.portfolio;
+    final url =
+        '$base/v1/portfolios/imports/${Uri.encodeComponent(importId)}/status';
+    final client = _makeClient();
+    late final http.Response response;
+    try {
+      response = await client
+          .get(Uri.parse(url), headers: await _getHeaders())
+          .timeout(const Duration(seconds: 10));
+    } finally {
+      client.close();
+    }
+    if (response.statusCode == 404) return null;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError('Import status request failed (${response.statusCode})');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map)
+      throw const FormatException('Invalid import status response');
+    return Map<String, dynamic>.from(decoded);
+  }
 }
 
 final apiProvider = ApiService();
 
 class ExtractUploadException implements Exception {
-  ExtractUploadException({
-    required this.message,
-    this.code,
-    this.statusCode,
-  });
+  ExtractUploadException({required this.message, this.code, this.statusCode});
 
   final String message;
   final String? code;
