@@ -150,24 +150,33 @@ class IndexCard extends StatelessWidget {
                           maxLines: 1,
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          isLoading
-                              ? 'Loading...'
-                              : (isGlobalWithoutPrice
-                                  ? 'Quote pending'
-                                  : (liveChangeUnavailable
-                                      ? 'Change pending'
-                                      : isNonLiveGlobalQuote
-                                          ? 'Last confirmed quote'
-                                          : '${isPositive ? '+' : '-'}$displayChangeFormatted (${isPositive ? '+' : '-'}$displayPChangeFormatted%$timeframeLabel')),
-                          style: TextStyle(
-                            fontSize: isMobile ? 9.5 : 10.5,
-                            color: changeColor,
-                            fontWeight: FontWeight.w600,
-                            height: 1.0,
+                        // Scale the complete change string into the available
+                        // card width instead of ellipsizing the final ')' on
+                        // narrow mobile cards.
+                        SizedBox(
+                          width: double.infinity,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              isLoading
+                                  ? 'Loading...'
+                                  : (isGlobalWithoutPrice
+                                      ? 'Quote pending'
+                                      : (liveChangeUnavailable
+                                          ? 'Change pending'
+                                          : isNonLiveGlobalQuote
+                                              ? 'Last confirmed quote'
+                                              : '${isPositive ? '+' : '-'}$displayChangeFormatted (${isPositive ? '+' : '-'}$displayPChangeFormatted%$timeframeLabel)')),
+                              style: TextStyle(
+                                fontSize: isMobile ? 9.5 : 10.5,
+                                color: changeColor,
+                                fontWeight: FontWeight.w600,
+                                height: 1.0,
+                              ),
+                              maxLines: 1,
+                            ),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
