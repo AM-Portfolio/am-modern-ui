@@ -8,13 +8,15 @@ import 'api_service.dart';
 
 /// Tracks a CDSL upload independently of the route that submitted it.
 class StatementImportTracker {
-  StatementImportTracker({required this.readStatus});
+  StatementImportTracker({required this.readStatus, this.waitForChange});
   static final instance = StatementImportTracker(
     readStatus: apiProvider.getPortfolioImportStatus,
+    waitForChange: apiProvider.waitForPortfolioImportChange,
   );
   static const _trackingWindow = Duration(minutes: 15);
 
   final Future<Map<String, dynamic>?> Function(String importId) readStatus;
+  final Future<void> Function(String importId)? waitForChange;
   final _progress = PortfolioDataRefresh.instance;
   String? _scope;
   String? _id;
@@ -112,6 +114,16 @@ class StatementImportTracker {
           completedPortfolios: completed,
           expectedPortfolios: expected,
         );
+      }
+      if (_id != id) return false;
+      final wait = waitForChange;
+      if (wait != null) {
+        try {
+          await wait(id);
+          continue;
+        } catch (_) {
+          // Older deployments and interrupted connections use the status API.
+        }
       }
       final elapsed = DateTime.now().difference(started);
       await Future<void>.delayed(

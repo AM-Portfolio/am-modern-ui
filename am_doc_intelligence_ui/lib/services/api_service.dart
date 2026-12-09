@@ -55,9 +55,8 @@ class ApiService {
 
     // Fallback to static demo credentials only if the session storage is completely empty
     final finalToken = (token != null && token.isNotEmpty) ? token : _authToken;
-    final finalUserId = (userId != null && userId.isNotEmpty)
-        ? userId
-        : _userId;
+    final finalUserId =
+        (userId != null && userId.isNotEmpty) ? userId : _userId;
 
     return {
       'Authorization': 'Bearer $finalToken',
@@ -85,9 +84,8 @@ class ApiService {
   Future<List<String>> getSupportedDocumentTypes() async {
     final url = '$_docBase/documents/types';
     debugPrint('[ApiService] GET $url');
-    final apiClient = GetIt.I.isRegistered<ApiClient>() 
-        ? GetIt.I<ApiClient>() 
-        : ApiClient();
+    final apiClient =
+        GetIt.I.isRegistered<ApiClient>() ? GetIt.I<ApiClient>() : ApiClient();
 
     return apiClient.get<List<String>>(
       url,
@@ -120,7 +118,7 @@ class ApiService {
       apiBrokerType = 'GROW';
     }
     request.fields['brokerType'] = apiBrokerType;
-    
+
     // Map custom UI document types to backend-supported document types
     String apiDocType = docType;
     if (docType == 'PORTFOLIO_EQUITY' || docType == 'PORTFOLIO_ETF') {
@@ -194,9 +192,9 @@ class ApiService {
     for (var i = 0; i < fileBytes.length; i++) {
       request.files.add(
         http.MultipartFile.fromBytes(
-        'files',
-        fileBytes[i],
-        filename: filenames[i],
+          'files',
+          fileBytes[i],
+          filename: filenames[i],
         ),
       );
     }
@@ -218,9 +216,8 @@ class ApiService {
 
     final client = _makeClient();
     try {
-      final streamedResponse = await client
-          .send(request)
-          .timeout(const Duration(seconds: 90));
+      final streamedResponse =
+          await client.send(request).timeout(const Duration(seconds: 90));
       final response = await http.Response.fromStream(streamedResponse)
           .timeout(const Duration(seconds: 90));
       debugPrint('[ApiService] sync: ${response.statusCode}');
@@ -391,9 +388,8 @@ class ApiService {
     debugPrint('[ApiService] Health -> GET $url');
     try {
       final client = _makeClient();
-      final response = await client
-          .get(Uri.parse(url))
-          .timeout(const Duration(seconds: 5));
+      final response =
+          await client.get(Uri.parse(url)).timeout(const Duration(seconds: 5));
       client.close();
       debugPrint('[ApiService] Health status: ${response.statusCode}');
       return response.statusCode >= 200 && response.statusCode < 300;
@@ -407,10 +403,10 @@ class ApiService {
     final url = '$_emailBase/health';
     debugPrint('[ApiService] Email health -> GET $url');
     try {
-      final apiClient = GetIt.I.isRegistered<ApiClient>() 
-          ? GetIt.I<ApiClient>() 
+      final apiClient = GetIt.I.isRegistered<ApiClient>()
+          ? GetIt.I<ApiClient>()
           : ApiClient();
-          
+
       await apiClient.get<dynamic>(
         url,
         parser: (data) => data,
@@ -429,10 +425,10 @@ class ApiService {
     final url = '$_emailBase/gmail/status';
     debugPrint('[ApiService] GET $url');
     try {
-      final apiClient = GetIt.I.isRegistered<ApiClient>() 
-          ? GetIt.I<ApiClient>() 
+      final apiClient = GetIt.I.isRegistered<ApiClient>()
+          ? GetIt.I<ApiClient>()
           : ApiClient();
-          
+
       final headers = await _getHeaders();
       return await apiClient.get<Map<String, dynamic>>(
         url,
@@ -448,10 +444,9 @@ class ApiService {
   Future<Map<String, dynamic>> getBrokers() async {
     final url = '$_emailBase/brokers';
     debugPrint('[ApiService] GET $url');
-    final apiClient = GetIt.I.isRegistered<ApiClient>() 
-        ? GetIt.I<ApiClient>() 
-        : ApiClient();
-        
+    final apiClient =
+        GetIt.I.isRegistered<ApiClient>() ? GetIt.I<ApiClient>() : ApiClient();
+
     final headers = await _getHeaders();
     return apiClient.get<Map<String, dynamic>>(
       url,
@@ -497,9 +492,8 @@ class ApiService {
         ? '$_emailBase/discover/gmail/$broker'
         : '$_emailBase/discover/gmail/$broker?$qs';
     debugPrint('[ApiService] GET $url');
-    final apiClient = GetIt.I.isRegistered<ApiClient>()
-        ? GetIt.I<ApiClient>()
-        : ApiClient();
+    final apiClient =
+        GetIt.I.isRegistered<ApiClient>() ? GetIt.I<ApiClient>() : ApiClient();
 
     final headers = await _getHeaders();
     return apiClient.get<Map<String, dynamic>>(
@@ -525,9 +519,8 @@ class ApiService {
     );
     final client = _makeClient();
     try {
-      final streamed = await client
-          .send(request)
-          .timeout(const Duration(seconds: 30));
+      final streamed =
+          await client.send(request).timeout(const Duration(seconds: 30));
       final response = await http.Response.fromStream(streamed)
           .timeout(const Duration(seconds: 30));
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -558,18 +551,16 @@ class ApiService {
     if (importId != null) request.fields['import_id'] = importId;
     final pwd = (password ?? '').trim();
     if (pwd.isNotEmpty) {
-      request.fields['password'] = broker.toLowerCase() == 'nps'
-          ? pwd
-          : pwd.toUpperCase();
+      request.fields['password'] =
+          broker.toLowerCase() == 'nps' ? pwd : pwd.toUpperCase();
     }
     request.files.add(
       http.MultipartFile.fromBytes('file', fileBytes, filename: filename),
     );
     final client = _makeClient();
     try {
-      final streamed = await client
-          .send(request)
-          .timeout(const Duration(seconds: 120));
+      final streamed =
+          await client.send(request).timeout(const Duration(seconds: 120));
       final response = await http.Response.fromStream(streamed)
           .timeout(const Duration(seconds: 120));
       debugPrint('[ApiService] extract/upload: ${response.statusCode}');
@@ -616,9 +607,8 @@ class ApiService {
         .join('&');
     final url = '$_emailBase/extract/gmail/$broker?$qs';
     debugPrint('[ApiService] GET $url');
-    final apiClient = GetIt.I.isRegistered<ApiClient>()
-        ? GetIt.I<ApiClient>()
-        : ApiClient();
+    final apiClient =
+        GetIt.I.isRegistered<ApiClient>() ? GetIt.I<ApiClient>() : ApiClient();
 
     final headers = await _getHeaders();
     return apiClient.get<Map<String, dynamic>>(
@@ -634,9 +624,8 @@ class ApiService {
         ? '$_emailBase/gmail/connect?add=1'
         : '$_emailBase/gmail/connect';
     debugPrint('[ApiService] GET $url');
-    final apiClient = GetIt.I.isRegistered<ApiClient>()
-        ? GetIt.I<ApiClient>()
-        : ApiClient();
+    final apiClient =
+        GetIt.I.isRegistered<ApiClient>() ? GetIt.I<ApiClient>() : ApiClient();
 
     final headers = await _getHeaders();
     return apiClient.get<Map<String, dynamic>>(
@@ -653,9 +642,8 @@ class ApiService {
         ? '$_emailBase/gmail/disconnect'
         : '$_emailBase/gmail/mailboxes/${Uri.encodeComponent(m)}';
     debugPrint('[ApiService] DELETE $url');
-    final apiClient = GetIt.I.isRegistered<ApiClient>()
-        ? GetIt.I<ApiClient>()
-        : ApiClient();
+    final apiClient =
+        GetIt.I.isRegistered<ApiClient>() ? GetIt.I<ApiClient>() : ApiClient();
 
     final headers = await _getHeaders();
     return apiClient.delete<Map<String, dynamic>>(
@@ -670,9 +658,8 @@ class ApiService {
     final base = EnvDomains.portfolio;
     final url = '$base/v1/portfolios/list';
     debugPrint('[ApiService] GET $url');
-    final apiClient = GetIt.I.isRegistered<ApiClient>()
-        ? GetIt.I<ApiClient>()
-        : ApiClient();
+    final apiClient =
+        GetIt.I.isRegistered<ApiClient>() ? GetIt.I<ApiClient>() : ApiClient();
     final headers = await _getHeaders();
 
     return apiClient.get<List<Map<String, String>>>(
@@ -685,8 +672,7 @@ class ApiService {
           if (item is! Map) continue;
           final id =
               item['portfolioId']?.toString() ?? item['id']?.toString() ?? '';
-          final name =
-              item['portfolioName']?.toString() ??
+          final name = item['portfolioName']?.toString() ??
               item['name']?.toString() ??
               '';
           if (id.isEmpty) continue;
@@ -695,6 +681,24 @@ class ApiService {
         return out;
       },
     );
+  }
+
+  /// Fetches the owner-scoped status for one document fan-out import.
+  Future<void> waitForPortfolioImportChange(String importId) async {
+    final base = EnvDomains.portfolio;
+    final url =
+        '$base/v1/portfolios/imports/${Uri.encodeComponent(importId)}/wait';
+    final client = _makeClient();
+    try {
+      final response = await client
+          .get(Uri.parse(url), headers: await _getHeaders())
+          .timeout(const Duration(seconds: 16));
+      if (response.statusCode != 204) {
+        throw StateError('Import notification unavailable');
+      }
+    } finally {
+      client.close();
+    }
   }
 
   /// Fetches the owner-scoped status for one document fan-out import.
