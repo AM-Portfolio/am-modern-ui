@@ -26,21 +26,20 @@ class DashboardPortfolioRefreshBinder extends ConsumerStatefulWidget {
 
 class _DashboardPortfolioRefreshBinderState
     extends ConsumerState<DashboardPortfolioRefreshBinder> {
-  Timer? _softPoll;
   Timer? _elapsedTicker;
-  int _softPollAttempts = 0;
-  static const _maxSoftPollAttempts = 5;
+  late int _generation;
 
   @override
   void initState() {
     super.initState();
-    PortfolioDataRefresh.instance.addListener(_onImported);
-    if (PortfolioDataRefresh.instance.importActive) _onImported();
+    final progress = PortfolioDataRefresh.instance;
+    _generation = progress.generation;
+    progress.addListener(_onImported);
+    _syncTicker();
   }
 
   @override
   void dispose() {
-    _softPoll?.cancel();
     _elapsedTicker?.cancel();
     PortfolioDataRefresh.instance.removeListener(_onImported);
     super.dispose();
@@ -60,55 +59,40 @@ class _DashboardPortfolioRefreshBinderState
 
   void _onImported() {
     if (!mounted) return;
-    _invalidateHub();
-    if (PortfolioDataRefresh.instance.importActive) {
-      _elapsedTicker ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
-      });
-      _softPoll ??= Timer.periodic(const Duration(seconds: 2), (timer) {
-        if (!mounted || !PortfolioDataRefresh.instance.importActive) {
-          timer.cancel();
-          _softPoll = null;
-          _elapsedTicker?.cancel();
-          _elapsedTicker = null;
-          if (mounted) setState(() {});
-          return;
-        }
-        _invalidateHub();
-      });
-      setState(() {});
-      return;
-    }
-    _softPoll?.cancel();
-    _softPollAttempts = 0;
-    _elapsedTicker?.cancel();
-    _elapsedTicker = null;
-    _softPoll = Timer.periodic(const Duration(seconds: 2), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      setState(() {});
-      _softPollAttempts++;
+    final generation = PortfolioDataRefresh.instance.generation;
+    if (_generation != generation) {
+      _generation = generation;
       _invalidateHub();
-      if (_softPollAttempts >= _maxSoftPollAttempts) {
-        timer.cancel();
-        _softPoll = null;
-      }
-    });
+    }
+    _syncTicker();
+    setState(() {});
+  }
+
+  bool get _showComplete {
+    final finished = PortfolioDataRefresh.instance.importFinishedAt;
+    return finished != null &&
+        DateTime.now().difference(finished) < const Duration(seconds: 12);
+  }
+
+  void _syncTicker() {
+    if (PortfolioDataRefresh.instance.importActive || _showComplete) {
+      _elapsedTicker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        _syncTicker();
+        setState(() {});
+      });
+    } else {
+      _elapsedTicker?.cancel();
+      _elapsedTicker = null;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final progress = PortfolioDataRefresh.instance;
-    final showComplete =
-        !progress.importActive &&
-        progress.importStage == 'HOLDINGS_READY' &&
-        progress.importStartedAt != null &&
-        DateTime.now().difference(progress.importStartedAt!).inSeconds < 12;
     return Column(
       children: [
-        if (progress.importActive || showComplete)
+        if (progress.importActive || _showComplete)
           _DashboardImportProgressBanner(progress: progress),
         Expanded(child: widget.child),
       ],

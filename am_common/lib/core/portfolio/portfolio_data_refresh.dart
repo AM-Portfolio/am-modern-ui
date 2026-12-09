@@ -14,6 +14,7 @@ class PortfolioDataRefresh extends ChangeNotifier {
   String _importStage = '';
   String _importMessage = '';
   DateTime? _importStartedAt;
+  DateTime? _importFinishedAt;
   int _completedPortfolios = 0;
   int _expectedPortfolios = 0;
   String? _activeImportId;
@@ -24,15 +25,17 @@ class PortfolioDataRefresh extends ChangeNotifier {
   String get importStage => _importStage;
   String get importMessage => _importMessage;
   DateTime? get importStartedAt => _importStartedAt;
+  DateTime? get importFinishedAt => _importFinishedAt;
   int get completedPortfolios => _completedPortfolios;
   int get expectedPortfolios => _expectedPortfolios;
   String? get activeImportId => _activeImportId;
 
-  void beginImport({required String message}) {
+  void beginImport({required String message, DateTime? startedAt}) {
     _importActive = true;
     _importStage = 'PARSING';
     _importMessage = message;
-    _importStartedAt = DateTime.now();
+    _importStartedAt = startedAt ?? DateTime.now();
+    _importFinishedAt = null;
     _completedPortfolios = 0;
     _expectedPortfolios = 0;
     _activeImportId = null;
@@ -59,6 +62,7 @@ class PortfolioDataRefresh extends ChangeNotifier {
   void finishImport({required String message, String? portfolioId}) {
     _importActive = false;
     _importStage = 'HOLDINGS_READY';
+    _importFinishedAt = DateTime.now();
     _importMessage = message;
     _generation++;
     _lastPortfolioId = portfolioId;
@@ -69,6 +73,16 @@ class PortfolioDataRefresh extends ChangeNotifier {
     _importActive = false;
     _importStage = 'FAILED';
     _importMessage = message;
+    notifyListeners();
+  }
+
+  void clearImport() {
+    _importActive = false;
+    _importStage = '';
+    _importMessage = '';
+    _importStartedAt = null;
+    _importFinishedAt = null;
+    _activeImportId = null;
     notifyListeners();
   }
 

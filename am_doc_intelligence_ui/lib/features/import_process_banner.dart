@@ -6,7 +6,7 @@ enum ImportProcessPhase { idle, busy, syncing, success, error }
 
 /// Theme-aware status strip for Import holdings (Gmail + upload).
 /// Busy/syncing modes show a live elapsed `m:ss` timer.
-/// Syncing also shows a linear progress capped at [syncTimeout] (default 60s).
+/// Shows measured progress when available and an indeterminate bar otherwise.
 class ImportProcessBanner extends StatefulWidget {
   const ImportProcessBanner({
     super.key,
@@ -15,6 +15,8 @@ class ImportProcessBanner extends StatefulWidget {
     this.busyStartedAt,
     this.syncTimeout = const Duration(seconds: 60),
     this.actions,
+    this.heading,
+    this.fraction,
   });
 
   final ImportProcessPhase phase;
@@ -22,6 +24,8 @@ class ImportProcessBanner extends StatefulWidget {
   final DateTime? busyStartedAt;
   final Duration syncTimeout;
   final Widget? actions;
+  final String? heading;
+  final double? fraction;
 
   @override
   State<ImportProcessBanner> createState() => _ImportProcessBannerState();
@@ -114,17 +118,19 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
     }
     final color = _color(context);
     final showTimer = _timedPhase && widget.busyStartedAt != null;
-    final syncProgress = widget.phase == ImportProcessPhase.syncing
-        ? (_elapsed.inMilliseconds / widget.syncTimeout.inMilliseconds)
-            .clamp(0.0, 1.0)
-        : null;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final heading = widget.heading;
+    final colors = Theme.of(context).colorScheme;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
+        gradient: LinearGradient(colors: [
+          Color.alphaBlend(color.withValues(alpha: 0.12), colors.surface),
+          colors.surface,
+        ]),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -132,28 +138,31 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
         children: [
           Row(
             children: [
-              if (widget.phase == ImportProcessPhase.busy ||
-                  widget.phase == ImportProcessPhase.syncing)
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: color,
-                  ),
-                )
-              else
-                Icon(_icon(), size: 18, color: color),
-              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(_icon(), size: 20, color: color),
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  widget.message,
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12.5,
-                    height: 1.25,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (heading != null)
+                      Text(heading,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      widget.message,
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (showTimer) ...[
@@ -170,12 +179,13 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
               ],
             ],
           ),
-          if (syncProgress != null) ...[
-            const SizedBox(height: 8),
+          if (_timedPhase && (!reduceMotion || widget.fraction != null)) ...[
+            const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
-                value: syncProgress,
+                value: widget.fraction,
+                semanticsLabel: heading ?? widget.message,
                 minHeight: 4,
                 backgroundColor: color.withValues(alpha: 0.15),
                 color: color,
@@ -289,7 +299,9 @@ String shortImportError(Object e) {
 /// Cloudflare/Traefik error pages often arrive as raw HTML in exception text.
 String _stripGatewayHtml(String raw) {
   final lower = raw.toLowerCase();
-  if (lower.contains('<html') || lower.contains('bad gateway') || lower.contains('cloudflare')) {
+  if (lower.contains('<html') ||
+      lower.contains('bad gateway') ||
+      lower.contains('cloudflare')) {
     if (lower.contains('502') || lower.contains('bad gateway')) {
       return 'Bad gateway (502). The service is temporarily unavailable — retry shortly.';
     }

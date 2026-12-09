@@ -264,10 +264,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(loads, 1);
 
-    PortfolioDataRefresh.instance.notifyImported();
+    final progress = PortfolioDataRefresh.instance;
+    addTearDown(progress.clearImport);
+    progress.beginImport(message: 'Reading your statement');
+    progress.updateImport(stage: 'SAVING_PORTFOLIOS', message: 'Saving');
+    await tester.pump(const Duration(seconds: 3));
+    expect(loads, 1);
+    expect(find.text('Saving'), findsOneWidget);
+
+    progress.finishImport(message: 'Your portfolios are ready');
     await tester.pump();
     await tester.pumpAndSettle();
-    expect(loads, greaterThan(1));
+    expect(loads, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Family tab shows members and tagged books', (tester) async {

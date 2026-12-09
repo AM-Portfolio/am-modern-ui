@@ -279,7 +279,17 @@ GoRouter createAppRouter({
         ),
       ),
       ShellRoute(
-        builder: (context, state, child) => AppShell(child: child),
+        builder: (context, state, child) {
+          final onPortfolio = state.uri.path.startsWith('${AppRoutes.portfolio}/');
+          return AppShell(
+            child: onPortfolio
+                ? dashboard.DashboardPortfolioRefreshBinder(
+                    userId: _userId(context),
+                    child: child,
+                  )
+                : child,
+          );
+        },
         routes: [
           GoRoute(
             path: AppRoutes.dashboard,

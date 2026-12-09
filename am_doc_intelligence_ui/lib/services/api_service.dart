@@ -548,12 +548,14 @@ class ApiService {
     required Uint8List fileBytes,
     required String filename,
     String? password,
+    String? importId,
   }) async {
     final url = '$_emailBase/extract/upload/$broker';
     debugPrint('[ApiService] POST $url (upload)');
     final request = http.MultipartRequest('POST', Uri.parse(url));
     final headers = await _getHeaders();
     request.headers.addAll(headers);
+    if (importId != null) request.fields['import_id'] = importId;
     final pwd = (password ?? '').trim();
     if (pwd.isNotEmpty) {
       request.fields['password'] = broker.toLowerCase() == 'nps'

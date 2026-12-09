@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:am_design_system/am_design_system.dart';
-import 'package:am_common/am_common.dart';
 import 'package:am_doc_intelligence_ui/features/recent_imports_store.dart';
 
 /// Right-rail stack: Recent → Capabilities (privacy lives next to password).
@@ -24,15 +23,9 @@ class ImportHoldingsInfoRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gap = isCompact ? 10.0 : 14.0;
-    return AnimatedBuilder(
-      animation: PortfolioDataRefresh.instance,
-      builder: (context, _) => Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-          if (PortfolioDataRefresh.instance.importActive) ...[
-            _ActiveImportCard(isCompact: isCompact),
-            SizedBox(height: gap),
-          ],
         if (showPrivacy) ...[
           ImportPrivacyCard(isCompact: isCompact),
           SizedBox(height: gap),
@@ -46,67 +39,6 @@ class ImportHoldingsInfoRail extends StatelessWidget {
         SizedBox(height: gap),
         ImportCapabilitiesCard(isCompact: isCompact),
       ],
-      ),
-    );
-  }
-}
-
-class _ActiveImportCard extends StatelessWidget {
-  const _ActiveImportCard({required this.isCompact});
-
-  final bool isCompact;
-
-  @override
-  Widget build(BuildContext context) {
-    final progress = PortfolioDataRefresh.instance;
-    final expected = progress.expectedPortfolios;
-    final fraction = expected > 0
-        ? (progress.completedPortfolios / expected).clamp(0.0, 1.0).toDouble()
-        : null;
-    final accent = Theme.of(context).colorScheme.primary;
-    return GlassCard(
-      child: Padding(
-        padding: EdgeInsets.all(isCompact ? 14 : 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                SizedBox(
-                  width: 19,
-                  height: 19,
-                  child: CircularProgressIndicator(
-                    value: fraction,
-                    strokeWidth: 2.2,
-                    semanticsLabel: 'Portfolio import in progress',
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    progress.importStage == 'PARSING'
-                        ? 'Reading your statement'
-                        : 'Saving your portfolios',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: accent,
-                    ),
-                  ),
-                ),
-                if (expected > 0)
-                  Text('${progress.completedPortfolios}/$expected'),
-              ],
-            ),
-            const SizedBox(height: 10),
-            LinearProgressIndicator(value: fraction, minHeight: 4),
-            const SizedBox(height: 8),
-            Text(
-              progress.importMessage,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -359,10 +291,10 @@ class _ImportRecentCardState extends State<ImportRecentCard> {
                 const SizedBox(height: 6),
                 Text(
                   'Status: ${entry.status}',
-                    style: TextStyle(
-                      color: _statusColor(context, entry.status),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                  style: TextStyle(
+                    color: _statusColor(context, entry.status),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
                   ),
                 ),
                 if ((entry.detail ?? '').isNotEmpty) ...[
@@ -375,10 +307,10 @@ class _ImportRecentCardState extends State<ImportRecentCard> {
                 const SizedBox(height: 12),
                 Text(
                   'Files',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: accent,
-                      fontSize: 12,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                    fontSize: 12,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -599,7 +531,9 @@ class _ImportRecentCardState extends State<ImportRecentCard> {
                   horizontal: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest
                       .withValues(alpha: 0.45),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -610,17 +544,21 @@ class _ImportRecentCardState extends State<ImportRecentCard> {
                     Expanded(
                       child: Text(
                         'Your imports will appear here. Start with a statement or connect a broker.',
-                        style: Theme.of(context).textTheme.bodySmall
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
                             ?.copyWith(color: muted, height: 1.35),
                       ),
                     ),
                   ],
-                    ),
+                ),
               )
             else if (rows.isEmpty)
               Text(
                 'No rows for this filter.',
-                style: Theme.of(context).textTheme.bodyMedium
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
                     ?.copyWith(color: muted, height: 1.35),
               )
             else if (widget.isCompact)
@@ -732,7 +670,7 @@ class _ImportRecentCardState extends State<ImportRecentCard> {
                               ),
                               icon: Icon(
                                 Icons.delete_outline,
-                                  size: 16,
+                                size: 16,
                                 color: Theme.of(context).colorScheme.error,
                               ),
                               onPressed: () => _confirmDelete(e),
