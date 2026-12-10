@@ -1,7 +1,9 @@
 import 'package:am_trade_ui/features/trade/internal/data/datasources/portfolio_overview_data_source.dart';
 import 'package:am_trade_ui/features/trade/internal/data/dtos/portfolio_summary_response_dto.dart';
+import 'package:am_trade_ui/features/trade/internal/data/dtos/trade_portfolio_dto.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_controller_entities.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_holding.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_portfolio.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/enums/trade_directions.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/enums/trade_statuses.dart';
 import 'package:am_trade_ui/features/trade/presentation/models/trade_portfolio_view_model.dart';
@@ -62,6 +64,89 @@ void main() {
       });
       expect(json['totalGainLoss'], -500.0);
       expect(json['totalGainLossPercentage'], -0.5);
+    });
+  });
+
+  group('closed portfolio current value', () {
+    test('does not use realized P&L as current portfolio value', () {
+      final card = TradePortfolioViewModel.fromEntity(
+        const TradePortfolio(
+          id: 'closed',
+          name: 'Closed history',
+          totalValue: 0,
+          totalTrades: 2,
+          netProfitLoss: 300,
+        ),
+      );
+
+      expect(card.totalValue, 0);
+      expect(card.displayValue, '₹0.00');
+    });
+
+    test('prefers explicit zero metrics over stale currentCapital', () {
+      final dto = TradePortfolioDto.fromJson({
+        'portfolioId': 'closed',
+        'name': 'Closed history',
+        'currentCapital': 5000,
+        'metrics': {'totalValue': 0, 'winRate': 67.76},
+      });
+
+      expect(dto.totalValue, 0);
+      expect(dto.winRate, closeTo(0.6776, 0.00001));
+    });
+
+    test(
+        'live zero replaces stale realized value when there are no open holdings',
+        () {
+      const realized = TradePortfolioViewModel(
+        id: 'closed',
+        name: 'Closed history',
+        totalValue: 5000,
+        totalGainLoss: 250,
+        totalTrades: 4,
+        netProfitLoss: 250,
+        winningTrades: 3,
+        losingTrades: 1,
+        openPositions: 0,
+      );
+      const live = PortfolioSummaryResponseDto(
+        // Stale positive values must not win over the explicit empty holdings count.
+        totalValue: 5000,
+        totalGainLoss: 25,
+        totalAssets: 0,
+      );
+
+      final merged = mergeTradePortfolioWithLiveSummary(realized, live);
+
+      expect(merged.totalValue, 0);
+      expect(merged.totalGainLoss, 0);
+      expect(merged.displayLivePnl, 'No open trades/holdings');
+      expect(merged.displayNetProfitLoss, '₹250.00');
+    });
+
+    test(
+        'keeps live and realized metrics distinct for a portfolio with open holdings',
+        () {
+      const realized = TradePortfolioViewModel(
+        id: 'open',
+        name: 'Open portfolio',
+        totalValue: 1000,
+        totalGainLoss: 0,
+        totalTrades: 2,
+        winningTrades: 1,
+        losingTrades: 1,
+        openPositions: 1,
+      );
+      const live = PortfolioSummaryResponseDto(
+        totalValue: 1200,
+        totalGainLoss: 40,
+        totalAssets: 1,
+      );
+
+      final merged = mergeTradePortfolioWithLiveSummary(realized, live);
+
+      expect(merged.totalValue, 1200);
+      expect(merged.displayLivePnl, '₹40.00');
     });
   });
 

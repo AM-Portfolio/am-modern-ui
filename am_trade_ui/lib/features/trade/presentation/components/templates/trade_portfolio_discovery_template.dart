@@ -1289,11 +1289,15 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '${isProfit && !p.isLiveSummaryLoading ? '+' : ''}${p.displayGainLoss}',
+                          p.hasOpenHoldings
+                              ? '${isProfit && !p.isLiveSummaryLoading ? '+' : ''}${p.displayGainLoss}'
+                              : p.displayLivePnl,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: p.hasOpenHoldings ? 12 : 10,
                             fontWeight: FontWeight.bold,
-                            color: isProfit
+                            color: !p.hasOpenHoldings
+                                ? Theme.of(context).colorScheme.onSurfaceVariant
+                                : isProfit
                                 ? context.statusSuccess
                                 : context.statusError,
                           ),

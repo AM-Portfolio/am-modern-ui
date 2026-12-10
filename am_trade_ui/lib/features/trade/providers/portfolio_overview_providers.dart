@@ -153,10 +153,10 @@ TradePortfolioViewModel mergeTradePortfolioWithLiveSummary(
     overallWinRate = liveSummary.gainersCount! / liveSummary.totalAssets!;
   }
 
-  final hasOpenBook = realized.totalTrades > 0 ||
-      realized.openPositions > 0 ||
-      (liveSummary.totalAssets ?? 0) > 0 ||
-      (liveSummary.totalValue != null && liveSummary.totalValue! > 0);
+  final hasOpenBook =
+      realized.openPositions > 0 || (liveSummary.totalAssets ?? 0) > 0;
+  final confirmedEmptyBook =
+      realized.openPositions <= 0 && liveSummary.totalAssets == 0;
 
   // Do not let a flat overall 0 mask a non-zero 1D move (mail books often
   // persist totalGainLoss=0 while todayGainLoss is real).
@@ -171,21 +171,27 @@ TradePortfolioViewModel mergeTradePortfolioWithLiveSummary(
 
   final assets = liveSummary.totalAssets;
   return realized.copyWith(
-    totalValue: preferLiveMetric(
-      live: liveSummary.totalValue,
-      realized: realized.totalValue,
-      hasOpenBook: hasOpenBook,
-    ),
-    totalGainLoss: preferLiveMetric(
-      live: liveGain,
-      realized: realized.totalGainLoss,
-      hasOpenBook: hasOpenBook,
-    ),
-    totalGainLossPercentage: preferLiveMetric(
-      live: liveGainPct,
-      realized: realized.totalGainLossPercentage,
-      hasOpenBook: hasOpenBook,
-    ),
+    totalValue: confirmedEmptyBook
+        ? 0
+        : preferLiveMetric(
+            live: liveSummary.totalValue,
+            realized: realized.totalValue,
+            hasOpenBook: hasOpenBook,
+          ),
+    totalGainLoss: confirmedEmptyBook
+        ? 0
+        : preferLiveMetric(
+            live: liveGain,
+            realized: realized.totalGainLoss,
+            hasOpenBook: hasOpenBook,
+          ),
+    totalGainLossPercentage: confirmedEmptyBook
+        ? 0
+        : preferLiveMetric(
+            live: liveGainPct,
+            realized: realized.totalGainLossPercentage,
+            hasOpenBook: hasOpenBook,
+          ),
     winRate: overallWinRate,
     holdingsCount: (assets != null && assets > 0)
         ? assets

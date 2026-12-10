@@ -81,7 +81,7 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
         ? ''
         : ordered.length == 1
             ? brokerKeyDisplayName(ordered.first)
-            : '${ordered.length} sources';
+            : ordered.map(brokerKeyDisplayName).join(' + ');
     _selectedSourceKeys = keys;
     _documentType = defaultDocTypeForSourceKeys(keys);
     if (label.isNotEmpty) {
@@ -271,7 +271,7 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
         ? ''
         : ordered.length == 1
             ? brokerKeyDisplayName(ordered.first)
-            : '${ordered.length} sources';
+            : ordered.map(brokerKeyDisplayName).join(' + ');
     final current = _portfolioNameController.text.trim();
     final shouldReplaceName = current.isEmpty ||
         current == (_autoPortfolioName ?? '') ||
@@ -384,7 +384,7 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
         ? null
         : ordered.length == 1
             ? brokerKeyDisplayName(ordered.first)
-            : '${ordered.length} sources';
+            : ordered.map(brokerKeyDisplayName).join(' + ');
     final isEmail = _source == _ImportSource.email;
     // Email: passwords only after Gmail discover finds a statement.
     final showEmailPassword = isEmail && _emailDiscover.showPasswordFields;

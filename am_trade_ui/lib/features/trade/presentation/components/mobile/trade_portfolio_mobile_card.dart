@@ -219,11 +219,15 @@ class TradePortfolioMobileCard extends StatelessWidget {
                     ],
                   ),
                   Text(
-                    '${isPositive && !portfolio.isLiveSummaryLoading ? '+' : ''}${portfolio.displayGainLoss}',
+                    portfolio.hasOpenHoldings
+                        ? '${isPositive && !portfolio.isLiveSummaryLoading ? '+' : ''}${portfolio.displayGainLoss}'
+                        : portfolio.displayLivePnl,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: portfolio.hasOpenHoldings ? 13 : 10,
                       fontWeight: FontWeight.w600,
-                      color: isPositive ? context.marketPositive : context.marketNegative,
+                      color: portfolio.hasOpenHoldings
+                          ? (isPositive ? context.marketPositive : context.marketNegative)
+                          : context.textSecondary,
                     ),
                   ),
                 ],

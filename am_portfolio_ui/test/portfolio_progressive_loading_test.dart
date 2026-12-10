@@ -46,6 +46,25 @@ void main() {
       .setMockMethodCallHandler(storageChannel, (call) async => null);
   ServiceRegistry.initialize();
 
+  test('legacy portfolio IDs go straight to Trade for deletion', () async {
+    final requests = <http.Request>[];
+    final client = ApiClient(
+      baseUrl: 'https://example.test',
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response('', 204);
+      }),
+    );
+    final dataSource = PortfolioRemoteDataSourceImpl(apiClient: client);
+
+    await dataSource.deletePortfolio('Import history', deleteTrades: true);
+
+    final request = requests.single;
+    expect(request.method, 'DELETE');
+    expect(request.url.pathSegments.last, 'Import history');
+    expect(request.url.queryParameters['deleteTrades'], 'true');
+  });
+
   test('casFoliosProvider skips network for aggregate/non-UUID portfolioIds',
       () async {
     final recorder = _RecordingRemoteDataSource();
