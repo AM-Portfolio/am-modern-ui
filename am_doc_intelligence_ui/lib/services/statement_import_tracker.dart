@@ -132,7 +132,10 @@ class StatementImportTracker {
       final wait = waitForChange;
       if (wait != null) {
         try {
-          await wait(id);
+          await Future.any([
+            wait(id),
+            Future<void>.delayed(const Duration(seconds: 2)),
+          ]);
           continue;
         } catch (_) {
           // Older deployments and interrupted connections use the status API.
@@ -140,7 +143,7 @@ class StatementImportTracker {
       }
       final elapsed = DateTime.now().difference(started);
       await Future<void>.delayed(
-        Duration(seconds: elapsed < const Duration(seconds: 30) ? 2 : 5),
+        Duration(seconds: elapsed < const Duration(seconds: 30) ? 1 : 3),
       );
     }
     await _complete(id,

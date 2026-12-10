@@ -489,7 +489,8 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
       builder: (context, _) {
         final complete = progress.importStage == 'HOLDINGS_READY';
         final failed = progress.importStage == 'FAILED';
-        if (!progress.importActive && !complete && !failed) {
+        // AppShell._GlobalPortfolioImportBar renders active/ready progress globally.
+        if (!failed) {
           return const SizedBox.shrink();
         }
         final saving = progress.importStage == 'SAVING_PORTFOLIOS';

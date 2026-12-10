@@ -1855,7 +1855,10 @@ class _EmailExtractorViewState extends State<EmailExtractorView> {
   }
 
   Widget _buildStatusLog() {
-    if (_status.isEmpty) return const SizedBox.shrink();
+    if (_status.isEmpty ||
+        (PortfolioDataRefresh.instance.importActive && _bannerActions == null)) {
+      return const SizedBox.shrink();
+    }
     return ImportProcessBanner(
       phase: _phase,
       message: _status,
