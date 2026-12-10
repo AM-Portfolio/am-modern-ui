@@ -89,6 +89,7 @@ class PortfolioDataRefresh extends ChangeNotifier {
     _importStartedAt = null;
     _importFinishedAt = null;
     _activeImportId = null;
+    _deletedFamilyMemberIds.clear();
     notifyListeners();
   }
 
