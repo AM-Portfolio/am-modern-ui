@@ -253,7 +253,7 @@ class _BirdTransferTrack extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: SizedBox(
-            height: 30,
+            height: 44,
             child: AnimatedBuilder(
               animation: animation,
               builder: (context, _) {
@@ -351,90 +351,128 @@ class _BirdFlightPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final midY = size.height * 0.54;
-    const pad = 16.0;
-    final usableW = (size.width - pad * 2).clamp(20.0, size.width);
-
-    // Dashed transfer track
-    final dashPaint = Paint()
-      ..color = ready ? primary.withValues(alpha: 0.6) : trackColor
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
-    const dashW = 5.0;
-    const gapW = 5.0;
-    for (double x = 4; x < size.width - 4; x += dashW + gapW) {
-      canvas.drawLine(
-        Offset(x, midY),
-        Offset(math.min(x + dashW, size.width - 4), midY),
-        dashPaint,
-      );
-    }
-
     if (ready) return;
+
+    final midY = size.height * 0.56;
+    const pad = 26.0;
+    final usableW = (size.width - pad * 2).clamp(24.0, size.width);
 
     final easeT = Curves.easeInOutCubic.transform(progress);
     final birdX = pad + usableW * easeT;
-    final arcY = reduceMotion ? 0.0 : -math.sin(easeT * math.pi) * 5.0;
-    final bobY = reduceMotion ? 0.0 : math.sin(progress * math.pi * 6) * 1.4;
-    final birdY = midY + arcY + bobY - 2;
+    final arcY = reduceMotion ? 0.0 : -math.sin(easeT * math.pi) * 7.0;
+    final bobY = reduceMotion ? 0.0 : math.sin(progress * math.pi * 6) * 1.8;
+    final birdY = midY + arcY + bobY;
 
-    // 3-dot fading contrail behind the bird
+    // Soft glowing stardust trail behind the bird (no dashed line)
     if (!reduceMotion) {
-      for (var i = 1; i <= 3; i++) {
-        final trailX = birdX - (i * 9.0);
-        if (trailX < 4) continue;
+      for (var i = 1; i <= 4; i++) {
+        final trailX = birdX - (14.0 + i * 11.0);
+        if (trailX < 6) continue;
+        final trailY = birdY + (i * 0.9);
         final trailPaint = Paint()
-          ..color = accent.withValues(alpha: 0.55 - (i * 0.15));
-        canvas.drawCircle(Offset(trailX, birdY + 1), 2.2 - (i * 0.35), trailPaint);
+          ..color = accent.withValues(alpha: (0.55 - i * 0.11).clamp(0.0, 1.0));
+        canvas.drawCircle(
+          Offset(trailX, trailY),
+          (2.6 - i * 0.42).clamp(0.8, 3.0),
+          trailPaint,
+        );
       }
     }
 
     canvas.save();
     canvas.translate(birdX, birdY);
     if (!reduceMotion) {
-      canvas.rotate(math.cos(easeT * math.pi) * -0.08);
+      canvas.rotate(math.cos(easeT * math.pi) * -0.10);
     }
 
-    // Bird body (sleek geometric swift facing right)
+    // Soft ambient glow behind the bird
+    canvas.drawCircle(
+      Offset.zero,
+      18,
+      Paint()
+        ..color = primary.withValues(alpha: 0.16)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+
+    final flap = reduceMotion ? 0.6 : math.sin(progress * math.pi * 8);
+    final upperWingY = -16.0 * (0.25 + 0.75 * flap.abs());
+
+    // Back wing (subtle depth layer)
+    final backWing = Path()
+      ..moveTo(-1, -2)
+      ..cubicTo(-4, upperWingY * 0.75, -13, upperWingY * 0.85, -15, upperWingY * 0.45)
+      ..cubicTo(-9, upperWingY * 0.35, -4, -1, 3, -2)
+      ..close();
+    canvas.drawPath(
+      backWing,
+      Paint()..color = Color.lerp(primary, Colors.black, 0.22)!.withValues(alpha: 0.85),
+    );
+
+    // Tail feathers (forked bird tail)
+    final tailPaint = Paint()
+      ..color = Color.lerp(primary, accent, 0.35)!;
+    final tail = Path()
+      ..moveTo(-9, 1)
+      ..lineTo(-19, -3.5)
+      ..lineTo(-15.5, 1.5)
+      ..lineTo(-19.5, 5.5)
+      ..lineTo(-8.5, 4.0)
+      ..close();
+    canvas.drawPath(tail, tailPaint);
+
+    // Sculpted bird body + rounded head
     final bodyPaint = Paint()
-      ..shader = LinearGradient(colors: [primary, accent])
-          .createShader(const Rect.fromLTWH(-12, -8, 24, 16));
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color.lerp(primary, Colors.white, 0.18)!,
+          primary,
+          accent,
+        ],
+      ).createShader(const Rect.fromLTWH(-14, -10, 28, 20));
     final body = Path()
-      ..moveTo(-10, 1)
-      ..quadraticBezierTo(-3, -5, 6, -3)
-      ..quadraticBezierTo(10, -2, 11, 0)
-      ..quadraticBezierTo(8, 5, -2, 4)
-      ..lineTo(-12, 6)
-      ..lineTo(-8, 2)
+      ..moveTo(-10, 2)
+      ..cubicTo(-6, -5, 1, -6, 6, -4.5) // back
+      ..cubicTo(8.5, -8.5, 13.5, -8.0, 14.5, -3.5) // rounded head
+      ..cubicTo(14.5, 1.5, 10.5, 5.5, 2.0, 6.2) // chest & belly
+      ..cubicTo(-4.0, 6.5, -8.5, 4.8, -10, 2)
       ..close();
     canvas.drawPath(body, bodyPaint);
 
-    // Flapping wing
-    final flap = reduceMotion ? 0.4 : math.sin(progress * math.pi * 10);
-    final wingTipY = -9.5 * flap.abs() - 2.0;
+    // Bright eye
+    canvas.drawCircle(const Offset(11.6, -4.8), 1.25, Paint()..color = Colors.white);
+    canvas.drawCircle(const Offset(11.9, -4.8), 0.65, Paint()..color = const Color(0xFF0F172A));
+
+    // Foreground sweeping wing with feathered curve
     final wingPaint = Paint()
-      ..color = Color.lerp(primary, Colors.white, 0.25)!
-      ..style = PaintingStyle.fill;
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.white.withValues(alpha: 0.92),
+          Color.lerp(primary, Colors.white, 0.35)!,
+        ],
+      ).createShader(Rect.fromLTWH(-14, upperWingY, 18, upperWingY.abs() + 4));
     final wing = Path()
-      ..moveTo(-2, -1)
-      ..quadraticBezierTo(-5, wingTipY, -9, wingTipY + 1.5)
-      ..quadraticBezierTo(-2, wingTipY + 4.5, 3, -1.5)
+      ..moveTo(2, -1.5)
+      ..cubicTo(-2, upperWingY * 0.65, -8, upperWingY, -13.5, upperWingY + 2.5)
+      ..cubicTo(-10.5, upperWingY * 0.45, -6, 1.5, -2.5, 2.0)
       ..close();
     canvas.drawPath(wing, wingPaint);
 
-    // Beak
-    final beakPaint = Paint()..color = const Color(0xFFFBBF24);
+    // Golden beak
     final beak = Path()
-      ..moveTo(10.5, -1.5)
-      ..lineTo(14.5, 0)
-      ..lineTo(10.5, 1.5)
+      ..moveTo(14.2, -4.8)
+      ..lineTo(19.2, -3.2)
+      ..lineTo(14.2, -1.8)
       ..close();
-    canvas.drawPath(beak, beakPaint);
+    canvas.drawPath(beak, Paint()..color = const Color(0xFFFBBF24));
 
-    // Mini glowing user doc held in beak
+    // Mini glowing user doc held cleanly in the beak
     final docRect = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(12.5, -1.5, 7.5, 9.0),
-      const Radius.circular(1.5),
+      const Rect.fromLTWH(17.5, -3.5, 9.0, 11.0),
+      const Radius.circular(2.0),
     );
     canvas.drawRRect(docRect, Paint()..color = Colors.white);
     canvas.drawRRect(
@@ -442,14 +480,14 @@ class _BirdFlightPainter extends CustomPainter {
       Paint()
         ..color = accent
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9,
+        ..strokeWidth = 1.0,
     );
-    // Tiny text lines on the doc
     final linePaint = Paint()
-      ..color = primary.withValues(alpha: 0.75)
-      ..strokeWidth = 0.8;
-    canvas.drawLine(const Offset(14.2, 1.5), const Offset(18.2, 1.5), linePaint);
-    canvas.drawLine(const Offset(14.2, 3.8), const Offset(17.5, 3.8), linePaint);
+      ..color = primary.withValues(alpha: 0.8)
+      ..strokeWidth = 0.9;
+    canvas.drawLine(const Offset(19.4, -0.5), const Offset(24.5, -0.5), linePaint);
+    canvas.drawLine(const Offset(19.4, 2.0), const Offset(24.5, 2.0), linePaint);
+    canvas.drawLine(const Offset(19.4, 4.5), const Offset(22.8, 4.5), linePaint);
 
     canvas.restore();
   }
