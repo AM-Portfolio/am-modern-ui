@@ -120,10 +120,14 @@ class IndexCard extends StatelessWidget {
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: isMobile
+                          ? CrossAxisAlignment.center
+                          : CrossAxisAlignment.start,
                       children: [
                         Text(
                           data.indexSymbol.toUpperCase(),
+                          textAlign:
+                              isMobile ? TextAlign.center : TextAlign.start,
                           style: TextStyle(
                             fontSize: isMobile ? 9.5 : 10.5,
                             color: MarketColors.textMuted(context),
@@ -149,6 +153,8 @@ class IndexCard extends StatelessWidget {
                             height: 1.1,
                           ),
                           maxLines: 1,
+                          textAlign:
+                              isMobile ? TextAlign.center : TextAlign.start,
                         ),
                         const SizedBox(height: 2),
                         // Scale the complete change string into the available
@@ -158,7 +164,9 @@ class IndexCard extends StatelessWidget {
                           width: double.infinity,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
+                            alignment: isMobile
+                                ? Alignment.center
+                                : Alignment.centerLeft,
                             child: Text(
                               isLoading
                                   ? 'Loading...'
@@ -176,37 +184,41 @@ class IndexCard extends StatelessWidget {
                                 height: 1.0,
                               ),
                               maxLines: 1,
+                              textAlign:
+                                  isMobile ? TextAlign.center : TextAlign.start,
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  SizedBox(
-                    width: isMobile ? 42 : 54,
-                    height: isMobile ? 26 : 32,
-                    child: sparkline.length >= 2
-                        ? CustomPaint(
-                            painter: _IndexSparklinePainter(
-                              data: sparkline,
-                              color: sparklineColor,
-                            ),
-                          )
-                        : (provider.isLoadingSparklines
-                            ? Center(
-                                child: SizedBox(
-                                  width: 12,
-                                  height: 12,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 1.5,
-                                    color:
-                                        sparklineColor.withValues(alpha: 0.5),
+                  if (!isMobile) ...[
+                    const SizedBox(width: 4),
+                    SizedBox(
+                      width: 54,
+                      height: 32,
+                      child: sparkline.length >= 2
+                          ? CustomPaint(
+                              painter: _IndexSparklinePainter(
+                                data: sparkline,
+                                color: sparklineColor,
+                              ),
+                            )
+                          : (provider.isLoadingSparklines
+                              ? Center(
+                                  child: SizedBox(
+                                    width: 12,
+                                    height: 12,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 1.5,
+                                      color:
+                                          sparklineColor.withValues(alpha: 0.5),
+                                    ),
                                   ),
-                                ),
-                              )
-                            : const SizedBox.shrink()),
-                  ),
+                                )
+                              : const SizedBox.shrink()),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -29,6 +29,17 @@ class _EagerVerticalDragRecognizer extends VerticalDragGestureRecognizer {
   }
 }
 
+/// Claims horizontal drags that begin on the chart before the shell-level
+/// mobile section navigator can consume them. ScaleGestureRecognizer already
+/// handles one-finger panning and two-finger zooming; accepting rejection here
+/// lets both interactions stay inside the chart.
+class _EagerScaleGestureRecognizer extends ScaleGestureRecognizer {
+  @override
+  void rejectGesture(int pointer) {
+    acceptGesture(pointer);
+  }
+}
+
 /// Helper classes to smoothly animate the Y-axis range
 class ChartViewportRange {
   final double minY;
@@ -1037,10 +1048,10 @@ class _MultiIndexChartState extends State<MultiIndexChart>
               ..onEnd = (_) {};
           },
         ),
-        ScaleGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
-          () => ScaleGestureRecognizer(),
-          (ScaleGestureRecognizer instance) {
+        _EagerScaleGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<_EagerScaleGestureRecognizer>(
+          () => _EagerScaleGestureRecognizer(),
+          (_EagerScaleGestureRecognizer instance) {
             instance
               ..onStart = (details) {
                 _pinchBaseScale = _zoomScale;

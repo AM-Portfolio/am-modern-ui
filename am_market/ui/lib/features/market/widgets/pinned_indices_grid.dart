@@ -176,7 +176,13 @@ class _IndicesStripState extends State<_IndicesStrip>
   }
 
   void _warmSparklines() {
-    if (!mounted || !_surfaceActive || !_appVisible || widget.indices.isEmpty) {
+    // Mobile cards intentionally omit sparklines; avoid fetching data that is
+    // not rendered and keep the strip responsive to the user's horizontal drag.
+    if (!widget.desktop ||
+        !mounted ||
+        !_surfaceActive ||
+        !_appVisible ||
+        widget.indices.isEmpty) {
       return;
     }
     final provider = context.read<MarketProvider>();
