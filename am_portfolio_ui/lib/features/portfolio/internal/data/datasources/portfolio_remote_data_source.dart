@@ -1189,10 +1189,14 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
     try {
       final tradeUri = _buildUri(
         _tradeBaseUrl,
-        '/v1/portfolios/$encodedId?deleteTrades=$deleteTrades',
+        isBrokerId ? '/v1/portfolios/$encodedId' : '/v1/portfolios',
       );
       await _apiClient.delete<void>(
         tradeUri,
+        queryParams: {
+          if (!isBrokerId) 'portfolioId': portfolioId,
+          'deleteTrades': deleteTrades.toString(),
+        },
         parser: (_) {},
       );
       CommonLogger.info(

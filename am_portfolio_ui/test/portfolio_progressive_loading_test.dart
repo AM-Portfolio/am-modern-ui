@@ -57,11 +57,12 @@ void main() {
     );
     final dataSource = PortfolioRemoteDataSourceImpl(apiClient: client);
 
-    await dataSource.deletePortfolio('Import history', deleteTrades: true);
+    await dataSource.deletePortfolio('2 sources + 100%', deleteTrades: true);
 
     final request = requests.single;
     expect(request.method, 'DELETE');
-    expect(request.url.pathSegments.last, 'Import history');
+    expect(request.url.pathSegments.last, 'portfolios');
+    expect(request.url.queryParameters['portfolioId'], '2 sources + 100%');
     expect(request.url.queryParameters['deleteTrades'], 'true');
   });
 
