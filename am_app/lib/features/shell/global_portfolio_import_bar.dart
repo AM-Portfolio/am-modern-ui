@@ -253,7 +253,7 @@ class _BirdTransferTrack extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: SizedBox(
-            height: 44,
+            height: 48,
             child: AnimatedBuilder(
               animation: animation,
               builder: (context, _) {
@@ -353,7 +353,7 @@ class _BirdFlightPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (ready) return;
 
-    final midY = size.height * 0.56;
+    final midY = size.height * 0.52;
     const pad = 26.0;
     final usableW = (size.width - pad * 2).clamp(24.0, size.width);
 
@@ -394,18 +394,29 @@ class _BirdFlightPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
     );
 
-    final flap = reduceMotion ? 0.6 : math.sin(progress * math.pi * 8);
-    final upperWingY = -16.0 * (0.25 + 0.75 * flap.abs());
+    final flap = reduceMotion ? 0.55 : math.sin(progress * math.pi * 10);
+    final backFlap =
+        reduceMotion ? 0.45 : math.sin(progress * math.pi * 10 - 0.55);
+    final wingTipY = -3.0 - flap * 14.5; // +11.5 downstroke to -17.5 upstroke
+    final backTipY = -3.0 - backFlap * 12.0;
 
-    // Back wing (subtle depth layer)
+    // Back wing (staggered phase for clear 3D flapping depth)
     final backWing = Path()
-      ..moveTo(-1, -2)
-      ..cubicTo(-4, upperWingY * 0.75, -13, upperWingY * 0.85, -15, upperWingY * 0.45)
-      ..cubicTo(-9, upperWingY * 0.35, -4, -1, 3, -2)
+      ..moveTo(-1, -1.5)
+      ..cubicTo(
+        -5,
+        backTipY * 0.65,
+        -11,
+        backTipY,
+        -16.5,
+        backTipY * 0.85,
+      )
+      ..cubicTo(-10.5, backTipY * 0.42, -5.5, 0.5, 3, -1.5)
       ..close();
     canvas.drawPath(
       backWing,
-      Paint()..color = Color.lerp(primary, Colors.black, 0.22)!.withValues(alpha: 0.85),
+      Paint()
+        ..color = Color.lerp(primary, Colors.black, 0.22)!.withValues(alpha: 0.88),
     );
 
     // Tail feathers (forked bird tail)
@@ -444,20 +455,31 @@ class _BirdFlightPainter extends CustomPainter {
     canvas.drawCircle(const Offset(11.6, -4.8), 1.25, Paint()..color = Colors.white);
     canvas.drawCircle(const Offset(11.9, -4.8), 0.65, Paint()..color = const Color(0xFF0F172A));
 
-    // Foreground sweeping wing with feathered curve
+    // Foreground sweeping wing with full upstroke & downstroke flap
+    final wingTop = math.min(-3.0, wingTipY);
+    final wingBottom = math.max(3.0, wingTipY);
     final wingPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          Colors.white.withValues(alpha: 0.92),
+          Colors.white.withValues(alpha: 0.96),
           Color.lerp(primary, Colors.white, 0.35)!,
         ],
-      ).createShader(Rect.fromLTWH(-14, upperWingY, 18, upperWingY.abs() + 4));
+      ).createShader(
+        Rect.fromLTRB(-18, wingTop, 4, wingBottom),
+      );
     final wing = Path()
-      ..moveTo(2, -1.5)
-      ..cubicTo(-2, upperWingY * 0.65, -8, upperWingY, -13.5, upperWingY + 2.5)
-      ..cubicTo(-10.5, upperWingY * 0.45, -6, 1.5, -2.5, 2.0)
+      ..moveTo(2.5, -1.0)
+      ..cubicTo(
+        -1.5,
+        wingTipY * 0.55,
+        -8.5,
+        wingTipY,
+        -16.0,
+        wingTipY * 0.92,
+      )
+      ..cubicTo(-12.5, wingTipY * 0.45, -7.0, 2.0, -2.5, 2.2)
       ..close();
     canvas.drawPath(wing, wingPaint);
 
