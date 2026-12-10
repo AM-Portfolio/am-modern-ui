@@ -82,7 +82,12 @@ bool _isCdslChoice({required String name, String? brokerType, String? kind}) {
 final dashboardPortfolioChoicesProvider =
     FutureProvider<List<DashboardPortfolioChoice>>((ref) async {
       final data = await ref.watch(dashboardPortfolioListRawProvider.future);
-      return parseDashboardPortfolioChoices(data);
+      final deleted = PortfolioDataRefresh.instance.deletedFamilyMemberIds;
+      final choices = parseDashboardPortfolioChoices(data);
+      if (deleted.isEmpty) return choices;
+      return choices
+          .where((c) => !deleted.contains(c.familyMemberId?.trim()))
+          .toList();
     });
 
 List<DashboardPortfolioChoice> parseDashboardPortfolioChoices(dynamic data) {

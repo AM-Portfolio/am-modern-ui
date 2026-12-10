@@ -25,12 +25,14 @@ class DashboardPortfolioRefreshBinder extends ConsumerStatefulWidget {
 class _DashboardPortfolioRefreshBinderState
     extends ConsumerState<DashboardPortfolioRefreshBinder> {
   late int _generation;
+  late int _deleteRevision;
 
   @override
   void initState() {
     super.initState();
     final progress = PortfolioDataRefresh.instance;
     _generation = progress.generation;
+    _deleteRevision = progress.deleteRevision;
     progress.addListener(_onImported);
   }
 
@@ -54,7 +56,15 @@ class _DashboardPortfolioRefreshBinderState
 
   void _onImported() {
     if (!mounted) return;
-    final generation = PortfolioDataRefresh.instance.generation;
+    final progress = PortfolioDataRefresh.instance;
+    if (_deleteRevision != progress.deleteRevision) {
+      _deleteRevision = progress.deleteRevision;
+      ref.invalidate(dashboardPortfolioChoicesProvider);
+      if (widget.userId.isNotEmpty) {
+        ref.invalidate(accountsHubProvider(widget.userId));
+      }
+    }
+    final generation = progress.generation;
     if (_generation != generation) {
       _generation = generation;
       _invalidateHub();

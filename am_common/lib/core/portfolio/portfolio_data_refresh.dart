@@ -19,6 +19,9 @@ class PortfolioDataRefresh extends ChangeNotifier {
   int _expectedPortfolios = 0;
   String? _activeImportId;
 
+  final Set<String> _deletedFamilyMemberIds = <String>{};
+  int _deleteRevision = 0;
+
   int get generation => _generation;
   String? get lastPortfolioId => _lastPortfolioId;
   bool get importActive => _importActive;
@@ -29,6 +32,9 @@ class PortfolioDataRefresh extends ChangeNotifier {
   int get completedPortfolios => _completedPortfolios;
   int get expectedPortfolios => _expectedPortfolios;
   String? get activeImportId => _activeImportId;
+  Set<String> get deletedFamilyMemberIds =>
+      Set.unmodifiable(_deletedFamilyMemberIds);
+  int get deleteRevision => _deleteRevision;
 
   void beginImport({required String message, DateTime? startedAt}) {
     _importActive = true;
@@ -88,6 +94,28 @@ class PortfolioDataRefresh extends ChangeNotifier {
 
   void notifyImported({String? portfolioId}) {
     _lastPortfolioId = portfolioId;
+    _generation++;
+    notifyListeners();
+  }
+
+  void markFamilyMemberDeleting(String familyMemberId) {
+    final id = familyMemberId.trim();
+    if (id.isEmpty) return;
+    if (_deletedFamilyMemberIds.add(id)) {
+      _deleteRevision++;
+      notifyListeners();
+    }
+  }
+
+  void unmarkFamilyMemberDeleting(String familyMemberId) {
+    final id = familyMemberId.trim();
+    if (_deletedFamilyMemberIds.remove(id)) {
+      _deleteRevision++;
+      notifyListeners();
+    }
+  }
+
+  void finishFamilyMemberDelete(String familyMemberId) {
     _generation++;
     notifyListeners();
   }
