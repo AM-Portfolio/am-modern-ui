@@ -22,6 +22,7 @@ class IndexCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 768;
+    // Narrow screens use the compact card layout; desktop keeps the full grid width.
     final numberFormat = NumberFormat('#,##,###.##', 'en_IN');
     final accent = ModuleColors.market;
 
