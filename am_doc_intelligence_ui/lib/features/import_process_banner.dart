@@ -1,12 +1,10 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:am_doc_intelligence_ui/services/api_service.dart';
 
 enum ImportProcessPhase { idle, busy, syncing, success, error }
 
 /// Theme-aware status strip for Import holdings (Gmail + upload).
-/// Busy/syncing modes show a live elapsed `m:ss` timer.
-/// Shows measured progress when available and an indeterminate bar otherwise.
+/// Shows a modern animated progress indicator without an elapsed timer.
 class ImportProcessBanner extends StatefulWidget {
   const ImportProcessBanner({
     super.key,
@@ -31,28 +29,31 @@ class ImportProcessBanner extends StatefulWidget {
   State<ImportProcessBanner> createState() => _ImportProcessBannerState();
 }
 
-class _ImportProcessBannerState extends State<ImportProcessBanner> {
-  Timer? _tick;
-  Duration _elapsed = Duration.zero;
+class _ImportProcessBannerState extends State<ImportProcessBanner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
-    _syncTicker();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+    _syncAnimation();
   }
 
   @override
   void didUpdateWidget(covariant ImportProcessBanner oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.phase != widget.phase ||
-        oldWidget.busyStartedAt != widget.busyStartedAt) {
-      _syncTicker();
+    if (oldWidget.phase != widget.phase) {
+      _syncAnimation();
     }
   }
 
   @override
   void dispose() {
-    _tick?.cancel();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -60,26 +61,15 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
       widget.phase == ImportProcessPhase.busy ||
       widget.phase == ImportProcessPhase.syncing;
 
-  void _syncTicker() {
-    _tick?.cancel();
-    _tick = null;
-    if (_timedPhase && widget.busyStartedAt != null) {
-      _elapsed = DateTime.now().difference(widget.busyStartedAt!);
-      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || widget.busyStartedAt == null) return;
-        setState(() {
-          _elapsed = DateTime.now().difference(widget.busyStartedAt!);
-        });
-      });
+  void _syncAnimation() {
+    if (_timedPhase) {
+      if (!_pulseController.isAnimating) {
+        _pulseController.repeat(reverse: true);
+      }
     } else {
-      _elapsed = Duration.zero;
+      _pulseController.stop();
+      _pulseController.value = 0;
     }
-  }
-
-  static String formatElapsed(Duration d) {
-    final m = d.inMinutes;
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$m:$s';
   }
 
   Color _color(BuildContext context) {
@@ -117,17 +107,17 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
       return const SizedBox.shrink();
     }
     final color = _color(context);
-    final showTimer = _timedPhase && widget.busyStartedAt != null;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final heading = widget.heading;
     final colors = Theme.of(context).colorScheme;
 
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [
-          Color.alphaBlend(color.withValues(alpha: 0.12), colors.surface),
+          Color.alphaBlend(color.withValues(alpha: 0.14), colors.surface),
           colors.surface,
         ]),
         borderRadius: BorderRadius.circular(16),
@@ -138,13 +128,22 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
+              AnimatedBuilder(
+                animation: _pulseController,
+                builder: (context, child) {
+                  final scale = _timedPhase && !reduceMotion
+                      ? 0.94 + (_pulseController.value * 0.1)
+                      : 1.0;
+                  return Transform.scale(scale: scale, child: child);
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(_icon(), size: 20, color: color),
                 ),
-                child: Icon(_icon(), size: 20, color: color),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -165,18 +164,6 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
                   ],
                 ),
               ),
-              if (showTimer) ...[
-                const SizedBox(width: 8),
-                Text(
-                  formatElapsed(_elapsed),
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
             ],
           ),
           if (_timedPhase && (!reduceMotion || widget.fraction != null)) ...[

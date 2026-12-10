@@ -2392,7 +2392,8 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   }
 
   Widget _buildStatusLog() {
-    if (widget.embeddedInImportShell && _usesStatementProgress) {
+    if ((widget.embeddedInImportShell && _usesStatementProgress) ||
+        (PortfolioDataRefresh.instance.importActive && _bannerActions == null)) {
       return const SizedBox.shrink();
     }
     if (_status.isEmpty && !_processing && _bannerActions == null) {

@@ -270,7 +270,7 @@ void main() {
     progress.updateImport(stage: 'SAVING_PORTFOLIOS', message: 'Saving');
     await tester.pump(const Duration(seconds: 3));
     expect(loads, 1);
-    expect(find.text('Saving'), findsOneWidget);
+    expect(find.text('Saving'), findsNothing);
 
     progress.finishImport(message: 'Your portfolios are ready');
     await tester.pump();

@@ -26,6 +26,8 @@ class DashboardUsersPage extends ConsumerStatefulWidget {
   ConsumerState<DashboardUsersPage> createState() => _DashboardUsersPageState();
 }
 
+final _deletingFamilyMemberIds = ValueNotifier<Set<String>>(<String>{});
+
 enum _UsersPageTab { overview, brokers, mf, demat, nps, family }
 
 class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
@@ -179,7 +181,35 @@ class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
     );
   }
 
-  Widget _body(BuildContext context, AccountsHub hub) {
+  Widget _body(BuildContext context, AccountsHub rawHub) {
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: _deletingFamilyMemberIds,
+      builder: (context, deletingIds, _) {
+        final hub = deletingIds.isEmpty
+            ? rawHub
+            : AccountsHub(
+                identity: rawHub.identity,
+                stats: rawHub.stats,
+                portfolios: rawHub.portfolios
+                    .where((p) => !deletingIds.contains(p.familyMemberId?.trim()))
+                    .toList(),
+                dematAccounts: rawHub.dematAccounts
+                    .where((a) => !deletingIds.contains(a.familyMemberId?.trim()))
+                    .toList(),
+                nps: rawHub.nps,
+                npsAccounts: rawHub.npsAccounts
+                    .where((n) => !deletingIds.contains(n.familyMemberId?.trim()))
+                    .toList(),
+                familyMembers: rawHub.familyMembers
+                    .where((m) => !deletingIds.contains(m.id?.trim()))
+                    .toList(),
+              );
+        return _buildBodyContent(context, hub);
+      },
+    );
+  }
+
+  Widget _buildBodyContent(BuildContext context, AccountsHub hub) {
     final name = hub.identity?.name ?? hub.nps?.subscriberName;
     final pran = hub.identity?.pran ?? hub.nps?.pran;
     final hasLinked = (hub.portfolios.isNotEmpty) ||
@@ -720,28 +750,33 @@ class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
       ),
     );
     if (ok != true || !context.mounted) return;
+    _deletingFamilyMemberIds.value = {..._deletingFamilyMemberIds.value, id};
+    if (_familyMemberId == id) {
+      setState(() => _familyMemberId = null);
+    }
+    if (_favoriteKey == id) {
+      await FavoritePersonaStore.instance.clear(widget.userId);
+      if (mounted) setState(() => _favoriteKey = null);
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name removed')),
+      );
+    }
     try {
       final client = await ref.read(portfolioApiClientProvider.future);
       await deleteFamilyMember(client: client, familyMemberId: id);
-      if (_familyMemberId == id) {
-        setState(() => _familyMemberId = null);
-      }
-      if (_favoriteKey == id) {
-        await FavoritePersonaStore.instance.clear(widget.userId);
-        if (mounted) setState(() => _favoriteKey = null);
-      }
-      ref.invalidate(accountsHubProvider(widget.userId));
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Family member deleted')),
-        );
-      }
+      PortfolioDataRefresh.instance.notifyImported();
+      await ref.refresh(accountsHubProvider(widget.userId).future);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not delete: $e')),
         );
       }
+    } finally {
+      _deletingFamilyMemberIds.value =
+          _deletingFamilyMemberIds.value.where((e) => e != id).toSet();
     }
   }
 }
@@ -861,21 +896,26 @@ class _UsersFamilyPanel extends ConsumerWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
+    _deletingFamilyMemberIds.value = {..._deletingFamilyMemberIds.value, id};
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name removed')),
+      );
+    }
     try {
       final client = await ref.read(portfolioApiClientProvider.future);
       await deleteFamilyMember(client: client, familyMemberId: id);
-      await _refresh(ref);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Family member deleted')),
-        );
-      }
+      PortfolioDataRefresh.instance.notifyImported();
+      await ref.refresh(accountsHubProvider(userId).future);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not delete: $e')),
         );
       }
+    } finally {
+      _deletingFamilyMemberIds.value =
+          _deletingFamilyMemberIds.value.where((e) => e != id).toSet();
     }
   }
 

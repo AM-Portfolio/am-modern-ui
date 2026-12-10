@@ -14,6 +14,7 @@ class StatementImportTracker {
     waitForChange: apiProvider.waitForPortfolioImportChange,
   );
   static const _trackingWindow = Duration(minutes: 15);
+  static const _notFoundWindow = Duration(seconds: 45);
 
   final Future<Map<String, dynamic>?> Function(String importId) readStatus;
   final Future<void> Function(String importId)? waitForChange;
@@ -85,6 +86,7 @@ class StatementImportTracker {
   }
 
   Future<bool> _poll(String id, DateTime started) async {
+    var seenProgress = false;
     while (_id == id && DateTime.now().difference(started) < _trackingWindow) {
       Map<String, dynamic>? status;
       try {
@@ -94,6 +96,7 @@ class StatementImportTracker {
       }
       if (_id != id) return false;
       if (status != null) {
+        seenProgress = true;
         if (status['status'] == 'READY' &&
             status['stage'] == 'HOLDINGS_READY') {
           await _complete(id,
@@ -116,6 +119,16 @@ class StatementImportTracker {
         );
       }
       if (_id != id) return false;
+      if (!seenProgress &&
+          DateTime.now().difference(started) >= _notFoundWindow) {
+        await _complete(
+          id,
+          ready: false,
+          message:
+              'We could not confirm the import. Check Recent imports before trying again.',
+        );
+        return false;
+      }
       final wait = waitForChange;
       if (wait != null) {
         try {
