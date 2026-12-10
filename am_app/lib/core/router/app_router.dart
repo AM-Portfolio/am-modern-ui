@@ -280,14 +280,9 @@ GoRouter createAppRouter({
       ),
       ShellRoute(
         builder: (context, state, child) {
-          final onPortfolio = state.uri.path.startsWith('${AppRoutes.portfolio}/');
-          return AppShell(
-            child: onPortfolio
-                ? dashboard.DashboardPortfolioRefreshBinder(
-                    userId: _userId(context),
-                    child: child,
-                  )
-                : child,
+          return dashboard.DashboardPortfolioRefreshBinder(
+            userId: _userId(context),
+            child: AppShell(child: child),
           );
         },
         routes: [
@@ -297,9 +292,7 @@ GoRouter createAppRouter({
               final userId = _userId(context);
               final authState = context.read<AuthCubit>().state;
               final user = authState is Authenticated ? authState.user : null;
-              return dashboard.DashboardPortfolioRefreshBinder(
-                userId: userId,
-                child: dashboard.DashboardScreen(
+              return dashboard.DashboardScreen(
                 userId: userId,
                 // Same avatar as Profile & Settings (chosen photo or preset,
                 // else the sign-in picture, else initials).
@@ -325,7 +318,6 @@ GoRouter createAppRouter({
                         context.go(AppRoutes.docIntelPath('mailbox')),
                   );
                 },
-                ),
               );
             },
           ),
@@ -333,14 +325,11 @@ GoRouter createAppRouter({
             path: AppRoutes.users,
             builder: (context, state) {
               final userId = _userId(context);
-              return dashboard.DashboardPortfolioRefreshBinder(
+              return dashboard.DashboardUsersPage(
                 userId: userId,
-                child: dashboard.DashboardUsersPage(
-                  userId: userId,
-                  onOpenDocIntel: () =>
-                      context.go(AppRoutes.docIntelPath('mailbox')),
-                  onBack: () => context.go(AppRoutes.dashboard),
-                ),
+                onOpenDocIntel: () =>
+                    context.go(AppRoutes.docIntelPath('mailbox')),
+                onBack: () => context.go(AppRoutes.dashboard),
               );
             },
           ),
