@@ -36,7 +36,6 @@ class PaperWalletPane extends StatelessWidget {
           }
           return LayoutBuilder(
             builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 520;
               final items = [
                 _WalletCard(
                   label: 'Available',
@@ -49,21 +48,13 @@ class PaperWalletPane extends StatelessWidget {
                   accent: ModuleColors.market,
                 ),
               ];
-              if (wide) {
-                return Row(
-                  children: [
-                    for (var i = 0; i < items.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 12),
-                      Expanded(child: items[i]),
-                    ],
-                  ],
-                );
-              }
-              return Column(
+              // Keep both balances visible on mobile; values scale down
+              // inside each card instead of forcing a vertical stack.
+              return Row(
                 children: [
                   for (var i = 0; i < items.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 12),
-                    items[i],
+                    if (i > 0) const SizedBox(width: 12),
+                    Expanded(child: items[i]),
                   ],
                 ],
               );
@@ -152,12 +143,18 @@ class _WalletCard extends StatelessWidget {
                 ),
           ),
           const SizedBox(height: 8),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: accent,
-                  fontWeight: FontWeight.w700,
-                ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              softWrap: false,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
           ),
         ],
       ),

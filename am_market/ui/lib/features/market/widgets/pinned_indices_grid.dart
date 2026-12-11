@@ -236,10 +236,10 @@ class _IndicesStripState extends State<_IndicesStrip>
 
   void _evaluateMarquee() {
     if (!mounted) return;
-    // Mobile cards should remain stable and user-scrollable. The desktop-only
-    // marquee was causing the first mobile card to appear left-clipped.
-    if (!widget.desktop ||
-        _reduceMotion ||
+    // The cards are horizontally scrollable on every surface. Keep the
+    // marquee independent from sparkline loading: mobile hides sparklines but
+    // still needs the same rolling index strip as web.
+    if (_reduceMotion ||
         _baseCount == 0 ||
         !_controller.hasClients) {
       _stopTicker();
@@ -337,7 +337,9 @@ class _IndicesStripState extends State<_IndicesStrip>
     if (notification is ScrollStartNotification &&
         (widget.desktop || notification.dragDetails != null)) {
       _pauseInteraction();
-    } else if (widget.desktop && notification is ScrollEndNotification) {
+    } else if (notification is ScrollEndNotification) {
+      // Mobile drag-start pauses the ticker too; resume after the same idle
+      // window as desktop so the marquee cannot remain permanently stopped.
       _scheduleResume();
     }
     return false;

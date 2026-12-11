@@ -4,7 +4,6 @@ import 'package:am_market_ui/features/f_o/presentation/widgets/futures_contract_
 import 'package:am_market_ui/features/f_o/presentation/widgets/futures_contracts_table_widget.dart';
 import 'package:am_market_ui/features/f_o/presentation/widgets/futures_market_depth_metrics_card.dart';
 import 'package:am_market_ui/features/f_o/presentation/widgets/futures_open_interest_card.dart';
-import 'package:am_market_ui/features/f_o/presentation/widgets/futures_price_chart_widget.dart';
 import 'package:am_market_ui/features/f_o/presentation/widgets/futures_selected_contract_card.dart';
 import 'package:am_market_ui/features/f_o/providers/futures_provider.dart';
 import 'package:am_market_ui/features/f_o/providers/fo_provider.dart';
@@ -111,7 +110,11 @@ class FuturesView extends ConsumerWidget {
                             activeSymbol: activeSymbol,
                           ),
                           const SizedBox(height: 16),
-                          const FuturesPriceChartWidget(),
+                          // The futures price chart is intentionally hidden:
+                          // its provisional series was misleading. Reuse the
+                          // freed chart-sized column for the data-backed OI
+                          // widget instead.
+                          const FuturesOpenInterestCard(),
                         ],
                       ),
                     ),
@@ -129,8 +132,6 @@ class FuturesView extends ConsumerWidget {
                               Expanded(child: FuturesContractDetailsCard()),
                             ],
                           ),
-                          SizedBox(height: 16),
-                          FuturesOpenInterestCard(),
                           SizedBox(height: 16),
                           FuturesMarketDepthMetricsCard(),
                         ],
@@ -154,8 +155,6 @@ class FuturesView extends ConsumerWidget {
                   const SizedBox(height: 12),
                   const FuturesContractDetailsCard(
                       mobileInformationLayout: true),
-                  const SizedBox(height: 16),
-                  const FuturesPriceChartWidget(),
                   const SizedBox(height: 16),
                   const FuturesOpenInterestCard(),
                   const SizedBox(height: 16),
