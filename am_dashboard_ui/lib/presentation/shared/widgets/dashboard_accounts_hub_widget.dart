@@ -172,12 +172,30 @@ class _DashboardUsersHubWidgetState
             scopeTotal: scopeTotal,
           );
 
+          final selectedMemberName = (familyMemberId != null &&
+                  familyMemberId != FavoritePersonaStore.kAll)
+              ? familyMembers
+                  .where((m) => m.id?.trim() == familyMemberId.trim())
+                  .map((m) => m.name?.trim() ?? '')
+                  .firstWhere((n) => n.isNotEmpty, orElse: () => '')
+              : '';
+          final headerUsername = selectedMemberName.isNotEmpty
+              ? selectedMemberName
+              : (hub.identity?.name?.trim().isNotEmpty == true
+                  ? hub.identity!.name!.trim()
+                  : (personaNps?.subscriberName?.trim().isNotEmpty == true
+                      ? personaNps!.subscriberName!.trim()
+                      : (hub.identity?.email?.trim().isNotEmpty == true
+                          ? hub.identity!.email!.trim()
+                          : 'You')));
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _CompactHeader(
                 identity: hub.identity,
                 nps: personaNps,
+                displayName: headerUsername,
                 onOpenUsers: widget.onOpenUsers,
                 tabs: _CompactFilterRow(
                   selected: _primary,
@@ -707,19 +725,21 @@ class _CompactHeader extends StatelessWidget {
     required this.tabs,
     this.identity,
     this.nps,
+    this.displayName,
   });
 
   final AccountsIdentity? identity;
   final NpsMetaRow? nps;
+  final String? displayName;
   final VoidCallback? onOpenUsers;
   final Widget tabs;
 
   @override
   Widget build(BuildContext context) {
-    final rawName = identity?.name ?? nps?.subscriberName;
+    final rawName = displayName ?? identity?.name ?? nps?.subscriberName ?? identity?.email;
     final name = () {
       final n = rawName?.trim() ?? '';
-      if (n.isEmpty) return '—';
+      if (n.isEmpty) return 'You';
       if (!n.contains(' ') && n.length <= 12) return n.toUpperCase();
       return n;
     }();
@@ -1104,31 +1124,15 @@ class _MappedAccountCard extends StatelessWidget {
   final _MappedItem item;
   final VoidCallback onTap;
 
-  Color _tint(BuildContext context) {
-    final seed = item.tintSeed.toUpperCase();
-    if (seed.contains('GROWW')) return context.colors.statusSuccess;
-    if (seed.contains('ZERODHA')) return context.colors.statusError;
-    if (seed.contains('ANGEL')) return ModuleColors.dashboard;
-    if (item.kind == _MappedKind.nps) return ModuleColors.dashboard;
-    final hash = seed.codeUnits.fold<int>(0, (a, b) => a + b);
-    final palette = [
-      context.colors.statusSuccess,
-      context.colors.statusError,
-      ModuleColors.dashboard,
-      context.colors.statusWarning,
-    ];
-    return palette[hash % palette.length];
-  }
-
   @override
   Widget build(BuildContext context) {
     final accent = ModuleColors.dashboard;
-    final tint = _tint(context);
+    final tint = accent;
     final muted = context.colors.textSecondary;
     final active = item.status.toLowerCase().contains('active');
 
     return Material(
-      color: Theme.of(context).colorScheme.surface,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AppRadii.sm),
       child: InkWell(
         onTap: onTap,
@@ -1140,13 +1144,6 @@ class _MappedAccountCard extends StatelessWidget {
             border: Border.all(
               color: context.colors.border.withValues(alpha: 0.4),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: tint.withValues(alpha: 0.14),
-                blurRadius: 12,
-                offset: const Offset(6, 8),
-              ),
-            ],
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -1156,14 +1153,11 @@ class _MappedAccountCard extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: tint.withValues(alpha: 0.2),
+                  color: tint.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: tint.withValues(alpha: 0.25),
-                      blurRadius: 8,
-                    ),
-                  ],
+                  border: Border.all(
+                    color: tint.withValues(alpha: 0.22),
+                  ),
                 ),
                 child: Text(
                   item.letter,
