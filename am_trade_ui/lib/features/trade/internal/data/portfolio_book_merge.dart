@@ -39,6 +39,14 @@ List<TradePortfolioDto> parsePortfolioServiceBooks(dynamic data) {
     final id = (map['portfolioId'] ?? map['id'])?.toString() ?? '';
     if (id.isEmpty || id == 'all') continue;
     final name = (map['portfolioName'] ?? map['name'])?.toString() ?? id;
+    // The portfolio service knows about live holdings even when no Trade row
+    // exists for that source. Suppress an explicitly empty non-Demo shell, while
+    // keeping rows from older API responses where hasHoldings is absent.
+    if (map['hasHoldings'] == false &&
+        kind != 'DEMO' &&
+        !_isDemoBookName(name)) {
+      continue;
+    }
     books.add(
       TradePortfolioDto(
         portfolioId: id,
@@ -117,9 +125,18 @@ TradePortfolioListDto mergePortfolioBooks(
   }
 
   final seen = tradeRows.map((book) => book.portfolioId).toSet();
+  // Imported portfolio events can be remapped to an existing Trade ID by the
+  // Trade consumer while am-portfolio still exposes the source ID. The Trade
+  // row is authoritative for that cross-service same-name collision.
+  final tradeNames = tradeRows
+      .map((book) => _normalizedBookName(book.name))
+      .where((name) => name.isNotEmpty)
+      .toSet();
   final added = [
     for (final book in books)
-      if (seen.add(book.portfolioId)) book,
+      if (seen.add(book.portfolioId) &&
+          !tradeNames.contains(_normalizedBookName(book.name)))
+        book,
   ];
   if (added.isEmpty && identical(tradeRows, trade.portfolios)) return trade;
   final portfolios = [...tradeRows, ...added];
@@ -128,3 +145,6 @@ TradePortfolioListDto mergePortfolioBooks(
     totalCount: portfolios.length,
   );
 }
+
+String _normalizedBookName(String? name) =>
+    (name ?? '').trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
