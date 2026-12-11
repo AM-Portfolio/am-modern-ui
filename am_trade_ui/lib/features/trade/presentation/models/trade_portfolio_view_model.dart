@@ -94,9 +94,10 @@ class TradePortfolioViewModel {
       : '₹${currentUnrealizedPnl.toStringAsFixed(2)}';
   String get displayGainLossPercentage => isLiveSummaryLoading
       ? '…'
-      : '${totalGainLossPercentage.toStringAsFixed(2)}%';
+      : '${(hasOpenHoldings ? totalGainLossPercentage : 0.0).toStringAsFixed(2)}%';
   String get displayHoldingsCount => '$holdingsCount holdings';
-  bool get isProfit => totalGainLoss >= 0;
+  bool get isProfit =>
+      (hasOpenHoldings ? totalGainLoss : (netProfitLoss ?? totalGainLoss)) > 0;
   String get displayLivePnl =>
       hasOpenHoldings ? displayGainLoss : 'No open trades/holdings';
 

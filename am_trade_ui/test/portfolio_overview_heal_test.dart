@@ -97,6 +97,22 @@ void main() {
       expect(dto.winRate, closeTo(0.6776, 0.00001));
     });
 
+    test('closed losing book uses realized result for profitability', () {
+      const card = TradePortfolioViewModel(
+        id: 'closed-loss',
+        name: 'Closed loss',
+        totalValue: 0,
+        totalGainLoss: 0,
+        totalGainLossPercentage: 8.5,
+        totalTrades: 4,
+        netProfitLoss: -1200,
+        openPositions: 0,
+      );
+
+      expect(card.isProfit, isFalse);
+      expect(card.displayGainLossPercentage, '0.00%');
+    });
+
     test(
         'live zero replaces stale realized value when there are no open holdings',
         () {
@@ -171,6 +187,7 @@ void main() {
         totalTrades: 10,
         totalGainLoss: 0,
         winRate: 0,
+        openPositions: 1,
       );
       expect(needsPortfolioCardHeal(card), isTrue);
     });
@@ -184,6 +201,19 @@ void main() {
         losingTrades: 3,
         winRate: 0,
         totalGainLoss: -300,
+      );
+      expect(needsPortfolioCardHeal(card), isFalse);
+    });
+
+    test('false for closed history even when current value and P&L are zero',
+        () {
+      const card = TradePortfolioViewModel(
+        id: 'closed-zero',
+        name: 'Closed history',
+        totalValue: 0,
+        totalGainLoss: 0,
+        totalTrades: 10,
+        openPositions: 0,
       );
       expect(needsPortfolioCardHeal(card), isFalse);
     });

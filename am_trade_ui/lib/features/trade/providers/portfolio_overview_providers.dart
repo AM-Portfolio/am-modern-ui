@@ -84,7 +84,8 @@ Future<TradePortfolioViewModel> _loadLivePortfolio(
         // Do not hold the portfolio discovery screen for a slow downstream
         // summary service; the realized card remains usable as a fallback.
         .timeout(const Duration(seconds: 5));
-    if (summary != null) return mergeTradePortfolioWithLiveSummary(card, summary);
+    if (summary != null)
+      return mergeTradePortfolioWithLiveSummary(card, summary);
   } catch (_) {
     // Try the separate holdings read when the summary call fails.
   }
@@ -92,7 +93,8 @@ Future<TradePortfolioViewModel> _loadLivePortfolio(
     try {
       final source = await ref.read(portfolioOverviewDataSourceProvider.future);
       if (!ref.mounted) return card;
-      final overlays = await source.getHoldingDayOverlays(card.id)
+      final overlays = await source
+          .getHoldingDayOverlays(card.id)
           .timeout(const Duration(seconds: 4));
       return healLivePnlFromHoldingOverlays(card, overlays);
     } catch (_) {
@@ -110,6 +112,9 @@ Future<TradePortfolioViewModel> _loadLivePortfolio(
 /// Broker demat books often have [TradePortfolioViewModel.totalTrades] == 0 —
 /// do **not** require trades>0 or we skip Live P&L/1D after value alone heals.
 bool needsPortfolioCardHeal(TradePortfolioViewModel p) {
+  // Closed trade books have no live holdings to heal. Avoid extra summary and
+  // overlay requests for a realized-only card.
+  if (p.hasTradeHistory && !p.hasOpenHoldings) return false;
   if (p.totalValue <= 0) return true;
   if (p.totalGainLoss == 0) return true;
   // A closed-trade 0% is a measurement, not a gap; only a book with no closed
