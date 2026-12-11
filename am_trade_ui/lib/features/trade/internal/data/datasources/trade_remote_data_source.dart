@@ -193,7 +193,9 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
                   // Only copy non-null values from metrics to avoid overwriting
                   // top-level fields (e.g., totalValue) with explicit nulls.
                   metrics.forEach((key, value) {
-                    if (value != null) {
+                    // DTO normalizes the backend percentage-point value (67.76)
+                    // to a ratio. Do not shadow that conversion with a flat copy.
+                    if (value != null && key != 'winRate') {
                       enriched[key] = value;
                     }
                   });

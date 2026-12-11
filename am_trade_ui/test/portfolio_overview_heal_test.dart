@@ -88,6 +88,8 @@ void main() {
         'portfolioId': 'closed',
         'name': 'Closed history',
         'currentCapital': 5000,
+        // A caller may already have flattened this percentage-point metric.
+        'winRate': 67.76,
         'metrics': {'totalValue': 0, 'winRate': 67.76},
       });
 

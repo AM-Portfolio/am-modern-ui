@@ -41,7 +41,9 @@ class TradePortfolioDto {
       // Trade portfolio metrics return percent points. The card uses a ratio.
       final winRatePercent = metrics['winRate'];
       if (winRatePercent is num) {
-        modifiedJson['winRate'] ??= winRatePercent / 100;
+        // Nested metrics are authoritative and use percent points; always
+        // normalize them even if a caller flattened winRate onto the root.
+        modifiedJson['winRate'] = winRatePercent / 100;
       }
       modifiedJson['winningTrades'] ??= metrics['winningTrades'];
       modifiedJson['losingTrades'] ??= metrics['losingTrades'];

@@ -680,7 +680,9 @@ class TradeRepositoryImpl implements TradeRepository {
             final metrics = json['metrics'];
             if (metrics is Map<String, dynamic>) {
               metrics.forEach((key, value) {
-                if (value != null) {
+                // TradePortfolioDto converts metrics.winRate from percent points
+                // to a ratio; preserve the nested value so it can do that.
+                if (value != null && key != 'winRate') {
                   enriched[key] = value;
                 }
               });
