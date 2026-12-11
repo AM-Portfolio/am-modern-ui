@@ -78,16 +78,25 @@ class TradePortfolioViewModel {
 
   /// Computed properties for UI
   String get displayName => name;
-  String get displayValue =>
-      isLiveSummaryLoading ? '…' : '₹${totalValue.toStringAsFixed(2)}';
-  String get displayGainLoss =>
-      isLiveSummaryLoading ? '…' : '₹${totalGainLoss.toStringAsFixed(2)}';
+  bool get hasTradeHistory => totalTrades > 0;
+  bool get hasOpenHoldings => hasTradeHistory
+      ? openPositions > 0
+      : openPositions > 0 || holdingsCount > 0;
+  double get currentPortfolioValue =>
+      hasTradeHistory && !hasOpenHoldings ? 0 : totalValue;
+  double get currentUnrealizedPnl => hasOpenHoldings ? totalGainLoss : 0;
+
+  String get displayValue => isLiveSummaryLoading
+      ? '…'
+      : '₹${currentPortfolioValue.toStringAsFixed(2)}';
+  String get displayGainLoss => isLiveSummaryLoading
+      ? '…'
+      : '₹${currentUnrealizedPnl.toStringAsFixed(2)}';
   String get displayGainLossPercentage => isLiveSummaryLoading
       ? '…'
       : '${totalGainLossPercentage.toStringAsFixed(2)}%';
   String get displayHoldingsCount => '$holdingsCount holdings';
   bool get isProfit => totalGainLoss >= 0;
-  bool get hasOpenHoldings => openPositions > 0 || holdingsCount > 0;
   String get displayLivePnl =>
       hasOpenHoldings ? displayGainLoss : 'No open trades/holdings';
 

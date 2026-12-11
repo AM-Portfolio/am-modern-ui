@@ -126,9 +126,11 @@ bool _hasClosedTrades(TradePortfolioViewModel p) =>
 /// Merges a realized TradePortfolioViewModel with an optional live summary.
 ///
 /// **Rules:**
-/// - `totalValue`: positive live value wins; a live **0** must not clobber a
-///    positive trade ledger value when the book still has trades/open positions
-///    (unknown-cost demat books often get a zero am-portfolio overlay).
+/// - For a book with a trade ledger, Trade's open-position count is authoritative.
+///   Portfolio's asset snapshot can contain stale/closed rows and must not make
+///   a fully closed trade book look like current capital.
+/// - For a portfolio-only book, Portfolio's current asset count/value remains
+///   the source of truth.
 /// - `totalGainLoss` / `%`: same positive-prefer rule.
 /// - `netProfitLoss`: ALWAYS kept from trade (realized).
 /// - `winRate`: (winningTrades + gainersCount) / (totalTrades + totalAssets)
@@ -153,10 +155,13 @@ TradePortfolioViewModel mergeTradePortfolioWithLiveSummary(
     overallWinRate = liveSummary.gainersCount! / liveSummary.totalAssets!;
   }
 
-  final hasOpenBook =
-      realized.openPositions > 0 || (liveSummary.totalAssets ?? 0) > 0;
-  final confirmedEmptyBook =
-      realized.openPositions <= 0 && liveSummary.totalAssets == 0;
+  final hasTradeLedger = realized.totalTrades > 0;
+  final hasOpenBook = hasTradeLedger
+      ? realized.openPositions > 0
+      : realized.openPositions > 0 || (liveSummary.totalAssets ?? 0) > 0;
+  final confirmedEmptyBook = hasTradeLedger
+      ? realized.openPositions <= 0
+      : liveSummary.totalAssets == 0;
 
   // Do not let a flat overall 0 mask a non-zero 1D move (mail books often
   // persist totalGainLoss=0 while todayGainLoss is real).
@@ -193,9 +198,11 @@ TradePortfolioViewModel mergeTradePortfolioWithLiveSummary(
             hasOpenBook: hasOpenBook,
           ),
     winRate: overallWinRate,
-    holdingsCount: (assets != null && assets > 0)
-        ? assets
-        : (realized.holdingsCount > 0 ? realized.holdingsCount : null),
+    holdingsCount: confirmedEmptyBook
+        ? 0
+        : (assets != null && assets > 0)
+            ? assets
+            : (realized.holdingsCount > 0 ? realized.holdingsCount : null),
   );
 }
 

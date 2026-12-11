@@ -132,7 +132,7 @@ class _TradePortfolioDiscoveryTemplateState
     filtered.sort((a, b) {
       switch (_sortBy) {
         case 'value':
-          return b.totalValue.compareTo(a.totalValue);
+          return b.currentPortfolioValue.compareTo(a.currentPortfolioValue);
         case 'performance':
           return b.totalGainLossPercentage.compareTo(a.totalGainLossPercentage);
         case 'name':
@@ -202,16 +202,16 @@ class _TradePortfolioDiscoveryTemplateState
   Widget _buildHeaderSection(BuildContext context) {
     final liveSummaryPending =
         widget.portfolios.any((p) => p.isLiveSummaryLoading);
-    final totalValue =
-        widget.portfolios.fold<double>(0.0, (sum, p) => sum + p.totalValue);
+    final totalValue = widget.portfolios
+        .fold<double>(0.0, (sum, p) => sum + p.currentPortfolioValue);
     final profitableCount = widget.portfolios.where((p) => p.isProfit).length;
     final totalTrades =
         widget.portfolios.fold<int>(0, (sum, p) => sum + p.totalTrades);
     final hasClosedBooks = widget.portfolios.any((p) => p.hasClosedTradeSignal);
     final totalNetProfitLoss = widget.portfolios
         .fold<double>(0.0, (sum, p) => sum + (p.netProfitLoss ?? 0.0));
-    final totalUnrealizedPnL =
-        widget.portfolios.fold<double>(0.0, (sum, p) => sum + p.totalGainLoss);
+    final totalUnrealizedPnL = widget.portfolios
+        .fold<double>(0.0, (sum, p) => sum + p.currentUnrealizedPnl);
     // Ribbon "Closed Win Rate" only averages books with closed trades.
     // Card Win Rate may still show live winners % via enrichment.
     final closedBooks =
