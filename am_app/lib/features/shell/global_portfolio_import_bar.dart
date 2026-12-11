@@ -19,8 +19,7 @@ class _GlobalPortfolioImportBarState extends State<GlobalPortfolioImportBar>
     with SingleTickerProviderStateMixin {
   late final AnimationController _flight;
   Timer? _hideReadyTimer;
-  Timer? _tickerTimer;
-  int _tickerIndex = 0;
+  Timer? _elapsedTimer;
 
   @override
   void initState() {
@@ -29,11 +28,10 @@ class _GlobalPortfolioImportBarState extends State<GlobalPortfolioImportBar>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     )..repeat();
-    _tickerTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) {
+    _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      final refresh = common.PortfolioDataRefresh.instance;
-      if (refresh.importActive) {
-        setState(() => _tickerIndex++);
+      if (common.PortfolioDataRefresh.instance.importActive) {
+        setState(() {});
       }
     });
   }
@@ -41,9 +39,22 @@ class _GlobalPortfolioImportBarState extends State<GlobalPortfolioImportBar>
   @override
   void dispose() {
     _hideReadyTimer?.cancel();
-    _tickerTimer?.cancel();
+    _elapsedTimer?.cancel();
     _flight.dispose();
     super.dispose();
+  }
+
+  String _elapsedLabel(common.PortfolioDataRefresh refresh) {
+    final start = refresh.importStartedAt;
+    if (start == null) return '';
+    final end = refresh.importActive
+        ? DateTime.now()
+        : (refresh.importFinishedAt ?? DateTime.now());
+    final secs = end.difference(start).inSeconds.clamp(0, 35999);
+    if (secs < 60) return '${secs}s';
+    final mins = secs ~/ 60;
+    final rem = secs % 60;
+    return '${mins}m ${rem.toString().padLeft(2, '0')}s';
   }
 
   bool _isRecentReady(common.PortfolioDataRefresh refresh) {
@@ -66,24 +77,17 @@ class _GlobalPortfolioImportBarState extends State<GlobalPortfolioImportBar>
     required String stage,
     required int completed,
     required int expected,
-    required String customMessage,
   }) {
-    if (ready) return 'Synced to Asrax DB';
+    if (ready) {
+      return expected > 0
+          ? 'Synced $expected portfolios'
+          : 'Synced to Asrax DB';
+    }
     if (stage == 'PARSING' || expected <= 0) {
-      const parsingSteps = [
-        'Reading statement…',
-        'Extracting accounts…',
-        'Analyzing holdings…',
-      ];
-      return parsingSteps[_tickerIndex % parsingSteps.length];
+      return 'Reading statement…';
     }
     final current = (completed + 1).clamp(1, expected);
-    final savingSteps = [
-      'Syncing $current of $expected…',
-      'Updating holdings…',
-      'Refreshing analytics…',
-    ];
-    return savingSteps[_tickerIndex % savingSteps.length];
+    return 'Syncing $current of $expected…';
   }
 
   @override
@@ -113,11 +117,15 @@ class _GlobalPortfolioImportBarState extends State<GlobalPortfolioImportBar>
           stage: refresh.importStage,
           completed: completed,
           expected: expected,
-          customMessage: refresh.importMessage,
         );
+        final elapsed = _elapsedLabel(refresh);
         final countLabel = ready
-            ? 'Done'
-            : (expected > 0 ? '$completed/$expected' : 'Live');
+            ? (elapsed.isNotEmpty ? 'Done · $elapsed' : 'Done')
+            : (expected > 0
+                ? (elapsed.isNotEmpty
+                    ? '$completed/$expected · $elapsed'
+                    : '$completed/$expected')
+                : (elapsed.isNotEmpty ? elapsed : 'Live'));
 
         return AnimatedSize(
           duration:

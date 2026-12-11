@@ -359,9 +359,11 @@ class DashboardPortfolioSelector extends ConsumerWidget {
       hub,
     );
 
+    final deleted = PortfolioDataRefresh.instance.deletedFamilyMemberIds;
     final members = <({String id, String name})>[
       for (final m in hub?.familyMembers ?? const <FamilyMemberRow>[])
-        if ((m.id?.trim().isNotEmpty ?? false))
+        if ((m.id?.trim().isNotEmpty ?? false) &&
+            !deleted.contains(m.id!.trim()))
           (
             id: m.id!.trim(),
             name: (m.name?.trim().isNotEmpty ?? false)

@@ -86,6 +86,7 @@ class _GlobalPortfolioWrapperState
 
   bool _isInit = true;
   int _importGeneration = PortfolioDataRefresh.instance.generation;
+  int _deleteRevision = PortfolioDataRefresh.instance.deleteRevision;
 
   @override
   void initState() {
@@ -101,9 +102,12 @@ class _GlobalPortfolioWrapperState
 
   void _onHoldingsImported() {
     if (!mounted) return;
-    final generation = PortfolioDataRefresh.instance.generation;
-    if (_importGeneration == generation) return;
+    final progress = PortfolioDataRefresh.instance;
+    final generation = progress.generation;
+    final delRev = progress.deleteRevision;
+    if (_importGeneration == generation && _deleteRevision == delRev) return;
     _importGeneration = generation;
+    _deleteRevision = delRev;
     final cubit = _readPortfolioCubit();
     if (cubit == null) return;
     final notifiedId = PortfolioDataRefresh.instance.lastPortfolioId;
@@ -133,6 +137,13 @@ class _GlobalPortfolioWrapperState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final progress = PortfolioDataRefresh.instance;
+    if (_importGeneration != progress.generation ||
+        _deleteRevision != progress.deleteRevision) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onHoldingsImported();
+      });
+    }
     if (_isInit) {
       _isInit = false;
       final inheritedId = context.selectedPortfolioId;

@@ -280,8 +280,13 @@ GoRouter createAppRouter({
       ),
       ShellRoute(
         builder: (context, state, child) {
+          final authState = context.watch<AuthCubit>().state;
+          final userId =
+              authState is Authenticated && authState.user.id.isNotEmpty
+                  ? authState.user.id
+                  : 'anonymous';
           return dashboard.DashboardPortfolioRefreshBinder(
-            userId: _userId(context),
+            userId: userId,
             child: AppShell(child: child),
           );
         },

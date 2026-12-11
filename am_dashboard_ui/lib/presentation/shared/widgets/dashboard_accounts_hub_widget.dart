@@ -96,9 +96,15 @@ class _DashboardUsersHubWidgetState
             ),
           ],
         ),
-        data: (hub) {
-          final personaDemat =
-              _filteredDematByFamily(hub.dematAccounts, familyMemberId);
+        data: (rawHub) {
+          return ListenableBuilder(
+            listenable: PortfolioDataRefresh.instance,
+            builder: (context, _) {
+              final hub = rawHub.withoutDeletedFamilyMembers(
+                PortfolioDataRefresh.instance.deletedFamilyMemberIds,
+              );
+              final personaDemat =
+                  _filteredDematByFamily(hub.dematAccounts, familyMemberId);
           final personaBooks = hub.portfolios
               .where((p) => _matchesPersona(p.familyMemberId, familyMemberId))
               .toList();
@@ -267,6 +273,8 @@ class _DashboardUsersHubWidgetState
                 ),
               ],
             ],
+          );
+            },
           );
         },
       ),
