@@ -46,6 +46,33 @@ void main() {
       .setMockMethodCallHandler(storageChannel, (call) async => null);
   ServiceRegistry.initialize();
 
+  test('Portfolio 204 switches to Trade-only cleanup and surfaces a 500 once',
+      () async {
+    final requests = <http.Request>[];
+    const id = 'bfb9e838-1eb0-49b7-822e-7378c2eb5899';
+    final client = ApiClient(
+      baseUrl: 'https://example.test',
+      client: MockClient((request) async {
+        requests.add(request);
+        return requests.length == 1
+            ? http.Response('', 204)
+            : http.Response('{}', 500);
+      }),
+    );
+    final dataSource = PortfolioRemoteDataSourceImpl(apiClient: client);
+
+    await expectLater(
+      dataSource.deletePortfolio(id, deleteTrades: true),
+      throwsA(
+        predicate((error) => error.toString().contains('Trade cleanup failed')),
+      ),
+    );
+    expect(requests, hasLength(2));
+    expect(requests.first.url.path, endsWith('/v1/portfolios/$id'));
+    expect(requests.last.url.path, endsWith('/v1/portfolios/$id/trade-records'));
+    expect(requests.last.url.queryParameters['deleteTrades'], 'true');
+  });
+
   test('legacy portfolio IDs go straight to Trade for deletion', () async {
     final requests = <http.Request>[];
     final client = ApiClient(
@@ -64,6 +91,29 @@ void main() {
     expect(request.url.pathSegments.last, 'portfolios');
     expect(request.url.queryParameters['portfolioId'], '2 sources + 100%');
     expect(request.url.queryParameters['deleteTrades'], 'true');
+  });
+
+  test('retry after a Portfolio 404 still cleans up Trade and checks the list',
+      () async {
+    final requests = <http.Request>[];
+    const id = 'bfb9e838-1eb0-49b7-822e-7378c2eb5899';
+    final client = ApiClient(
+      baseUrl: 'https://example.test',
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') return http.Response('[]', 200);
+        return requests.length == 1
+            ? http.Response('{}', 404)
+            : http.Response('', 204);
+      }),
+    );
+    final dataSource = PortfolioRemoteDataSourceImpl(apiClient: client);
+
+    await dataSource.deletePortfolio(id, deleteTrades: true);
+
+    expect(requests, hasLength(3));
+    expect(requests[1].url.path, endsWith('/v1/portfolios/$id/trade-records'));
+    expect(requests[2].url.path, endsWith('/v1/portfolios/list'));
   });
 
   test('casFoliosProvider skips network for aggregate/non-UUID portfolioIds',

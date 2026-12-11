@@ -235,8 +235,8 @@ class ApiClient {
   Future<T> _requestWithRetry<T>(
     Future<T> Function(int attempt) request, {
     bool retryOnTimeout = true,
+    int maxAttempts = 3,
   }) async {
-    const int maxRetries = 3;
     int attempt = 0;
 
     while (true) {
@@ -259,10 +259,10 @@ class ApiClient {
           shouldRetry = retryOnTimeout;
         }
 
-        if (!shouldRetry || attempt >= maxRetries) {
-          if (attempt >= maxRetries) {
+        if (!shouldRetry || attempt >= maxAttempts) {
+          if (attempt >= maxAttempts) {
             AppLogger.error(
-              '❌ Request failed after $maxRetries attempts',
+              '❌ Request failed after $maxAttempts attempts',
               tag: 'ApiClient',
               error: e,
             );
@@ -658,6 +658,7 @@ class ApiClient {
     body,
     bool requireAuth = true,
     Duration? timeout,
+    bool retry = true,
   }) async {
     final effectiveTimeout = timeout ?? defaultTimeout;
     return _requestWithRetry((attempt) async {
@@ -711,7 +712,12 @@ class ApiClient {
         }
         throw ApiException('Network error: ${e.toString()}');
       }
-    }, retryOnTimeout: false);
+    }, retryOnTimeout: false, maxAttempts: retry ? 3 : 1);
+  }
+
+  /// Allow the next GET to start a new request without cancelling existing callers.
+  void forgetInFlightGet(String endpoint) {
+    _inFlightGets.remove('GET:${_buildUri(endpoint)}');
   }
 
   /// Close the HTTP client

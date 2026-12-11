@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:am_trade_ui/features/trade/internal/data/datasources/trade_remote_data_source.dart';
+import 'package:am_trade_ui/features/trade/internal/data/dtos/trade_portfolio_dto.dart';
 import 'package:am_trade_ui/features/trade/internal/data/repositories/trade_repository_impl.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_controller_entities.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/trade_holding.dart';
@@ -123,6 +124,21 @@ class _CapturingRemoteDataSource implements TradeRemoteDataSource {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _PendingPortfolioLists extends _CapturingRemoteDataSource {
+  final requests = <Completer<TradePortfolioListDto>>[];
+  bool forgotInFlight = false;
+
+  @override
+  Future<TradePortfolioListDto> getTradePortfolios() {
+    final request = Completer<TradePortfolioListDto>();
+    requests.add(request);
+    return request.future;
+  }
+
+  @override
+  void forgetInFlightPortfolioLists() => forgotInFlight = true;
+}
+
 TradeApiConfig _tradeConfig() => const TradeApiConfig(
       baseUrl: 'https://trade.test',
       portfolioListResource: '/v1/portfolio-summary/by-owner',
@@ -137,6 +153,30 @@ TradeApiConfig _tradeConfig() => const TradeApiConfig(
     );
 
 void main() {
+  test('a portfolio list started before deletion cannot restore its card',
+      () async {
+    final remote = _PendingPortfolioLists();
+    final repository = TradeRepositoryImpl(remoteDataSource: remote);
+    addTearDown(repository.dispose);
+    const staleList = TradePortfolioListDto(
+      portfolios: [TradePortfolioDto(portfolioId: 'deleted', name: 'Imported')],
+    );
+
+    final initial = repository.getTradePortfolios();
+    remote.requests[0].complete(staleList);
+    expect((await initial).portfolios.single.id, 'deleted');
+    final inFlight = repository.getTradePortfolios();
+
+    repository.removeCachedPortfolio('deleted');
+    final fresh = repository.getTradePortfolios();
+    remote.requests[2].complete(const TradePortfolioListDto(portfolios: []));
+    expect((await fresh).portfolios, isEmpty);
+    remote.requests[1].complete(staleList);
+
+    expect(remote.forgotInFlight, isTrue);
+    expect((await inFlight).portfolios, isEmpty);
+  });
+
   test(
     'getOpenTradeValuations caps concurrency across many batches under one 35s deadline, parses freshness, and preserves partial batches',
     () async {

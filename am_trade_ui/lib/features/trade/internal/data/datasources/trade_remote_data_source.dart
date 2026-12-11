@@ -18,6 +18,7 @@ import 'trade_mock_data_helper.dart';
 abstract class TradeRemoteDataSource {
   /// Get trade portfolios from remote API
   Future<TradePortfolioListDto> getTradePortfolios();
+  void forgetInFlightPortfolioLists();
 
   /// Get trade holdings from remote API
   Future<TradeHoldingsDto> getTradeHoldings(String portfolioId,
@@ -87,6 +88,21 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
   final ApiClient _apiClient;
   final TradeApiConfig _tradeConfig;
   final PortfolioApiConfig? _portfolioConfig;
+
+  String get _tradeListUri => withIncludePaper(
+        _buildUri(_tradeConfig.baseUrl, _tradeConfig.portfolioListResource),
+      );
+
+  @override
+  void forgetInFlightPortfolioLists() {
+    _apiClient.forgetInFlightGet(_tradeListUri);
+    final portfolio = _portfolioConfig;
+    if (portfolio != null && portfolio.baseUrl.isNotEmpty) {
+      _apiClient.forgetInFlightGet(
+        _buildUri(portfolio.baseUrl, '/v1/portfolios/list'),
+      );
+    }
+  }
 
   /// Only when config says so — never inject mock-pf-001 against dig/prod just because kDebugMode.
   final bool _useMockData;
@@ -164,12 +180,8 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
       // includePaper keeps PAPER books (Paper OMS test) so Calendar and Analysis
       // can use that trade id. Do not append userId: /by-owner/{id} is a
       // different fallback endpoint (single summary).
-      final fullUri = withIncludePaper(
-        _buildUri(_tradeConfig.baseUrl, _tradeConfig.portfolioListResource),
-      );
-
       final response = await _apiClient.get<TradePortfolioListDto>(
-        fullUri,
+        _tradeListUri,
         parser: (data) {
           if (data is List) {
             return TradePortfolioListDto(
