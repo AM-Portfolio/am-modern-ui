@@ -20,6 +20,9 @@ class _GlobalPortfolioImportBarState extends State<GlobalPortfolioImportBar>
   late final AnimationController _flight;
   Timer? _hideReadyTimer;
   Timer? _elapsedTimer;
+  DateTime? _trackedStart;
+  int _lastDurationSec = 10;
+  int _lastDisplayedRem = 10;
 
   @override
   void initState() {
@@ -44,17 +47,45 @@ class _GlobalPortfolioImportBarState extends State<GlobalPortfolioImportBar>
     super.dispose();
   }
 
-  String _elapsedLabel(common.PortfolioDataRefresh refresh) {
+  String _remainingLabel(common.PortfolioDataRefresh refresh, bool ready) {
     final start = refresh.importStartedAt;
     if (start == null) return '';
-    final end = refresh.importActive
-        ? DateTime.now()
-        : (refresh.importFinishedAt ?? DateTime.now());
-    final secs = end.difference(start).inSeconds.clamp(0, 35999);
-    if (secs < 60) return '${secs}s';
-    final mins = secs ~/ 60;
-    final rem = secs % 60;
-    return '${mins}m ${rem.toString().padLeft(2, '0')}s';
+    if (ready) {
+      final finished = refresh.importFinishedAt;
+      if (finished != null && _trackedStart == start) {
+        _lastDurationSec =
+            finished.difference(start).inSeconds.clamp(4, 90);
+        _trackedStart = null;
+      }
+      _lastDisplayedRem = 0;
+      return '0s';
+    }
+    if (_trackedStart != start) {
+      _trackedStart = start;
+      final expected = refresh.expectedPortfolios;
+      _lastDisplayedRem =
+          expected > 0 ? math.max(_lastDurationSec, expected * 2) : _lastDurationSec;
+    }
+    final elapsed = DateTime.now().difference(start).inSeconds.clamp(0, 35999);
+    final completed = refresh.completedPortfolios;
+    final expected = refresh.expectedPortfolios;
+    final int estimatedTotal;
+    if (completed > 0 && expected > 0) {
+      final paceTotal = (elapsed * expected / completed).ceil();
+      estimatedTotal = paceTotal.clamp(elapsed + 1, 120);
+    } else if (expected > 0) {
+      estimatedTotal = math.max(_lastDurationSec, expected * 2);
+    } else {
+      estimatedTotal = _lastDurationSec;
+    }
+    final rawRem = (estimatedTotal - elapsed).clamp(1, 120);
+    // Keep countdown strictly non-increasing (..., 3, 2, 1) until READY -> 0s.
+    final rem = math.min(_lastDisplayedRem, rawRem).clamp(1, 120);
+    _lastDisplayedRem = rem;
+    if (rem < 60) return '${rem}s';
+    final mins = rem ~/ 60;
+    final secs = rem % 60;
+    return '${mins}m ${secs.toString().padLeft(2, '0')}s';
   }
 
   bool _isRecentReady(common.PortfolioDataRefresh refresh) {
@@ -118,14 +149,14 @@ class _GlobalPortfolioImportBarState extends State<GlobalPortfolioImportBar>
           completed: completed,
           expected: expected,
         );
-        final elapsed = _elapsedLabel(refresh);
+        final remaining = _remainingLabel(refresh, ready);
         final countLabel = ready
-            ? (elapsed.isNotEmpty ? 'Done · $elapsed' : 'Done')
+            ? (remaining.isNotEmpty ? 'Done · $remaining' : 'Done')
             : (expected > 0
-                ? (elapsed.isNotEmpty
-                    ? '$completed/$expected · $elapsed'
+                ? (remaining.isNotEmpty
+                    ? '$completed/$expected · $remaining'
                     : '$completed/$expected')
-                : (elapsed.isNotEmpty ? elapsed : 'Live'));
+                : (remaining.isNotEmpty ? remaining : 'Live'));
 
         return AnimatedSize(
           duration:
