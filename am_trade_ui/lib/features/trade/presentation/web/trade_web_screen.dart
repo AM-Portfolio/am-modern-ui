@@ -18,6 +18,7 @@ import '../journal/pages/journal_web_page.dart';
 import '../journal/utils/journal_this_trade.dart';
 import '../models/trade_portfolio_view_model.dart';
 import '../models/visible_trade_portfolios.dart';
+import '../../internal/data/portfolio_book_merge.dart';
 import '../trades/pages/trade_list_web_page.dart';
 import '../analysis/trade_analysis_page.dart';
 import 'package:am_market_ui/shared/widgets/trading_view_chart_widget.dart';
@@ -626,6 +627,17 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
     Widget tree(List<TradePortfolioViewModel> portfolios, OmsWallet? paper) {
       final isPaperSelected =
           paper != null && _currentPortfolioId == paper.portfolioUuid;
+      final selectedDemoWasHidden = isDemoBookName(_currentPortfolioName) &&
+          portfolios.every((book) => book.id != _currentPortfolioId);
+      if (selectedDemoWasHidden && portfolios.isNotEmpty) {
+        final replacement = portfolios.first;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && isDemoBookName(_currentPortfolioName)) {
+            _onPortfolioSelected(replacement.id, replacement.name,
+                autoSelect: true);
+          }
+        });
+      }
 
       // Automatically select the first portfolio if none is selected
       if (portfolios.isNotEmpty &&
@@ -1001,6 +1013,12 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
               final repository = ref.read(tradeRepositoryProvider).value;
               repository?.removeCachedPortfolio(portfolio.id);
               refreshPortfolios();
+              // Trade deletion is completed locally before the portfolio service
+              // consumes its Kafka delete event. Re-fetch after that propagation
+              // window so its just-deleted list cache cannot re-add the card.
+              Future<void>.delayed(const Duration(seconds: 2), () {
+                if (mounted) refreshPortfolios();
+              });
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Portfolio deleted successfully'),

@@ -182,6 +182,27 @@ void main() {
       expect(merged.portfolios.single.totalTrades, 12);
     });
 
+    test('a closed upload replaces Demo and keeps its trade history', () {
+      const demo = TradePortfolioDto(
+        portfolioId: 'demo',
+        name: 'Demo Portfolio',
+      );
+      const imported = TradePortfolioDto(
+        portfolioId: 'imported-book',
+        name: 'Imported book',
+        totalTrades: 185,
+        openPositions: 0,
+        netProfitLoss: -231631.70,
+      );
+      final merged = mergePortfolioBooks(
+        const TradePortfolioListDto(portfolios: [demo, imported]),
+        const [demo],
+      );
+
+      expect(merged.portfolios, [imported]);
+      expect(merged.totalCount, 1);
+    });
+
     test('shared demo trade id collapses onto personal DEMO shell id', () {
       const trade = TradePortfolioListDto(
         portfolios: [

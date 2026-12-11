@@ -2,7 +2,7 @@ import 'dtos/trade_portfolio_dto.dart';
 
 const _demoDisplayName = 'Demo Portfolio';
 
-bool _isDemoBookName(String? name) {
+bool isDemoBookName(String? name) {
   final n = name?.trim().toLowerCase() ?? '';
   return n == _demoDisplayName.toLowerCase();
 }
@@ -44,7 +44,7 @@ List<TradePortfolioDto> parsePortfolioServiceBooks(dynamic data) {
     // keeping rows from older API responses where hasHoldings is absent.
     if (map['hasHoldings'] == false &&
         kind != 'DEMO' &&
-        !_isDemoBookName(name)) {
+        !isDemoBookName(name)) {
       continue;
     }
     books.add(
@@ -70,9 +70,23 @@ TradePortfolioListDto mergePortfolioBooks(
   TradePortfolioListDto trade,
   List<TradePortfolioDto> books,
 ) {
+  final hasUserPortfolio = [...trade.portfolios, ...books].any(
+    (book) => !isDemoBookName(book.name) &&
+        (book.name ?? '').trim().toLowerCase() != 'paper',
+  );
+  if (hasUserPortfolio) {
+    final tradeRows = trade.portfolios
+        .where((book) => !isDemoBookName(book.name))
+        .toList();
+    return _appendPortfolioBooks(
+      TradePortfolioListDto(portfolios: tradeRows, totalCount: tradeRows.length),
+      books.where((book) => !isDemoBookName(book.name)).toList(),
+    );
+  }
+
   TradePortfolioDto? shellDemo;
   for (final book in books) {
-    if (_isDemoBookName(book.name)) {
+    if (isDemoBookName(book.name)) {
       shellDemo = book;
       break;
     }
@@ -85,12 +99,12 @@ TradePortfolioListDto mergePortfolioBooks(
     // remapping so a legacy Demo row cannot add a second row with the same id,
     // whichever order the two arrive in.
     final hasCanonicalDemo = tradeRows.any(
-      (row) => _isDemoBookName(row.name) && row.portfolioId == personalId,
+      (row) => isDemoBookName(row.name) && row.portfolioId == personalId,
     );
     final remapped = <TradePortfolioDto>[];
     final seenDemo = <String>{};
     for (final row in tradeRows) {
-      if (_isDemoBookName(row.name) && row.portfolioId != personalId) {
+      if (isDemoBookName(row.name) && row.portfolioId != personalId) {
         if (hasCanonicalDemo) continue;
         if (!seenDemo.add(personalId)) continue;
         remapped.add(
@@ -124,6 +138,20 @@ TradePortfolioListDto mergePortfolioBooks(
     tradeRows = remapped;
   }
 
+  return _appendPortfolioBooks(
+    identical(tradeRows, trade.portfolios)
+        ? trade
+        : TradePortfolioListDto(
+            portfolios: tradeRows, totalCount: tradeRows.length),
+    books,
+  );
+}
+
+TradePortfolioListDto _appendPortfolioBooks(
+  TradePortfolioListDto trade,
+  List<TradePortfolioDto> books,
+) {
+  final tradeRows = trade.portfolios;
   final seen = tradeRows.map((book) => book.portfolioId).toSet();
   // Imported portfolio events can be remapped to an existing Trade ID by the
   // Trade consumer while am-portfolio still exposes the source ID. The Trade
@@ -138,7 +166,7 @@ TradePortfolioListDto mergePortfolioBooks(
           !tradeNames.contains(_normalizedBookName(book.name)))
         book,
   ];
-  if (added.isEmpty && identical(tradeRows, trade.portfolios)) return trade;
+  if (added.isEmpty) return trade;
   final portfolios = [...tradeRows, ...added];
   return TradePortfolioListDto(
     portfolios: portfolios,

@@ -200,22 +200,22 @@ class _TradePortfolioDiscoveryTemplateState
 
   // ─── HEADER ────────────────────────────────────────────────────────────────
   Widget _buildHeaderSection(BuildContext context) {
+    final currentBooks =
+        widget.portfolios.where((p) => p.hasOpenHoldings).toList();
     final liveSummaryPending =
-        widget.portfolios.any((p) => p.isLiveSummaryLoading);
-    final totalValue = widget.portfolios
+        currentBooks.any((p) => p.isLiveSummaryLoading);
+    final totalValue = currentBooks
         .fold<double>(0.0, (sum, p) => sum + p.currentPortfolioValue);
-    final profitableCount = widget.portfolios.where((p) => p.isProfit).length;
+    final profitableCount = currentBooks.where((p) => p.isProfit).length;
     final totalTrades =
-        widget.portfolios.fold<int>(0, (sum, p) => sum + p.totalTrades);
-    final hasClosedBooks = widget.portfolios.any((p) => p.hasClosedTradeSignal);
-    final totalNetProfitLoss = widget.portfolios
-        .fold<double>(0.0, (sum, p) => sum + (p.netProfitLoss ?? 0.0));
-    final totalUnrealizedPnL = widget.portfolios
-        .fold<double>(0.0, (sum, p) => sum + p.currentUnrealizedPnl);
-    // Ribbon "Closed Win Rate" only averages books with closed trades.
-    // Card Win Rate may still show live winners % via enrichment.
+        currentBooks.fold<int>(0, (sum, p) => sum + p.totalTrades);
     final closedBooks =
-        widget.portfolios.where((p) => p.hasClosedTradeSignal).toList();
+        currentBooks.where((p) => p.hasClosedTradeSignal).toList();
+    final hasClosedBooks = closedBooks.isNotEmpty;
+    final totalNetProfitLoss = closedBooks
+        .fold<double>(0.0, (sum, p) => sum + (p.netProfitLoss ?? 0.0));
+    final totalUnrealizedPnL = currentBooks
+        .fold<double>(0.0, (sum, p) => sum + p.currentUnrealizedPnl);
     final avgWinRate = closedBooks.isNotEmpty
         ? (closedBooks.fold<double>(0.0, (sum, p) => sum + (p.winRate ?? 0.0)) /
                 closedBooks.length) *
@@ -233,6 +233,7 @@ class _TradePortfolioDiscoveryTemplateState
             profitableCount: profitableCount,
             totalTrades: totalTrades,
             totalNetProfitLoss: totalNetProfitLoss,
+            hasRealizedHistory: hasClosedBooks,
             totalUnrealizedPnL: totalUnrealizedPnL,
             liveSummaryPending: liveSummaryPending,
             avgWinRate: avgWinRate,
@@ -345,7 +346,7 @@ class _TradePortfolioDiscoveryTemplateState
                       title: 'Profitable',
                       value: liveSummaryPending
                           ? '…'
-                          : '$profitableCount/${widget.portfolios.length}',
+                          : '$profitableCount/${currentBooks.length}',
                       subtitle: 'Portfolios in profit',
                       accent: context.statusSuccess,
                       chrome: ModuleColors.trade,
@@ -356,7 +357,7 @@ class _TradePortfolioDiscoveryTemplateState
                     _metricCard(
                       title: 'Total Trades',
                       value: '$totalTrades',
-                      subtitle: 'All portfolios',
+                      subtitle: 'Portfolios with open holdings',
                       accent: ModuleColors.trade,
                       icon: Icons.swap_horiz_rounded,
                     ),
@@ -366,7 +367,7 @@ class _TradePortfolioDiscoveryTemplateState
                       value: hasClosedBooks
                           ? '${totalNetProfitLoss >= 0 ? '+' : ''}₹${_formatNum(totalNetProfitLoss)}'
                           : '—',
-                      subtitle: 'Closed trades',
+                      subtitle: 'From portfolios with open holdings',
                       accent: !hasClosedBooks
                           ? ModuleColors.trade
                           : totalNetProfitLoss >= 0
@@ -408,7 +409,7 @@ class _TradePortfolioDiscoveryTemplateState
                           : '—',
                       subtitle: hasClosedBooks
                           ? 'Average across portfolios'
-                          : 'No closed trades yet',
+                          : 'No realized history in open portfolios',
                       accent: !hasClosedBooks
                           ? ModuleColors.trade
                           : avgWinRate >= 50
@@ -664,8 +665,8 @@ class _TradePortfolioDiscoveryTemplateState
         builder: (context, constraints) {
           int crossAxisCount;
           int itemsPerPage;
-          // Fixed pixel height — room for PAPER badge + metrics + value row
-          const double cardHeight = 280.0;
+          // Leave room for the value badge and holding status to wrap.
+          const double cardHeight = 320.0;
           const double maxCardWidth = 420.0;
 
           // Calculate columns dynamically so cards are never wider than maxCardWidth
@@ -1171,7 +1172,7 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                               ? context.statusSuccess
                               : context.statusError,
                           label: 'Realized',
-                          value: p.displayNetProfitLoss,
+                          value: p.hasOpenHoldings ? p.displayNetProfitLoss : '—',
                           valueColor: p.isTradeProfit
                               ? context.statusSuccess
                               : context.statusError,
@@ -1210,7 +1211,7 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                           iconColor: ModuleColors.trade,
                           label:
                               p.hasClosedTradeSignal ? 'Win Rate' : 'Live Win',
-                          value: p.displayWinRate,
+                          value: p.hasOpenHoldings ? p.displayWinRate : '—',
                         ),
                       ),
                     ],
@@ -1245,8 +1246,10 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
                             children: [
                               Text(
                                 p.displayValue,
@@ -1257,7 +1260,6 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 5, vertical: 2),
@@ -1285,25 +1287,29 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                         ],
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          p.hasOpenHoldings
-                              ? '${isProfit && !p.isLiveSummaryLoading ? '+' : ''}${p.displayGainLoss}'
-                              : p.displayLivePnl,
-                          style: TextStyle(
-                            fontSize: p.hasOpenHoldings ? 12 : 10,
-                            fontWeight: FontWeight.bold,
-                            color: !p.hasOpenHoldings
-                                ? Theme.of(context).colorScheme.onSurfaceVariant
-                                : isProfit
-                                ? context.statusSuccess
-                                : context.statusError,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            p.hasOpenHoldings
+                                ? '${isProfit && !p.isLiveSummaryLoading ? '+' : ''}${p.displayGainLoss}'
+                                : p.displayLivePnl,
+                            style: TextStyle(
+                              fontSize: p.hasOpenHoldings ? 12 : 10,
+                              fontWeight: FontWeight.bold,
+                              color: !p.hasOpenHoldings
+                                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                                  : isProfit
+                                  ? context.statusSuccess
+                                  : context.statusError,
+                            ),
+                            textAlign: TextAlign.end,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                      ],
+                          const SizedBox(height: 4),
+                        ],
+                      ),
                     ),
                   ],
                 ),

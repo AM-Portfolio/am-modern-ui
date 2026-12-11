@@ -11,6 +11,7 @@ import '../../trade_calendar_providers.dart';
 import '../components/templates/trade_portfolio_discovery_template.dart';
 import '../cubit/trade_controller_cubit.dart';
 import '../models/trade_portfolio_view_model.dart';
+import '../../internal/data/portfolio_book_merge.dart';
 import '../paper/paper_portfolio.dart';
 import '../paper/paper_wallet_banner.dart';
 import '../../providers/oms_providers.dart';
@@ -196,17 +197,18 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
     );
   }
 
-  void _onPortfolioSelected(String portfolioId, String portfolioName) {
+  void _onPortfolioSelected(String portfolioId, String portfolioName,
+      {bool autoSelect = false}) {
     setState(() {
       _currentPortfolioId = portfolioId;
       _currentPortfolioName = portfolioName;
       // Automatically switch to holdings view when portfolio is selected
-      _selectedView = MobileTradeViewType.holdings;
+      if (!autoSelect) _selectedView = MobileTradeViewType.holdings;
     });
 
     // Notify parent for cross-layout sync
     widget.onPortfolioChanged?.call(portfolioId, portfolioName);
-    widget.onTabChanged?.call(MobileTradeViewType.holdings.index);
+    if (!autoSelect) widget.onTabChanged?.call(MobileTradeViewType.holdings.index);
 
     AppLogger.info(
       'Portfolio selected: $portfolioName ($portfolioId)',
@@ -221,6 +223,19 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final portfolios =
+        ref.watch(tradePortfoliosStreamProvider).asData?.value ?? const [];
+    if (portfolios.isNotEmpty &&
+        isDemoBookName(_currentPortfolioName) &&
+        portfolios.every((book) => book.id != _currentPortfolioId)) {
+      final replacement = portfolios.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && isDemoBookName(_currentPortfolioName)) {
+          _onPortfolioSelected(replacement.id, replacement.name,
+              autoSelect: true);
+        }
+      });
+    }
     final isAddTrade = _selectedView == MobileTradeViewType.addTrade;
     final onSurface = context.colors.textPrimary;
     final accent =
@@ -680,6 +695,12 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                         final repository =
                             ref.read(tradeRepositoryProvider).value;
                         repository?.removeCachedPortfolio(portfolio.id);
+                        // Trade deletion is completed locally before the portfolio
+                        // service consumes its Kafka delete event. Re-fetch after that
+                        // propagation window to avoid restoring a stale source card.
+                        Future<void>.delayed(const Duration(seconds: 2), () {
+                          if (mounted) handleRefresh();
+                        });
                         if (_currentPortfolioId == portfolio.id) {
                           setState(() {
                             _currentPortfolioId = null;

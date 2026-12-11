@@ -6,6 +6,7 @@ import '../../../internal/domain/entities/metrics/trade_metrics_response.dart';
 import '../../metrics/cubit/trade_metrics_cubit.dart';
 import '../../metrics/cubit/trade_metrics_state.dart';
 import '../models/timing_bucket.dart';
+import '../widgets/analysis_shared_widgets.dart';
 import '../widgets/timing_avg_pnl_chart.dart';
 import '../widgets/timing_insights_banner.dart';
 import '../widgets/timing_kpi_row.dart';
@@ -56,6 +57,13 @@ class _TimingAnalysisTabState extends State<TimingAnalysisTab> {
         final perf = state is TradeMetricsLoaded
             ? state.metrics.performanceMetrics
             : null;
+        final excludedOpenCount = state is TradeMetricsLoaded
+            ? readIntMetadata(
+                state.metrics.metadata,
+                'excludedOpenTradesCount',
+                fallback: state.metrics.distributionMetrics.openOrMissingPnlCount,
+              )
+            : 0;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,6 +80,24 @@ class _TimingAnalysisTabState extends State<TimingAnalysisTab> {
                     tradeCount: tradeCount,
                     accent: accent,
                   ),
+                  if (excludedOpenCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.colors.surface,
+                        borderRadius: AppRadii.chip,
+                        border: Border.all(color: context.colors.border),
+                      ),
+                      child: Text(
+                        '$excludedOpenCount open / unsold excluded',
+                        style: context.text.caption(compact: widget.compact).copyWith(
+                          color: context.colors.textSecondary,
+                        ),
+                      ),
+                    ),
                   _AvgBasisFilter(
                     selected: _avgBasis,
                     onChanged: (b) => setState(() => _avgBasis = b),
@@ -193,7 +219,7 @@ class _EmptyTimingState extends StatelessWidget {
                 size: 44, color: colors.textSecondary),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'No trades in this portfolio / range',
+              'No closed trades in this portfolio / range',
               style: context.text.sectionTitle(compact: true).copyWith(
                     color: colors.textPrimary,
                     fontWeight: FontWeight.w700,
@@ -202,9 +228,7 @@ class _EmptyTimingState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Select the same portfolio you use in production '
-              '(sidebar → Current Portfolio), keep “All time”, then Apply. '
-              'Timing charts and the breakdown table will fill once trades load.',
+              'Only closed and sold trades are analyzed here — open holdings are excluded until exited. Keep “All time” or pick a wider date range, then tap Apply.',
               style: context.text.bodyMuted(compact: true).copyWith(
                     color: colors.textSecondary,
                     height: 1.4,

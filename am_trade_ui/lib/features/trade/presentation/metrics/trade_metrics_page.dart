@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'widgets/metrics_charts.dart';
 import 'cubit/trade_metrics_state.dart';
@@ -189,10 +189,9 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
         const SizedBox(height: AppSpacing.sm),
         _buildDistributionSection(metrics.distributionMetrics),
         const SizedBox(height: AppSpacing.md),
-        if (metrics.patternMetrics != null)
-          _buildPatternSection(metrics.patternMetrics!),
+        _buildPatternSection(metrics.patternMetrics),
       ],
-    ).animate().fade(duration: 400.ms).slideY(begin: 0.1, end: 0);
+    );
   }
 
   Widget _buildHeroStats(TradeMetricsResponse metrics) {
@@ -200,6 +199,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
     final onAccent = colors.actionPrimaryFg;
     final onAccentMuted = onAccent.withValues(alpha: 0.7);
     final pnl = metrics.performanceMetrics.totalProfitLoss ?? 0;
+    final symbol = ref.watch(userCurrencyProvider).symbol;
 
     return Row(
       children: [
@@ -219,7 +219,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  '\$${pnl.toStringAsFixed(2)}',
+                  '${pnl >= 0 ? '' : '-'}$symbol${pnl.abs().toStringAsFixed(2)}',
                   style: context.text.heroTitle(compact: true).copyWith(
                         color: onAccent,
                       ),
@@ -237,7 +237,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: GlassCard(
-            colorScheme: metrics.performanceMetrics.winRate >= 0.5
+            colorScheme: metrics.performanceMetrics.winRate >= 50
                 ? 'success'
                 : 'accent',
             padding: const EdgeInsets.all(AppSpacing.cardPadding),
@@ -253,7 +253,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  '${(metrics.performanceMetrics.winRate * 100).toStringAsFixed(1)}%',
+                  '${metrics.performanceMetrics.winRate.toStringAsFixed(1)}%',
                   style: context.text.heroTitle(compact: true).copyWith(
                         color: onAccent,
                       ),
@@ -273,6 +273,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
   }
 
   Widget _buildPerformanceGrid(PerformanceMetrics perf, RiskMetrics risk) {
+    final symbol = ref.watch(userCurrencyProvider).symbol;
     return LayoutBuilder(
       builder: (context, constraints) {
         final crossAxisCount = constraints.maxWidth > 600 ? 4 : 2;
@@ -288,7 +289,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
               width: width,
               child: AmStatCard(
                 title: 'Expectancy',
-                value: '\$${perf.expectancy?.toStringAsFixed(2) ?? '0'}',
+                value: '$symbol${perf.expectancy.toStringAsFixed(2)}',
                 icon: Icons.attach_money,
                 type: StatType.neutral,
               ),
@@ -306,7 +307,9 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
               width: width,
               child: AmStatCard(
                 title: 'Max Drawdown',
-                value: '\$${risk.maxDrawdown.toStringAsFixed(0)}',
+                value: risk.maxDrawdownPercentage != null
+                    ? '${risk.maxDrawdownPercentage!.toStringAsFixed(1)}%'
+                    : '$symbol${risk.maxDrawdown.toStringAsFixed(0)}',
                 icon: Icons.trending_down,
                 type: StatType.negative,
               ),
@@ -315,7 +318,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
               width: width,
               child: AmStatCard(
                 title: 'Avg Win',
-                value: '\$${perf.averageWinningTrade.toStringAsFixed(0)}',
+                value: '$symbol${perf.averageWinningTrade.toStringAsFixed(0)}',
                 icon: Icons.arrow_upward,
                 type: StatType.positive,
               ),
@@ -358,7 +361,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
                         const SizedBox(height: AppSpacing.sm),
                         Expanded(
                           child: TradesByDayBarChart(
-                            tradesByDay: dist.tradesByDay ?? {},
+                            tradesByDay: dist.tradesByDay,
                           ),
                         ),
                       ],
@@ -382,7 +385,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
                                 width: 100,
                                 height: 100,
                                 child: DistributionPieChart(
-                                  data: dist.tradeCountByAssetClass ?? {},
+                                  data: dist.tradeCountByAssetClass,
                                   animate: false,
                                 ),
                               ),
@@ -403,7 +406,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
                                 width: 100,
                                 height: 100,
                                 child: DistributionPieChart(
-                                  data: dist.tradeCountByStrategy ?? {},
+                                  data: dist.tradeCountByStrategy,
                                   animate: false,
                                 ),
                               ),
@@ -428,10 +431,10 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
                 children: [
                   _sectionTitle(context, 'Trades by Day'),
                   const SizedBox(height: AppSpacing.sm),
-                  SizedBox(
+                    SizedBox(
                     height: 160,
                     child: TradesByDayBarChart(
-                      tradesByDay: dist.tradesByDay ?? {},
+                      tradesByDay: dist.tradesByDay,
                     ),
                   ),
                 ],
@@ -450,7 +453,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
                         SizedBox(
                           height: 120,
                           child: DistributionPieChart(
-                            data: dist.tradeCountByAssetClass ?? {},
+                            data: dist.tradeCountByAssetClass,
                           ),
                         ),
                       ],
@@ -468,7 +471,7 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
                         SizedBox(
                           height: 120,
                           child: DistributionPieChart(
-                            data: dist.tradeCountByStrategy ?? {},
+                            data: dist.tradeCountByStrategy,
                           ),
                         ),
                       ],
