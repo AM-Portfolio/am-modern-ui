@@ -453,16 +453,17 @@ class _ImportHoldingsSharedControlsState
               builder: (context, constraints) {
                 final brokerCount = kImportBrokerOptions.length;
                 final w = constraints.maxWidth;
-                final cols = w < 340
+                final cols = w < 280
                     ? 2
                     : w < 480
                         ? 3
                         : 4;
-                final aspect = w < 340
-                    ? 1.15
+                final aspect = w < 280
+                    ? 1.4
                     : w < 480
-                        ? 1.25
-                        : 1.45;
+                        ? 1.3
+                        : 1.8;
+                final tilePadding = w < 480 ? 6.0 : 8.0;
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -499,9 +500,9 @@ class _ImportHoldingsSharedControlsState
                                 width: selected ? 3 : 1,
                               ),
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 10,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: tilePadding,
+                              vertical: tilePadding,
                             ),
                             child: logoPath != null
                                 ? Image.asset(

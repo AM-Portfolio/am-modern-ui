@@ -1,3 +1,5 @@
+import 'package:am_common/am_common.dart';
+import 'package:am_doc_intelligence_ui/features/import_process_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:am_doc_intelligence_ui/features/document_processor/document_processor_view.dart';
@@ -439,9 +441,10 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
           child: EmailExtractorView(
             compactImportMode: true,
             useSharedImportControls: true,
-            sharedSourceEmailIds: orderedImportSources(
-              _selectedSourceKeys,
-            ).map(brokerKeyToEmailId).whereType<String>().toList(),
+            sharedSourceEmailIds: orderedImportSources(_selectedSourceKeys)
+                .map(brokerKeyToEmailId)
+                .whereType<String>()
+                .toList(),
             passwordController: _passwordController,
             npsPasswordController: _npsPasswordController,
             portfolioNameController: _portfolioNameController,
@@ -462,9 +465,10 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
           child: DocumentProcessorView(
             embeddedInImportShell: true,
             useSharedImportControls: true,
-            sharedSourceDocCodes: orderedImportSources(
-              _selectedSourceKeys,
-            ).map(brokerKeyToDocCode).whereType<String>().toList(),
+            sharedSourceDocCodes: orderedImportSources(_selectedSourceKeys)
+                .map(brokerKeyToDocCode)
+                .whereType<String>()
+                .toList(),
             sharedDocumentType: _documentType,
             portfolioNameController: _portfolioNameController,
             passwordController: _passwordController,
@@ -478,6 +482,48 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
     );
   }
 
+  Widget _statementProgress() {
+    final progress = PortfolioDataRefresh.instance;
+    return ListenableBuilder(
+      listenable: progress,
+      builder: (context, _) {
+        final complete = progress.importStage == 'HOLDINGS_READY';
+        final failed = progress.importStage == 'FAILED';
+        // AppShell._GlobalPortfolioImportBar renders active/ready progress globally.
+        if (!failed) {
+          return const SizedBox.shrink();
+        }
+        final saving = progress.importStage == 'SAVING_PORTFOLIOS';
+        final expected = progress.expectedPortfolios;
+        final completed = progress.completedPortfolios;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: ImportProcessBanner(
+            phase: complete
+                ? ImportProcessPhase.success
+                : failed
+                    ? ImportProcessPhase.error
+                    : saving
+                        ? ImportProcessPhase.syncing
+                        : ImportProcessPhase.busy,
+            heading: progress.importActive
+                ? (saving ? 'Saving portfolios' : 'Reading your statement')
+                : null,
+            message: !progress.importActive
+                ? progress.importMessage
+                : expected > 0
+                    ? '$completed of $expected portfolio updates saved'
+                    : 'You can keep using the app while this finishes.',
+            busyStartedAt: progress.importStartedAt,
+            fraction: expected > 0
+                ? (completed / expected).clamp(0.0, 1.0).toDouble()
+                : null,
+          ),
+        );
+      },
+    );
+  }
+
   Widget _mainColumn({required bool isCompact}) {
     final gap = isCompact ? 8.0 : 10.0;
     return Column(
@@ -485,6 +531,7 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
       children: [
         _sourceTabs(isCompact: isCompact),
         SizedBox(height: gap),
+        if (_source == _ImportSource.upload) _statementProgress(),
         _sharedControls(),
         SizedBox(height: gap),
         _modeBodies(),
@@ -498,6 +545,7 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_source == _ImportSource.upload) _statementProgress(),
         _sharedControls(),
         SizedBox(height: gap),
         _modeBodies(),
@@ -551,45 +599,121 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
   Widget _webHeader({bool isCompact = false}) {
     final hPad = isCompact ? 16.0 : 24.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(hPad, isCompact ? 10 : 14, hPad, 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 4,
-            height: isCompact ? 24 : 28,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(4),
-            ),
+      padding: EdgeInsets.fromLTRB(hPad, isCompact ? 8 : 12, hPad, 10),
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 14 : 18,
+          vertical: isCompact ? 12 : 14,
+        ),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+              Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest
+                  .withValues(alpha: 0.42),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Upload Portfolio',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        height: 1.1,
-                        fontSize: isCompact ? 20 : null,
-                      ),
-                ),
-                Text(
-                  'Import from file or broker',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.65),
-                      ),
-                ),
-              ],
-            ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: Theme.of(context)
+                .colorScheme
+                .outlineVariant
+                .withValues(alpha: 0.45),
           ),
-        ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.account_balance_wallet_outlined,
+                color: Theme.of(context).colorScheme.primary,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Upload portfolio',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          height: 1.1,
+                          fontSize: isCompact ? 19 : null,
+                        ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Bring your holdings together from a statement or broker.',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.68),
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            if (!isCompact) ...[
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surface
+                      .withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .outlineVariant
+                        .withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.description_outlined,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'PDF · XLS · XLSX',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -601,27 +725,28 @@ class _DocIntelligenceScreenState extends State<DocIntelligenceScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Tabs only on the left; rail starts with Broker on the next row.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 5, child: _sourceTabs()),
-              const SizedBox(width: 14),
-              const Expanded(flex: 3, child: SizedBox.shrink()),
-            ],
-          ),
-          const SizedBox(height: gap),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   flex: 5,
-                  child: SingleChildScrollView(
-                    child: KeyedSubtree(
-                      key: ValueKey('import_main_${apiProvider.environment}'),
-                      child: _mainContentBelowTabs(isCompact: false),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _sourceTabs(),
+                      const SizedBox(height: gap),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: KeyedSubtree(
+                            key: ValueKey(
+                              'import_main_${apiProvider.environment}',
+                            ),
+                            child: _mainContentBelowTabs(isCompact: false),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 14),

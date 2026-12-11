@@ -99,4 +99,21 @@ void main() {
     expect(scroll.position.pixels, greaterThan(0));
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('mobile strip stays at the start instead of auto-marquee',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final provider = _MarketProvider();
+    addTearDown(provider.dispose);
+
+    await tester.pumpWidget(
+        _dashboard(provider, reduceMotion: false, onSelect: (_) {}));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(scroll.position.pixels, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

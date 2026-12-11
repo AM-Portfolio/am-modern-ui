@@ -1816,7 +1816,9 @@ class _ResponsiveRow extends StatelessWidget {
     if (isMobile) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [left, const SizedBox(height: 24), right],
+        // The embedded comparison chart is a desktop dashboard surface. On
+        // phones, keep Top Movers first and avoid mounting the chart at all.
+        children: [right],
       );
     }
     return Row(

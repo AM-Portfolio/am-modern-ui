@@ -68,6 +68,28 @@ class AccountsHub {
   final NpsMetaRow? nps;
   final List<NpsMetaRow> npsAccounts;
   final List<FamilyMemberRow> familyMembers;
+
+  /// Returns a copy with optimistically deleted family members and their books removed.
+  AccountsHub withoutDeletedFamilyMembers(Set<String> deletedIds) {
+    if (deletedIds.isEmpty) return this;
+    return AccountsHub(
+      identity: identity,
+      stats: stats,
+      portfolios: portfolios
+          .where((p) => !deletedIds.contains(p.familyMemberId?.trim()))
+          .toList(),
+      dematAccounts: dematAccounts
+          .where((d) => !deletedIds.contains(d.familyMemberId?.trim()))
+          .toList(),
+      nps: nps,
+      npsAccounts: npsAccounts
+          .where((n) => !deletedIds.contains(n.familyMemberId?.trim()))
+          .toList(),
+      familyMembers: familyMembers
+          .where((m) => !deletedIds.contains(m.id?.trim()))
+          .toList(),
+    );
+  }
 }
 
 class FamilyMemberRow {

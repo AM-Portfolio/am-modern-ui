@@ -179,7 +179,36 @@ class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
     );
   }
 
-  Widget _body(BuildContext context, AccountsHub hub) {
+  Widget _body(BuildContext context, AccountsHub rawHub) {
+    return ListenableBuilder(
+      listenable: PortfolioDataRefresh.instance,
+      builder: (context, _) {
+        final deletingIds = PortfolioDataRefresh.instance.deletedFamilyMemberIds;
+        final hub = deletingIds.isEmpty
+            ? rawHub
+            : AccountsHub(
+                identity: rawHub.identity,
+                stats: rawHub.stats,
+                portfolios: rawHub.portfolios
+                    .where((p) => !deletingIds.contains(p.familyMemberId?.trim()))
+                    .toList(),
+                dematAccounts: rawHub.dematAccounts
+                    .where((a) => !deletingIds.contains(a.familyMemberId?.trim()))
+                    .toList(),
+                nps: rawHub.nps,
+                npsAccounts: rawHub.npsAccounts
+                    .where((n) => !deletingIds.contains(n.familyMemberId?.trim()))
+                    .toList(),
+                familyMembers: rawHub.familyMembers
+                    .where((m) => !deletingIds.contains(m.id?.trim()))
+                    .toList(),
+              );
+        return _buildBodyContent(context, hub);
+      },
+    );
+  }
+
+  Widget _buildBodyContent(BuildContext context, AccountsHub hub) {
     final name = hub.identity?.name ?? hub.nps?.subscriberName;
     final pran = hub.identity?.pran ?? hub.nps?.pran;
     final hasLinked = (hub.portfolios.isNotEmpty) ||
@@ -720,23 +749,26 @@ class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
       ),
     );
     if (ok != true || !context.mounted) return;
+    final refresh = PortfolioDataRefresh.instance;
+    refresh.markFamilyMemberDeleting(id);
+    if (_familyMemberId == id) {
+      setState(() => _familyMemberId = null);
+    }
+    if (_favoriteKey == id) {
+      await FavoritePersonaStore.instance.clear(widget.userId);
+      if (mounted) setState(() => _favoriteKey = null);
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name removed')),
+      );
+    }
     try {
       final client = await ref.read(portfolioApiClientProvider.future);
       await deleteFamilyMember(client: client, familyMemberId: id);
-      if (_familyMemberId == id) {
-        setState(() => _familyMemberId = null);
-      }
-      if (_favoriteKey == id) {
-        await FavoritePersonaStore.instance.clear(widget.userId);
-        if (mounted) setState(() => _favoriteKey = null);
-      }
-      ref.invalidate(accountsHubProvider(widget.userId));
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Family member deleted')),
-        );
-      }
+      refresh.finishFamilyMemberDelete(id);
     } catch (e) {
+      refresh.unmarkFamilyMemberDeleting(id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not delete: $e')),
@@ -861,16 +893,19 @@ class _UsersFamilyPanel extends ConsumerWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
+    final refresh = PortfolioDataRefresh.instance;
+    refresh.markFamilyMemberDeleting(id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name removed')),
+      );
+    }
     try {
       final client = await ref.read(portfolioApiClientProvider.future);
       await deleteFamilyMember(client: client, familyMemberId: id);
-      await _refresh(ref);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Family member deleted')),
-        );
-      }
+      refresh.finishFamilyMemberDelete(id);
     } catch (e) {
+      refresh.unmarkFamilyMemberDeleting(id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not delete: $e')),
@@ -1071,14 +1106,14 @@ class _ProfileHeader extends StatelessWidget {
 
   String get _displayName {
     final n = name?.trim() ?? '';
-    if (n.isEmpty) return '—';
+    if (n.isEmpty) return 'You';
     if (!n.contains(' ') && n.length <= 12) return n.toUpperCase();
     return n;
   }
 
   String get _initials {
     final n = name?.trim() ?? '';
-    if (n.isEmpty) return '?';
+    if (n.isEmpty) return 'Y';
     final parts = n.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.length >= 2) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
