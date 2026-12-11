@@ -72,7 +72,7 @@ class _GlobalPortfolioImportBarState extends State<GlobalPortfolioImportBar>
     final int estimatedTotal;
     if (completed > 0 && expected > 0) {
       final paceTotal = (elapsed * expected / completed).ceil();
-      estimatedTotal = paceTotal.clamp(elapsed + 1, 120);
+      estimatedTotal = math.max(elapsed + 1, math.min(paceTotal, elapsed + 120));
     } else if (expected > 0) {
       estimatedTotal = math.max(_lastDurationSec, expected * 2);
     } else {
