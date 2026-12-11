@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -25,6 +25,7 @@ import '../search/search_context_registry.dart';
 import '../search/search_discovery_hint.dart';
 import '../search/unified_search_engine.dart';
 import 'global_add_action_request.dart';
+import 'global_portfolio_import_bar.dart';
 
 part 'shell_nav.dart';
 part 'shell_session.dart';
@@ -35,7 +36,7 @@ part 'shell_search.dart';
 part 'shell_sidebar_avatar.dart';
 part 'shell_layout.dart';
 
-/// Main application shell with navigation — hosts [ShellRoute] child pages.
+/// Main application shell with navigation â€” hosts [ShellRoute] child pages.
 class SearchIntent extends Intent {}
 
 class AppShell extends StatefulWidget {
@@ -71,7 +72,7 @@ class _AppShellState extends State<AppShell>
       _seedPortfolioSelectionFromSession();
       _startSecurityAlertsIfWeb();
       _listenToFeatureFlagChanges();
-      // At top of initial page → show bottom nav for 3s.
+      // At top of initial page â†’ show bottom nav for 3s.
       if (mounted) _showBottomNavWithIdleHide();
     });
   }
@@ -305,7 +306,12 @@ class _AppShellState extends State<AppShell>
                           isAdmin: isAdmin,
                           isDark: isDark,
                           isDesktop: isDesktop,
-                          child: widget.child,
+                          child: Column(
+                            children: [
+                              const GlobalPortfolioImportBar(),
+                              Expanded(child: widget.child),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -316,7 +322,7 @@ class _AppShellState extends State<AppShell>
           );
 
           // Cover shell while auth restores (web + native). Authenticated users
-          // never hit this branch — [authPending] is false once session lands.
+          // never hit this branch â€” [authPending] is false once session lands.
           if (!authPending) return shell;
 
           final failed = authState is AuthRestoreFailed;
@@ -326,8 +332,8 @@ class _AppShellState extends State<AppShell>
               Positioned.fill(
                 child: AmSessionStatusView(
                   title: failed
-                      ? 'Connection issue — retrying session…'
-                      : 'Restoring your session…',
+                      ? 'Connection issue â€” retrying sessionâ€¦'
+                      : 'Restoring your sessionâ€¦',
                   subtitle: failed
                       ? 'We could not reach the auth service. You can retry now.'
                       : 'Signing you back into AM securely',
