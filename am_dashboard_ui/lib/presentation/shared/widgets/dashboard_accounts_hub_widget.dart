@@ -172,30 +172,10 @@ class _DashboardUsersHubWidgetState
             scopeTotal: scopeTotal,
           );
 
-          final selectedMemberName = (familyMemberId != null &&
-                  familyMemberId != FavoritePersonaStore.kAll)
-              ? familyMembers
-                  .where((m) => m.id?.trim() == familyMemberId.trim())
-                  .map((m) => m.name?.trim() ?? '')
-                  .firstWhere((n) => n.isNotEmpty, orElse: () => '')
-              : '';
-          final headerUsername = selectedMemberName.isNotEmpty
-              ? selectedMemberName
-              : (hub.identity?.name?.trim().isNotEmpty == true
-                  ? hub.identity!.name!.trim()
-                  : (personaNps?.subscriberName?.trim().isNotEmpty == true
-                      ? personaNps!.subscriberName!.trim()
-                      : (hub.identity?.email?.trim().isNotEmpty == true
-                          ? hub.identity!.email!.trim()
-                          : 'You')));
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _CompactHeader(
-                identity: hub.identity,
-                nps: personaNps,
-                displayName: headerUsername,
                 onOpenUsers: widget.onOpenUsers,
                 tabs: _CompactFilterRow(
                   selected: _primary,
@@ -723,26 +703,13 @@ class _CompactHeader extends StatelessWidget {
   const _CompactHeader({
     required this.onOpenUsers,
     required this.tabs,
-    this.identity,
-    this.nps,
-    this.displayName,
   });
 
-  final AccountsIdentity? identity;
-  final NpsMetaRow? nps;
-  final String? displayName;
   final VoidCallback? onOpenUsers;
   final Widget tabs;
 
   @override
   Widget build(BuildContext context) {
-    final rawName = displayName ?? identity?.name ?? nps?.subscriberName ?? identity?.email;
-    final name = () {
-      final n = rawName?.trim() ?? '';
-      if (n.isEmpty) return 'You';
-      if (!n.contains(' ') && n.length <= 12) return n.toUpperCase();
-      return n;
-    }();
     final accent = ModuleColors.dashboard;
 
     return Column(
@@ -790,7 +757,7 @@ class _CompactHeader extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                name,
+                'User Hub',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: context.text.body().copyWith(

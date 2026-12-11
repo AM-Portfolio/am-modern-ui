@@ -1106,14 +1106,14 @@ class _ProfileHeader extends StatelessWidget {
 
   String get _displayName {
     final n = name?.trim() ?? '';
-    if (n.isEmpty) return '—';
+    if (n.isEmpty) return 'You';
     if (!n.contains(' ') && n.length <= 12) return n.toUpperCase();
     return n;
   }
 
   String get _initials {
     final n = name?.trim() ?? '';
-    if (n.isEmpty) return '?';
+    if (n.isEmpty) return 'Y';
     final parts = n.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.length >= 2) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
