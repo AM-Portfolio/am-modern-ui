@@ -712,73 +712,53 @@ class _CompactHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = ModuleColors.dashboard;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: context.statusSuccess,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            InkWell(
-              onTap: onOpenUsers,
-              borderRadius: BorderRadius.circular(AppRadii.xs),
-              child: Text(
-                DashboardWidgetId.accountsHub.label.toUpperCase(),
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  letterSpacing: 0.6,
-                  color: accent,
-                ),
-              ),
-            ),
-            const Spacer(),
-            if (onOpenUsers != null)
-              IconButton(
-                tooltip: 'Open Users',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                onPressed: onOpenUsers,
-                icon: Icon(Icons.open_in_new_rounded, size: 16, color: accent),
-              ),
-          ],
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: context.statusSuccess,
+            shape: BoxShape.circle,
+          ),
         ),
-        const SizedBox(height: 4),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Text(
-                'User Hub',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.text.body().copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                    ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: tabs,
+        const SizedBox(width: 7),
+        InkWell(
+          onTap: onOpenUsers,
+          borderRadius: BorderRadius.circular(AppRadii.xs),
+          child: Text(
+            'User Hub',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.body().copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
                 ),
-              ),
-            ),
-          ],
+          ),
         ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: tabs,
+            ),
+          ),
+        ),
+        if (onOpenUsers != null) ...[
+          const SizedBox(width: 6),
+          IconButton(
+            tooltip: 'Open Users',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: onOpenUsers,
+            icon: Icon(Icons.open_in_new_rounded, size: 16, color: accent),
+          ),
+        ],
       ],
     );
   }
