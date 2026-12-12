@@ -46,7 +46,7 @@ class GlossyCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: borderRadius ?? BorderRadius.circular(20),
                   border: border ?? Border.all(
-                    color: Colors.white.withOpacity(isDark ? 0.15 : 0.3),
+                    color: context.colors.border.withValues(alpha: context.isDark ? 0.4 : 0.7),
                     width: 1,
                   ),
                   gradient: LinearGradient(
@@ -59,7 +59,7 @@ class GlossyCard extends StatelessWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: context.shadow(0.1),
                       blurRadius: 20,
                       spreadRadius: -5,
                       offset: const Offset(0, 10),

@@ -1,6 +1,7 @@
 // Example integration code for adding template browser to journal workflow
 // Add this to your journal entry creation flow
 
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../pages/template_browser_page.dart';
@@ -16,7 +17,13 @@ class UseTemplateButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ElevatedButton.icon(
+    return AppButton(
+      text: 'Use Template',
+      icon: Icons.description_outlined,
+      height: 40,
+      backgroundColor:
+          ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+      textColor: context.colors.actionPrimaryFg,
       onPressed: () {
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -30,11 +37,6 @@ class UseTemplateButton extends ConsumerWidget {
           ),
         );
       },
-      icon: const Icon(Icons.description_outlined),
-      label: const Text('Use Template'),
-      style: ElevatedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      ),
     );
   }
 }

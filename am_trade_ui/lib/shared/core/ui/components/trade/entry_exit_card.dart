@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -64,7 +65,7 @@ class _EntryExitCardState extends State<EntryExitCard> with SingleTickerProvider
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.colorScheme.outline.withOpacity(0.1)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: context.shadow(0.03), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,10 +90,10 @@ class _EntryExitCardState extends State<EntryExitCard> with SingleTickerProvider
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: Colors.green.withOpacity(0.1),
+                          color: context.colors.statusSuccess.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Icon(Icons.login, size: 14, color: Colors.green),
+                        child: Icon(Icons.login, size: 14, color: context.colors.statusSuccess),
                       ),
                       const SizedBox(width: 8),
                     ],
@@ -106,14 +107,14 @@ class _EntryExitCardState extends State<EntryExitCard> with SingleTickerProvider
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
                           color: widget.showExit
-                              ? Colors.red.withOpacity(0.1)
-                              : theme.colorScheme.outline.withOpacity(0.1),
+                              ? context.colors.statusError.withValues(alpha: 0.1)
+                              : theme.colorScheme.outline.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Icon(
                           Icons.logout,
                           size: 14,
-                          color: widget.showExit ? Colors.red : theme.colorScheme.onSurface.withOpacity(0.3),
+                          color: widget.showExit ? context.colors.statusError : theme.colorScheme.onSurface.withValues(alpha: 0.3),
                         ),
                       ),
                       const SizedBox(width: 8),

@@ -11,18 +11,19 @@ class PaperWalletBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: ModuleColors.trade.withValues(alpha: 0.12),
+        color: accent.withValues(alpha: 0.12),
         border: Border(
-          bottom: BorderSide(color: ModuleColors.trade.withValues(alpha: 0.35)),
+          bottom: BorderSide(color: accent.withValues(alpha: 0.35)),
         ),
       ),
       child: Row(
         children: [
-          Icon(Icons.science_outlined, size: 18, color: ModuleColors.trade),
+          Icon(Icons.science_outlined, size: 18, color: accent),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

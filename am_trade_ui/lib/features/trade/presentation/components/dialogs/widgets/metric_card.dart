@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
 /// A reusable card widget for displaying a single metric with icon and value.
@@ -48,7 +49,7 @@ class MetricCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.colors.textSecondary),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -63,7 +64,7 @@ class MetricCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               subtitle!,
-              style: TextStyle(fontSize: 11, color: Colors.grey[600], fontWeight: FontWeight.w500),
+              style: TextStyle(fontSize: 11, color: context.colors.textSecondary, fontWeight: FontWeight.w500),
             ),
           ],
         ],

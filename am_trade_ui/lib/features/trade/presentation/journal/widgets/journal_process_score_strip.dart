@@ -57,6 +57,7 @@ class JournalProcessScoreStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final reviewPct = fillsReviewedPercent(entries);
     final process = compositeProcessScore(summary: summary, adherence: adherence);
 
@@ -75,10 +76,10 @@ class JournalProcessScoreStrip extends StatelessWidget {
           vertical: compact ? AppSpacing.xs : AppSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: ModuleColors.trade.withValues(alpha: 0.06),
+          color: accent.withValues(alpha: 0.06),
           borderRadius: AppRadii.card,
           border: Border.all(
-            color: ModuleColors.trade.withValues(alpha: 0.22),
+            color: accent.withValues(alpha: 0.22),
           ),
         ),
         child: Row(
@@ -150,7 +151,11 @@ class _MetricChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: ModuleColors.trade),
+          Icon(
+            icon,
+            size: 16,
+            color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+          ),
           const SizedBox(width: 6),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,

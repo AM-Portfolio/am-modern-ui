@@ -64,7 +64,7 @@ class _SimilarTradesSectionState extends ConsumerState<SimilarTradesSection> {
     final holdingsAsync =
         ref.watch(tradeHoldingsStreamProvider(widget.portfolioId));
     final colors = context.colors;
-    final accent = ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return holdingsAsync.when(
       data: (tradeHoldings) {
@@ -138,7 +138,9 @@ class _SimilarTradesSectionState extends ConsumerState<SimilarTradesSection> {
       loading: () => Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
-          child: CircularProgressIndicator(color: ModuleColors.trade),
+          child: CircularProgressIndicator(
+            color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+          ),
         ),
       ),
       error: (error, _) => _buildErrorState(context, error.toString()),

@@ -10,11 +10,14 @@ import '../mobile/trade_portfolio_mobile_card.dart';
 import '../mobile/trade_portfolio_mobile_filter.dart';
 import '../mobile/trade_portfolio_mobile_header.dart';
 
+Color _tradeDiscoveryAccent(BuildContext context) =>
+    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+
 // Theme-aware surfaces / borders — match Portfolio glass chrome
 Color _getCardBorder(BuildContext context) =>
     context.glassOverlay(context.isDark ? 0.07 : 0.06);
 Color _getCardHoverBorder(BuildContext context) =>
-    ModuleColors.trade.withValues(alpha: 0.35);
+    _tradeDiscoveryAccent(context).withValues(alpha: 0.35);
 Color _getBadgeBg(BuildContext context) => context.cardColor.withValues(
       alpha: context.isDark ? 0.35 : 0.55,
     );
@@ -85,8 +88,15 @@ class _TradePortfolioDiscoveryTemplateState
                 style: TextStyle(color: context.statusError)),
             if (widget.onRefresh != null) ...[
               const SizedBox(height: 16),
-              ElevatedButton(
-                  onPressed: widget.onRefresh, child: const Text('Retry')),
+              AppButton(
+                text: 'Retry',
+                icon: Icons.refresh_rounded,
+                type: AppButtonType.primary,
+                backgroundColor: _tradeDiscoveryAccent(context),
+                textColor: context.colors.actionPrimaryFg,
+                height: 40,
+                onPressed: widget.onRefresh,
+              ),
             ],
           ],
         ),
@@ -166,16 +176,15 @@ class _TradePortfolioDiscoveryTemplateState
             if (widget.onCreatePaperWallet != null &&
                 !widget.hasPaperWallet) ...[
               const SizedBox(height: 24),
-              FilledButton.icon(
+              AppButton(
+                text: 'Create paper wallet',
+                icon: Icons.science_outlined,
+                type: AppButtonType.primary,
+                backgroundColor: _tradeDiscoveryAccent(context),
+                textColor: context.colors.actionPrimaryFg,
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 onPressed: widget.onCreatePaperWallet,
-                icon: const Icon(Icons.science_outlined),
-                label: const Text('Create paper wallet'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: ModuleColors.trade,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -188,10 +197,14 @@ class _TradePortfolioDiscoveryTemplateState
             ],
             if (widget.onCreatePortfolio != null) ...[
               const SizedBox(height: 16),
-              OutlinedButton.icon(
+              AppButton(
+                text: 'Create Portfolio',
+                icon: Icons.add_rounded,
+                type: AppButtonType.secondary,
+                isOutlined: true,
+                textColor: _tradeDiscoveryAccent(context),
+                height: 42,
                 onPressed: widget.onCreatePortfolio,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Create Portfolio'),
               ),
             ],
           ],
@@ -279,38 +292,27 @@ class _TradePortfolioDiscoveryTemplateState
                       !widget.hasPaperWallet)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: OutlinedButton.icon(
+                      child: AppButton(
+                        text: 'Create paper wallet',
+                        icon: Icons.science_outlined,
+                        type: AppButtonType.secondary,
+                        isOutlined: true,
+                        textColor: _tradeDiscoveryAccent(context),
+                        height: 40,
                         onPressed: widget.onCreatePaperWallet,
-                        icon: const Icon(Icons.science_outlined, size: 18),
-                        label: const Text('Create paper wallet'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: ModuleColors.trade,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                        ),
                       ),
                     ),
                   if (widget.onCreatePortfolio != null)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: FilledButton.icon(
+                      child: AppButton(
+                        text: 'New Portfolio',
+                        icon: Icons.add_rounded,
+                        type: AppButtonType.primary,
+                        backgroundColor: _tradeDiscoveryAccent(context),
+                        textColor: context.colors.actionPrimaryFg,
+                        height: 40,
                         onPressed: widget.onCreatePortfolio,
-                        icon: Icon(Icons.add_rounded, size: 18),
-                        label: Text('New Portfolio'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: ModuleColors.trade,
-                          foregroundColor:
-                              Theme.of(context).colorScheme.onPrimary,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                       ),
                     ),
                   if (widget.onRefresh != null)
@@ -338,7 +340,7 @@ class _TradePortfolioDiscoveryTemplateState
                           ? '…'
                           : '₹${_formatNum(totalValue)}',
                       subtitle: 'Across portfolios',
-                      accent: ModuleColors.trade,
+                      accent: _tradeDiscoveryAccent(context),
                       icon: Icons.account_balance_wallet_rounded,
                     ),
                     const SizedBox(width: 8),
@@ -349,7 +351,7 @@ class _TradePortfolioDiscoveryTemplateState
                           : '$profitableCount/${currentBooks.length}',
                       subtitle: 'Portfolios in profit',
                       accent: context.statusSuccess,
-                      chrome: ModuleColors.trade,
+                      chrome: _tradeDiscoveryAccent(context),
                       icon: Icons.trending_up_rounded,
                       isPositive: true,
                     ),
@@ -358,7 +360,7 @@ class _TradePortfolioDiscoveryTemplateState
                       title: 'Total Trades',
                       value: '$totalTrades',
                       subtitle: 'Portfolios with open holdings',
-                      accent: ModuleColors.trade,
+                      accent: _tradeDiscoveryAccent(context),
                       icon: Icons.swap_horiz_rounded,
                     ),
                     const SizedBox(width: 8),
@@ -369,11 +371,11 @@ class _TradePortfolioDiscoveryTemplateState
                           : '—',
                       subtitle: 'From portfolios with open holdings',
                       accent: !hasClosedBooks
-                          ? ModuleColors.trade
+                          ? _tradeDiscoveryAccent(context)
                           : totalNetProfitLoss >= 0
                               ? context.statusSuccess
                               : context.statusError,
-                      chrome: ModuleColors.trade,
+                      chrome: _tradeDiscoveryAccent(context),
                       icon: totalNetProfitLoss >= 0
                           ? Icons.arrow_upward_rounded
                           : Icons.arrow_downward_rounded,
@@ -393,7 +395,7 @@ class _TradePortfolioDiscoveryTemplateState
                       accent: totalUnrealizedPnL >= 0
                           ? context.statusSuccess
                           : context.statusError,
-                      chrome: ModuleColors.trade,
+                      chrome: _tradeDiscoveryAccent(context),
                       icon: totalUnrealizedPnL >= 0
                           ? Icons.show_chart_rounded
                           : Icons.trending_down_rounded,
@@ -411,11 +413,11 @@ class _TradePortfolioDiscoveryTemplateState
                           ? 'Average across portfolios'
                           : 'No realized history in open portfolios',
                       accent: !hasClosedBooks
-                          ? ModuleColors.trade
+                          ? _tradeDiscoveryAccent(context)
                           : avgWinRate >= 50
-                              ? ModuleColors.trade
+                              ? _tradeDiscoveryAccent(context)
                               : context.statusWarning,
-                      chrome: ModuleColors.trade,
+                      chrome: _tradeDiscoveryAccent(context),
                       icon: Icons.percent_rounded,
                     ),
                   ],
@@ -543,8 +545,10 @@ class _TradePortfolioDiscoveryTemplateState
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              BorderSide(color: ModuleColors.trade, width: 1.5),
+                          borderSide: BorderSide(
+                            color: _tradeDiscoveryAccent(context),
+                            width: 1.5,
+                          ),
                         ),
                       ),
                       onChanged: (value) => setState(() {
@@ -556,103 +560,49 @@ class _TradePortfolioDiscoveryTemplateState
                 ),
                 const SizedBox(width: 10),
 
-                // Sort dropdown — dark box matching screenshot
-                Container(
+                // Sort dropdown — design-system CustomDropdown
+                CustomDropdown<String>(
+                  value: _sortBy,
+                  isExpanded: false,
                   height: 42,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: _getSearchBg(context),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: _getSearchBorder(context)),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _sortBy,
-                      icon: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.5),
-                      ),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                      dropdownColor: Theme.of(context).colorScheme.surface,
-                      items: const [
-                        DropdownMenuItem(value: 'name', child: Text('Name')),
-                        DropdownMenuItem(value: 'value', child: Text('Value')),
-                        DropdownMenuItem(
-                            value: 'performance', child: Text('Performance')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) {
-                          setState(() {
-                            _sortBy = v;
-                            _currentPage = 0;
-                          });
-                        }
-                      },
-                    ),
-                  ),
+                  fontSize: AppTypeScale.md,
+                  borderRadius: AppRadii.sm,
+                  primaryColor: _tradeDiscoveryAccent(context),
+                  backgroundColor: _getSearchBg(context),
+                  menuBackgroundColor: context.colors.cardSurface,
+                  borderColor: _getSearchBorder(context),
+                  textColor: context.colors.textPrimary,
+                  items: const [
+                    DropdownMenuItem(value: 'name', child: Text('Name')),
+                    DropdownMenuItem(value: 'value', child: Text('Value')),
+                    DropdownMenuItem(
+                        value: 'performance', child: Text('Performance')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() {
+                        _sortBy = v;
+                        _currentPage = 0;
+                      });
+                    }
+                  },
                 ),
                 const SizedBox(width: 10),
 
-                // Profitable Only toggle button — matches screenshot
-                GestureDetector(
+                // Profitable Only toggle chip
+                AmToggleChip(
+                  label: 'Profitable Only',
+                  selected: _showOnlyProfit,
+                  accentColor: _tradeDiscoveryAccent(context),
+                  borderRadius: AppRadii.button,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
                   onTap: () => setState(() {
                     _showOnlyProfit = !_showOnlyProfit;
                     _currentPage = 0;
                   }),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    height: 42,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: _showOnlyProfit
-                          ? ModuleColors.trade.withValues(alpha: 0.15)
-                          : _getSearchBg(context),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: _showOnlyProfit
-                            ? ModuleColors.trade
-                            : _getSearchBorder(context),
-                        width: 1,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.trending_up_rounded,
-                          size: 16,
-                          color: _showOnlyProfit
-                              ? ModuleColors.trade
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withValues(alpha: 0.5),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Profitable Only',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: _showOnlyProfit
-                                ? ModuleColors.trade
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .onSurface
-                                    .withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ],
             ),
@@ -879,11 +829,14 @@ class _TradePortfolioDiscoveryTemplateState
             height: 32,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color: isCurrent ? ModuleColors.trade : _getBadgeBg(context),
+              color: isCurrent
+                  ? _tradeDiscoveryAccent(context)
+                  : _getBadgeBg(context),
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
-                color:
-                    isCurrent ? ModuleColors.trade : _getBadgeBorder(context),
+                color: isCurrent
+                    ? _tradeDiscoveryAccent(context)
+                    : _getBadgeBorder(context),
               ),
             ),
             alignment: Alignment.center,
@@ -963,7 +916,8 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
             boxShadow: _isHovered
                 ? [
                     BoxShadow(
-                      color: ModuleColors.trade.withValues(alpha: 0.22),
+                      color: _tradeDiscoveryAccent(context)
+                          .withValues(alpha: 0.22),
                       blurRadius: 24,
                       spreadRadius: -2,
                       offset: const Offset(0, 4),
@@ -999,7 +953,10 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                                   context.statusSuccess,
                                   context.statusSuccess.withValues(alpha: 0.85)
                                 ]
-                              : [ModuleColors.trade, ModuleColors.trade],
+                              : [
+                                  _tradeDiscoveryAccent(context),
+                                  _tradeDiscoveryAccent(context),
+                                ],
                         ),
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -1007,7 +964,7 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                         isProfit
                             ? Icons.trending_up_rounded
                             : Icons.assessment_rounded,
-                        color: Theme.of(context).colorScheme.onPrimary,
+                        color: context.colors.actionPrimaryFg,
                         size: 17,
                       ),
                     ),
@@ -1031,7 +988,7 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                             Text(
                               'PAPER',
                               style: TextStyle(
-                                color: ModuleColors.trade,
+                                color: _tradeDiscoveryAccent(context),
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.6,
@@ -1153,7 +1110,7 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                       Expanded(
                         child: _metric(
                           icon: Icons.swap_horiz_rounded,
-                          iconColor: ModuleColors.trade,
+                          iconColor: _tradeDiscoveryAccent(context),
                           label: p.activityMetricLabel,
                           value: p.displayActivityMetric,
                         ),
@@ -1208,7 +1165,7 @@ class _PortfolioHoverCardState extends State<_PortfolioHoverCard> {
                       Expanded(
                         child: _metric(
                           icon: Icons.check_circle_outline_rounded,
-                          iconColor: ModuleColors.trade,
+                          iconColor: _tradeDiscoveryAccent(context),
                           label:
                               p.hasClosedTradeSignal ? 'Win Rate' : 'Live Win',
                           value: p.hasOpenHoldings ? p.displayWinRate : '—',

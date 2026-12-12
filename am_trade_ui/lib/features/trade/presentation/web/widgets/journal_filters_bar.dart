@@ -120,36 +120,38 @@ class JournalFiltersBar extends StatelessWidget {
                 ),
               ],
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton.icon(
-                  onPressed: onToggleAdvancedFilters,
-                  icon: Icon(
-                      showAdvancedFilters
-                          ? Icons.expand_less
-                          : Icons.expand_more,
-                      size: 14),
-                  label: Text(showAdvancedFilters ? 'Less' : 'More',
-                      style: const TextStyle(fontSize: AppTypeScale.xs)),
-                  style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs, vertical: AppSpacing.xs)),
-                ),
-                if (_hasActiveFilters) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  TextButton.icon(
-                    onPressed: onClearFilters,
-                    icon: const Icon(Icons.clear_all, size: 14),
-                    label: const Text('Clear',
-                        style: TextStyle(fontSize: AppTypeScale.xs)),
-                    style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: AppSpacing.xs)),
+            Builder(
+              builder: (context) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppButton(
+                    text: showAdvancedFilters ? 'Less' : 'More',
+                    icon: showAdvancedFilters
+                        ? Icons.expand_less
+                        : Icons.expand_more,
+                    type: AppButtonType.text,
+                    height: 32,
+                    textColor: ModuleColorProvider.maybeOf(context) ??
+                        ModuleColors.trade,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+                    onPressed: onToggleAdvancedFilters,
                   ),
+                  if (_hasActiveFilters) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    AppButton(
+                      text: 'Clear',
+                      icon: Icons.clear_all,
+                      type: AppButtonType.text,
+                      height: 32,
+                      textColor: context.colors.textSecondary,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+                      onPressed: onClearFilters,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ],
         ),

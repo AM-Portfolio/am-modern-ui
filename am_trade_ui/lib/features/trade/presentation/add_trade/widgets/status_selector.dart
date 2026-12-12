@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../../internal/domain/enums/trade_statuses.dart';
@@ -52,7 +53,7 @@ class StatusSelector extends StatelessWidget {
                   label: 'Open',
                   icon: Icons.lock_open_rounded,
                   selectedIcon: Icons.lock_open,
-                  color: Colors.orange,
+                  color: context.colors.statusWarning,
                   isSelected: selectedStatus == TradeStatuses.open,
                   onTap: () => onStatusSelected(TradeStatuses.open),
                   isMobile: isMobile,
@@ -65,7 +66,7 @@ class StatusSelector extends StatelessWidget {
                   label: 'Win',
                   icon: Icons.trending_up_outlined,
                   selectedIcon: Icons.trending_up_rounded,
-                  color: Colors.green,
+                  color: context.colors.statusSuccess,
                   isSelected: selectedStatus == TradeStatuses.win,
                   onTap: () => onStatusSelected(TradeStatuses.win),
                   isMobile: isMobile,

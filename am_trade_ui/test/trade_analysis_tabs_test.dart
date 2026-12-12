@@ -9,9 +9,15 @@ import 'package:am_trade_ui/features/trade/internal/domain/entities/metrics/trad
 import 'package:am_trade_ui/features/trade/internal/domain/entities/metrics/trade_pattern_metrics.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/entities/metrics/trade_timing_metrics.dart';
 import 'package:am_trade_ui/features/trade/internal/domain/enums/metric_types.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/repositories/trade_metrics_repository.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/usecases/get_metric_types.dart';
+import 'package:am_trade_ui/features/trade/internal/domain/usecases/get_trade_metrics.dart';
 import 'package:am_trade_ui/features/trade/presentation/analysis/models/analysis_csv_exporter.dart';
 import 'package:am_trade_ui/features/trade/presentation/analysis/tabs/overview_analysis_tab.dart';
 import 'package:am_trade_ui/features/trade/presentation/analysis/tabs/risk_analysis_tab.dart';
+import 'package:am_trade_ui/features/trade/presentation/analysis/trade_analysis_page.dart';
+import 'package:am_trade_ui/features/trade/presentation/metrics/cubit/trade_metrics_cubit.dart';
+import 'package:am_trade_ui/features/trade/providers/trade_metrics_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +165,25 @@ Widget _wrapForTest(Widget child, {ThemeData? theme}) {
       ),
     ),
   );
+}
+
+class _FakeMetricsRepo implements TradeMetricsRepository {
+  final List<MetricsFilterRequest> requests = [];
+
+  @override
+  Future<TradeMetricsResponse> getMetrics(MetricsFilterRequest filter) async {
+    requests.add(filter);
+    return _sampleResponse();
+  }
+
+  @override
+  Future<List<MetricTypes>> getMetricTypes() async => const [
+        MetricTypes.performance,
+        MetricTypes.risk,
+        MetricTypes.distribution,
+        MetricTypes.strategy,
+        MetricTypes.timing,
+      ];
 }
 
 void main() {
@@ -315,6 +340,42 @@ void main() {
     expect(find.textContaining('3 open / unsold positions were excluded'), findsOneWidget);
   });
 
+  testWidgets('OverviewAnalysisTab renders glassmorphic benchmarks & streaks cleanly on mobile dark/light themes',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      await tester.pumpWidget(
+        _wrapForTest(
+          OverviewAnalysisTab(
+            response: _sampleResponse(),
+            rangeLabel: 'All time',
+          ),
+          theme: theme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Net Realized P&L'), findsOneWidget);
+      expect(find.text('Win Rate'), findsOneWidget);
+      expect(find.text('Profit Factor'), findsOneWidget);
+      expect(find.text('Expectancy'), findsOneWidget);
+      expect(find.text('Hold & Cadence'), findsOneWidget);
+      expect(find.text('Win / Loss Payoff Profile'), findsOneWidget);
+      expect(find.text('Streaks & Daily Benchmarks'), findsOneWidget);
+      expect(find.text('Best Trading Day'), findsOneWidget);
+      expect(find.text('Worst Trading Day'), findsOneWidget);
+      expect(find.text('Avg P&L / Active Day'), findsOneWidget);
+      expect(find.text('Best Win Streak'), findsOneWidget);
+      expect(find.text('Max Loss Streak'), findsOneWidget);
+      expect(find.text('Current Streak'), findsOneWidget);
+      expect(find.text('2 wins'), findsOneWidget);
+    }
+  });
+
   testWidgets('RiskAnalysisTab renders drawdown, ratios, duration & sizing cards cleanly on mobile',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -381,5 +442,80 @@ void main() {
     expect(find.text('-₹250.00'), findsOneWidget);
     expect(find.text('100.00%'), findsOneWidget);
     expect(find.textContaining('VaR —'), findsOneWidget);
+  });
+
+  testWidgets(
+      'TradeAnalysisPage uses design-system CustomDropdown and AppButton with matching height/radius on mobile',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _FakeMetricsRepo();
+    final cubit = TradeMetricsCubit(
+      getTradeMetrics: GetTradeMetrics(repo),
+      getMetricTypes: GetMetricTypes(repo),
+    );
+    addTearDown(cubit.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tradeMetricsCubitProvider.overrideWith((ref) async => cubit),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          themeAnimationDuration: Duration.zero,
+          home: ModuleColorProvider(
+            module: ModuleType.trade,
+            child: Scaffold(
+              body: TradeAnalysisPage(
+                portfolioId: 'p-realized',
+                portfolioName: 'Zerodha',
+                embedded: true,
+                mobilePortfolioPicker: SharedPortfolioSelector<String>(
+                  currentPortfolioId: 'p-realized',
+                  currentPortfolioName: 'Zerodha',
+                  portfolios: const ['p-realized'],
+                  idExtractor: (id) => id,
+                  nameExtractor: (_) => 'Zerodha',
+                  onPortfolioSelected: (_, __) {},
+                  dense: true,
+                  accentColor: ModuleColors.trade,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Both filter dropdowns use design-system CustomDropdown<String> and Apply uses AppButton.
+    final dropdownFinder = find.byType(CustomDropdown<String>);
+    final applyFinder = find.byType(AppButton);
+    expect(dropdownFinder, findsNWidgets(2));
+    expect(applyFinder, findsOneWidget);
+
+    final styleSize = tester.getSize(dropdownFinder.at(0));
+    final dateSize = tester.getSize(dropdownFinder.at(1));
+    final applySize = tester.getSize(applyFinder);
+    expect(styleSize.height, 40.0);
+    expect(dateSize.height, 40.0);
+    expect(applySize.height, 40.0);
+
+    // Date dropdown opens presets from design-system CustomDropdown overlay.
+    await tester.tap(dropdownFinder.at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('Last 7 days'), findsOneWidget);
+    expect(find.text('Custom range…'), findsOneWidget);
+
+    await tester.tap(find.text('Last 7 days'));
+    await tester.pumpAndSettle();
+    await tester.tap(applyFinder);
+    await tester.pumpAndSettle();
+
+    expect(repo.requests.length, greaterThanOrEqualTo(2));
   });
 }

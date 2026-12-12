@@ -149,8 +149,17 @@ class _TradeHoldingsTemplateState extends State<TradeHoldingsTemplate> {
                   ),
             ),
             if (widget.onRefresh != null) ...[
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: widget.onRefresh, child: const Text('Retry')),
+              const SizedBox(height: AppSpacing.md),
+              AppButton(
+                text: 'Retry',
+                icon: Icons.refresh_rounded,
+                type: AppButtonType.primary,
+                backgroundColor:
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                textColor: context.colors.actionPrimaryFg,
+                height: 40,
+                onPressed: widget.onRefresh,
+              ),
             ],
           ],
         ),
@@ -211,6 +220,8 @@ class _TradeHoldingsTemplateState extends State<TradeHoldingsTemplate> {
           if (pageNumber < 0 || pageNumber >= _totalPages) return const SizedBox.shrink();
 
           final isCurrentPage = pageNumber == _currentPage;
+          final accent =
+              ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4.0),
             child: InkWell(
@@ -219,18 +230,20 @@ class _TradeHoldingsTemplateState extends State<TradeHoldingsTemplate> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isCurrentPage ? ModuleColors.trade : Colors.transparent,
+                  color: isCurrentPage ? accent : Colors.transparent,
                   borderRadius: AppRadii.button,
                   border: Border.all(
                     color: isCurrentPage
-                        ? ModuleColors.trade
+                        ? accent
                         : context.colors.border,
                   ),
                 ),
                 child: Text(
                   '${pageNumber + 1}',
                   style: TextStyle(
-                    color: isCurrentPage ? theme.colorScheme.onPrimary : theme.textTheme.bodyMedium?.color,
+                    color: isCurrentPage
+                        ? context.colors.actionPrimaryFg
+                        : context.colors.textPrimary,
                     fontWeight: isCurrentPage ? FontWeight.bold : FontWeight.normal,
                   ),
                 ),

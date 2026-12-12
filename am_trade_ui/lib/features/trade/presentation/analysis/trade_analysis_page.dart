@@ -1,4 +1,5 @@
 import 'package:am_design_system/am_design_system.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,8 +16,27 @@ import 'models/analysis_csv_exporter.dart';
 import 'tabs/overview_analysis_tab.dart';
 import 'tabs/risk_analysis_tab.dart';
 import 'tabs/timing_analysis_tab.dart';
+import 'widgets/analysis_shared_widgets.dart';
 
 enum _AnalysisTab { overview, timing, risk }
+
+const double _kControlHeight = 40.0;
+
+double _controlRadius(BuildContext context) {
+  final config = DesignSystemProvider.of(context);
+  final isIosNative =
+      !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS;
+  return isIosNative ? config.defaultRadius / 2 : config.defaultRadius;
+}
+
+const _datePresetOptions = <({String key, String label})>[
+  (key: 'all', label: 'All time'),
+  (key: '7d', label: 'Last 7 days'),
+  (key: '30d', label: 'Last 30 days'),
+  (key: '90d', label: 'Last 90 days'),
+  (key: 'ytd', label: 'Year to date'),
+  (key: 'custom', label: 'Custom range…'),
+];
 
 /// Trade module accent — prefers [ModuleColorProvider], falls back to
 /// [ModuleColors.trade] (brand-synced).
@@ -35,6 +55,7 @@ class TradeAnalysisPage extends ConsumerStatefulWidget {
     this.onOpenCalendar,
     this.onOpenJournalInsights,
     this.embedded = false,
+    this.mobilePortfolioPicker,
   });
 
   final String portfolioId;
@@ -44,6 +65,7 @@ class TradeAnalysisPage extends ConsumerStatefulWidget {
 
   /// When true (mobile tab body), skip outer [Scaffold] to avoid nesting.
   final bool embedded;
+  final Widget? mobilePortfolioPicker;
 
   @override
   ConsumerState<TradeAnalysisPage> createState() => _TradeAnalysisPageState();
@@ -54,6 +76,7 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
   late DateTime _startDate;
   late DateTime _endDate;
   bool _usingAllTime = true;
+  String _datePresetKey = 'all';
   String? _holdingStyle;
 
   /// Backend holding-style keys only — never forward arbitrary UI strings.
@@ -128,8 +151,57 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
       _startDate = all.start;
       _endDate = all.end;
       _usingAllTime = true;
+      _datePresetKey = 'all';
     });
     _loadMetrics();
+  }
+
+  Future<void> _onDatePresetSelected(
+    String presetKey, {
+    required bool mobile,
+  }) async {
+    if (presetKey == 'custom') {
+      await _pickDateRange(mobile: mobile);
+      return;
+    }
+
+    final now = DateTime.now();
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
+    late final DateTime nextStart;
+    late final DateTime nextEnd;
+    bool allTime = false;
+
+    switch (presetKey) {
+      case '7d':
+        nextStart = DateTime(now.year, now.month, now.day)
+            .subtract(const Duration(days: 6));
+        nextEnd = todayEnd;
+      case '30d':
+        nextStart = DateTime(now.year, now.month, now.day)
+            .subtract(const Duration(days: 29));
+        nextEnd = todayEnd;
+      case '90d':
+        nextStart = DateTime(now.year, now.month, now.day)
+            .subtract(const Duration(days: 89));
+        nextEnd = todayEnd;
+      case 'ytd':
+        nextStart = DateTime(now.year, 1, 1);
+        nextEnd = todayEnd;
+      case 'all':
+      default:
+        final all = _allTimeRange;
+        nextStart = all.start;
+        nextEnd = all.end;
+        allTime = true;
+    }
+
+    setState(() {
+      _startDate = nextStart;
+      _endDate = nextEnd;
+      _usingAllTime = allTime;
+      _datePresetKey = presetKey;
+    });
+    if (!mobile) await _loadMetrics();
   }
 
   Future<void> _pickDateRange({required bool mobile}) async {
@@ -163,8 +235,9 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
       _startDate = picked!.start;
       _endDate = picked.end;
       _usingAllTime = choseAllTime;
+      _datePresetKey = choseAllTime ? 'all' : 'custom';
     });
-    // Mobile: home Apply loads. Desktop: apply immediately after pick.
+    // Mobile: Apply loads. Desktop: apply immediately after pick.
     if (!mobile) await _loadMetrics();
   }
 
@@ -210,6 +283,8 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
       context: context,
       builder: (dialogCtx) {
         final colors = dialogCtx.colors;
+        final accent =
+            ModuleColorProvider.maybeOf(dialogCtx) ?? ModuleColors.trade;
         return AlertDialog(
           title: const Text('Export Analysis Summary (CSV)'),
           content: SizedBox(
@@ -249,11 +324,17 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
             ),
           ),
           actions: [
-            TextButton(
+            AppButton(
+              text: 'Close',
+              type: AppButtonType.text,
+              textColor: colors.textSecondary,
               onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: const Text('Close'),
             ),
-            FilledButton.icon(
+            AppButton(
+              text: 'Copy CSV',
+              icon: Icons.copy_rounded,
+              backgroundColor: accent,
+              textColor: colors.actionPrimaryFg,
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: csv));
                 if (!dialogCtx.mounted) return;
@@ -272,8 +353,6 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
                   ),
                 );
               },
-              icon: const Icon(Icons.copy_rounded, size: 16),
-              label: const Text('Copy CSV'),
             ),
           ],
         );
@@ -314,76 +393,58 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
                   onHoldingStyleChanged: (style) =>
                       _onHoldingStyleChanged(style, autoLoad: false),
                   dateLabel: _dateLabel(context),
-                  onPickDateRange: () => _pickDateRange(mobile: true),
+                  datePresetKey: _datePresetKey,
+                  onDatePresetSelected: (key) =>
+                      _onDatePresetSelected(key, mobile: true),
                   onApply: _loadMetrics,
                   accent: accent,
+                  portfolioPicker: widget.mobilePortfolioPicker,
                 )
-              else
-                AppCard(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+              else ...[
+                AnalysisGlassSurface(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  borderRadius: AppRadii.card,
+                  accentTint: accent,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: AppSpacing.sm,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Explore performance',
-                              style: context.text.sectionTitle(),
-                            ),
-                          ),
-                          Text(
-                            'Realized trades',
-                            style: context.text.caption().copyWith(
-                                  color: colors.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ],
+                      _AnalysisTabBar(
+                        selected: _tab,
+                        onSelected: (tab) => setState(() => _tab = tab),
+                        filled: true,
+                        accent: accent,
                       ),
-                      const SizedBox(height: AppSpacing.sm),
                       Wrap(
-                        alignment: WrapAlignment.spaceBetween,
+                        spacing: AppSpacing.sm,
                         crossAxisAlignment: WrapCrossAlignment.center,
-                        runSpacing: AppSpacing.md,
                         children: [
-                          _AnalysisTabBar(
-                            selected: _tab,
-                            onSelected: (tab) => setState(() => _tab = tab),
+                          _HoldingStyleFilter(
+                            selected: _holdingStyle,
+                            onChanged: _onHoldingStyleChanged,
                             filled: false,
+                            stacked: false,
                             accent: accent,
                           ),
-                          Wrap(
-                            spacing: AppSpacing.sm,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _HoldingStyleFilter(
-                                selected: _holdingStyle,
-                                onChanged: _onHoldingStyleChanged,
-                                filled: false,
-                                stacked: false,
-                                accent: accent,
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              _DateApplyBar(
-                                dateLabel: _dateLabel(context),
-                                usingAllTime: _usingAllTime,
-                                onPickDateRange: () =>
-                                    _pickDateRange(mobile: false),
-                                onResetAllTime: _resetToAllTime,
-                                onApply: _loadMetrics,
-                                onRefresh: _loadMetrics,
-                                onDownload: _openExportDialog,
-                                compactIcons: false,
-                                accent: accent,
-                              ),
-                            ],
+                          _DateApplyBar(
+                            dateLabel: _dateLabel(context),
+                            datePresetKey: _datePresetKey,
+                            usingAllTime: _usingAllTime,
+                            onDatePresetSelected: (key) =>
+                                _onDatePresetSelected(key, mobile: false),
+                            onResetAllTime: _resetToAllTime,
+                            onApply: _loadMetrics,
+                            onRefresh: _loadMetrics,
+                            onDownload: _openExportDialog,
+                            accent: accent,
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
+              ],
               const SizedBox(height: AppSpacing.md),
               Expanded(
                 child: cubitAsync.when(
@@ -442,11 +503,16 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
           ),
         );
 
-        if (widget.embedded) return content;
+        final ambient = AnalysisAmbientBackdrop(
+          accent: accent,
+          child: content,
+        );
+
+        if (widget.embedded) return ambient;
 
         return ColoredBox(
           color: colors.scaffoldBackground,
-          child: content,
+          child: ambient,
         );
       },
     );
@@ -460,7 +526,8 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
   }
 }
 
-/// Mobile Metrics chrome: tabs → Style dropdown + Date chip + Apply.
+/// Mobile Metrics chrome: glass header with portfolio picker + tabs + unified
+/// design-system filter dropdowns & Apply button.
 class _MobileAnalysisChrome extends StatelessWidget {
   const _MobileAnalysisChrome({
     required this.tab,
@@ -468,9 +535,11 @@ class _MobileAnalysisChrome extends StatelessWidget {
     required this.holdingStyle,
     required this.onHoldingStyleChanged,
     required this.dateLabel,
-    required this.onPickDateRange,
+    required this.datePresetKey,
+    required this.onDatePresetSelected,
     required this.onApply,
     required this.accent,
+    this.portfolioPicker,
   });
 
   final _AnalysisTab tab;
@@ -478,9 +547,11 @@ class _MobileAnalysisChrome extends StatelessWidget {
   final String? holdingStyle;
   final ValueChanged<String?> onHoldingStyleChanged;
   final String dateLabel;
-  final VoidCallback onPickDateRange;
+  final String datePresetKey;
+  final ValueChanged<String> onDatePresetSelected;
   final VoidCallback onApply;
   final Color accent;
+  final Widget? portfolioPicker;
 
   /// Dropdown uses '' for All so [CustomDropdown] always has a non-null value.
   static const _styleOptions = <({String label, String key})>[
@@ -493,124 +564,181 @@ class _MobileAnalysisChrome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isDark = context.isDark;
     final styleKey = holdingStyle ?? '';
+    final radius = _controlRadius(context);
+    final controlBg =
+        colors.surface.withValues(alpha: isDark ? 0.58 : 0.88);
+    final controlBorder = accent.withValues(alpha: isDark ? 0.34 : 0.28);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _AnalysisTabBar(
-          selected: tab,
-          onSelected: onTabSelected,
-          filled: true,
-          bare: true,
-          accent: accent,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              flex: 3,
-              child: CustomDropdown<String>(
-                value: styleKey,
-                hint: 'Style',
-                height: 44,
-                fontSize: AppTypeScale.md,
-                borderRadius: AppRadii.sm,
-                primaryColor: accent,
-                backgroundColor: colors.cardSurface,
-                menuBackgroundColor: colors.cardSurface,
-                borderColor: colors.border.withValues(alpha: 0.45),
-                textColor: colors.textPrimary,
-                items: [
-                  for (final o in _styleOptions)
-                    DropdownMenuItem<String>(
-                      value: o.key,
-                      child: Text(o.label),
+    return AnalysisGlassSurface(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      borderRadius: AppRadii.card,
+      accentTint: accent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final pickerWidth =
+                  (constraints.maxWidth * 0.32).clamp(94.0, 114.0);
+              return Row(
+                children: [
+                  if (portfolioPicker != null) ...[
+                    SizedBox(width: pickerWidth, child: portfolioPicker),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  Expanded(
+                    child: _AnalysisTabBar(
+                      selected: tab,
+                      onSelected: onTabSelected,
+                      filled: true,
+                      accent: accent,
                     ),
+                  ),
                 ],
-                onChanged: (key) {
-                  if (key == null) return;
-                  onHoldingStyleChanged(key.isEmpty ? null : key);
-                },
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.sm + 2),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: CustomDropdown<String>(
+                  value: styleKey,
+                  hint: 'Style',
+                  height: _kControlHeight,
+                  fontSize: AppTypeScale.md,
+                  iconSize: 18,
+                  borderRadius: radius,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm + 2,
+                  ),
+                  primaryColor: accent,
+                  backgroundColor: controlBg,
+                  menuBackgroundColor: colors.cardSurface,
+                  borderColor: controlBorder,
+                  textColor: colors.textPrimary,
+                  leading: Icon(
+                    Icons.tune_rounded,
+                    size: 15,
+                    color: accent,
+                  ),
+                  items: [
+                    for (final o in _styleOptions)
+                      DropdownMenuItem<String>(
+                        value: o.key,
+                        child: Text(o.label),
+                      ),
+                  ],
+                  onChanged: (key) {
+                    if (key == null) return;
+                    onHoldingStyleChanged(key.isEmpty ? null : key);
+                  },
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              flex: 4,
-              child: _DateRangeChip(
-                label: dateLabel,
-                onTap: onPickDateRange,
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                flex: 4,
+                child: _DatePresetDropdown(
+                  dateLabel: dateLabel,
+                  presetKey: datePresetKey,
+                  accent: accent,
+                  borderRadius: radius,
+                  backgroundColor: controlBg,
+                  borderColor: controlBorder,
+                  isExpanded: true,
+                  onSelected: onDatePresetSelected,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            AppButton(
-              text: 'Apply',
-              type: AppButtonType.primary,
-              onPressed: onApply,
-              height: 44,
-              backgroundColor: accent,
-            ),
-          ],
-        ),
-      ],
+              const SizedBox(width: AppSpacing.sm),
+              AppButton(
+                text: 'Apply',
+                type: AppButtonType.primary,
+                onPressed: onApply,
+                height: _kControlHeight,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                backgroundColor: accent,
+                textColor: colors.actionPrimaryFg,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _DateRangeChip extends StatelessWidget {
-  const _DateRangeChip({
-    required this.label,
-    required this.onTap,
+/// Design-system [CustomDropdown] for selecting quick date presets or opening
+/// the full custom date range picker.
+class _DatePresetDropdown extends StatelessWidget {
+  const _DatePresetDropdown({
+    required this.dateLabel,
+    required this.presetKey,
+    required this.accent,
+    required this.borderRadius,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.onSelected,
+    this.isExpanded = true,
   });
 
-  final String label;
-  final VoidCallback onTap;
+  final String dateLabel;
+  final String presetKey;
+  final Color accent;
+  final double borderRadius;
+  final Color backgroundColor;
+  final Color borderColor;
+  final ValueChanged<String> onSelected;
+  final bool isExpanded;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Material(
-      color: colors.cardSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadii.button,
-        side: BorderSide(color: colors.border.withValues(alpha: 0.45)),
+    return CustomDropdown<String>(
+      value: presetKey,
+      hint: 'All time',
+      height: _kControlHeight,
+      isExpanded: isExpanded,
+      fontSize: AppTypeScale.md,
+      iconSize: 18,
+      borderRadius: borderRadius,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm + 2,
       ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadii.button,
-        child: SizedBox(
-          height: 44,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.calendar_today_outlined,
-                  size: 16,
-                  color: colors.textSecondary,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.label(compact: true).copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                ),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: colors.textSecondary,
-                ),
-              ],
-            ),
-          ),
+      primaryColor: accent,
+      backgroundColor: backgroundColor,
+      menuBackgroundColor: colors.cardSurface,
+      borderColor: borderColor,
+      textColor: colors.textPrimary,
+      menuMaxWidth: 200,
+      leading: Icon(
+        Icons.calendar_today_outlined,
+        size: 15,
+        color: accent,
+      ),
+      selectedItemBuilder: (ctx, _) => Text(
+        dateLabel,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: colors.textPrimary,
+          fontSize: AppTypeScale.md,
+          fontWeight: FontWeight.w500,
         ),
       ),
+      items: [
+        for (final preset in _datePresetOptions)
+          DropdownMenuItem<String>(
+            value: preset.key,
+            child: Text(preset.label),
+          ),
+      ],
+      onChanged: (key) {
+        if (key == null) return;
+        onSelected(key);
+      },
     );
   }
 }
@@ -618,116 +746,118 @@ class _DateRangeChip extends StatelessWidget {
 class _DateApplyBar extends StatelessWidget {
   const _DateApplyBar({
     required this.dateLabel,
+    required this.datePresetKey,
     required this.usingAllTime,
-    required this.onPickDateRange,
+    required this.onDatePresetSelected,
     required this.onResetAllTime,
     required this.onApply,
     required this.onRefresh,
     required this.onDownload,
     required this.accent,
-    this.compactIcons = false,
   });
 
   final String dateLabel;
+  final String datePresetKey;
   final bool usingAllTime;
-  final VoidCallback onPickDateRange;
+  final ValueChanged<String> onDatePresetSelected;
   final VoidCallback onResetAllTime;
   final VoidCallback onApply;
   final VoidCallback onRefresh;
   final VoidCallback onDownload;
   final Color accent;
-  final bool compactIcons;
-
-  Widget _iconButton(
-    BuildContext context, {
-    required IconData icon,
-    required VoidCallback onPressed,
-    required String tooltip,
-  }) {
-    final colors = context.colors;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: colors.cardSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.button,
-          side: BorderSide(color: colors.border.withValues(alpha: 0.45)),
-        ),
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: AppRadii.button,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 18, color: colors.textSecondary),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final isDark = context.isDark;
+    final radius = _controlRadius(context);
+    final controlBg =
+        colors.surface.withValues(alpha: isDark ? 0.58 : 0.88);
+    final controlBorder = accent.withValues(alpha: isDark ? 0.34 : 0.28);
+
     return Wrap(
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.sm,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        AppButton(
-          text: dateLabel,
-          type: AppButtonType.secondary,
-          isOutlined: true,
-          icon: Icons.calendar_today_outlined,
-          onPressed: onPickDateRange,
-          height: 44,
+        _DatePresetDropdown(
+          dateLabel: dateLabel,
+          presetKey: datePresetKey,
+          accent: accent,
+          borderRadius: radius,
+          backgroundColor: controlBg,
+          borderColor: controlBorder,
+          isExpanded: false,
+          onSelected: onDatePresetSelected,
         ),
         if (!usingAllTime)
           AppButton(
             text: 'All time',
             type: AppButtonType.text,
             onPressed: onResetAllTime,
-            height: 44,
+            height: _kControlHeight,
             textColor: accent,
           ),
         AppButton(
           text: 'Apply',
           type: AppButtonType.primary,
           onPressed: onApply,
-          height: 44,
+          height: _kControlHeight,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           backgroundColor: accent,
+          textColor: colors.actionPrimaryFg,
         ),
-        if (compactIcons) ...[
-          _iconButton(
-            context,
-            icon: Icons.refresh,
-            onPressed: onRefresh,
-            tooltip: 'Refresh',
-          ),
-          _iconButton(
-            context,
-            icon: Icons.download_outlined,
-            onPressed: onDownload,
-            tooltip: 'Download',
-          ),
-        ] else ...[
-          AppButton(
-            text: '',
-            icon: Icons.refresh,
-            type: AppButtonType.secondary,
-            isOutlined: true,
-            onPressed: onRefresh,
-            height: 44,
-          ),
-          AppButton(
-            text: '',
-            icon: Icons.download_outlined,
-            type: AppButtonType.secondary,
-            isOutlined: true,
-            onPressed: onDownload,
-            height: 44,
-          ),
-        ],
+        _DesktopHeaderIconButton(
+          tooltip: 'Refresh metrics',
+          icon: Icons.refresh_rounded,
+          accent: accent,
+          onPressed: onRefresh,
+        ),
+        _DesktopHeaderIconButton(
+          tooltip: 'Export summary CSV',
+          icon: Icons.download_outlined,
+          accent: accent,
+          onPressed: onDownload,
+        ),
       ],
+    );
+  }
+}
+
+class _DesktopHeaderIconButton extends StatelessWidget {
+  const _DesktopHeaderIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.accent,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = _controlRadius(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(radius),
+          onTap: onPressed,
+          child: Container(
+            width: _kControlHeight,
+            height: _kControlHeight,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: accent),
+            ),
+            child: Icon(icon, size: 18, color: accent),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -825,7 +955,6 @@ class _AnalysisTabBar extends StatelessWidget {
     required this.onSelected,
     required this.accent,
     this.filled = false,
-    this.bare = false,
   });
 
   final _AnalysisTab selected;
@@ -833,24 +962,26 @@ class _AnalysisTabBar extends StatelessWidget {
   final Color accent;
   final bool filled;
 
-  /// When true, chips sit directly on the page (no card chrome) — mobile mock.
-  final bool bare;
-
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final chips = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           for (final tab in _AnalysisTab.values) ...[
-            if (tab.index > 0) const SizedBox(width: AppSpacing.sm),
+            if (tab.index > 0) const SizedBox(width: AppSpacing.xs),
             AmToggleChip(
               label: _label(tab),
               selected: selected == tab,
               compact: true,
               filled: filled,
               accentColor: accent,
+              borderRadius: AppRadii.chip,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm + 3,
+                vertical: 5,
+              ),
               onTap: () => onSelected(tab),
             ),
           ],
@@ -858,19 +989,14 @@ class _AnalysisTabBar extends StatelessWidget {
       ),
     );
 
-    if (bare) return chips;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.cardSurface,
-        borderRadius: AppRadii.card,
-        border: Border.all(color: colors.border.withValues(alpha: 0.35)),
+    return SizedBox(
+      height: 36,
+      child: AnalysisGlassSurface(
+        isNested: true,
+        borderRadius: AppRadii.chip,
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+        child: Center(widthFactor: 1, child: chips),
       ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      child: chips,
     );
   }
 

@@ -25,46 +25,52 @@ class FavoriteFilterPanel extends StatelessWidget {
     ),
   );
 
-  Widget _buildDropdownIcon(ThemeData theme, FavoriteFilter? selectedFilter) => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      Icon(Icons.bookmark_rounded, color: ModuleColors.trade, size: 20),
-      if (selectedFilter != null)
-        Positioned(
-          right: -2,
-          top: -2,
-          child: Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: ModuleColors.trade,
-              shape: BoxShape.circle,
-              border: Border.all(color: theme.scaffoldBackgroundColor, width: 1.5),
-            ),
-            child: const Icon(Icons.check, size: 8, color: Colors.white),
-          ),
-        ),
-    ],
-  );
-
-  PopupMenuItem<String> _buildHeaderMenuItem(ThemeData theme, int filterCount) => PopupMenuItem<String>(
-    enabled: false,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: Row(
+  Widget _buildDropdownIcon(BuildContext context, ThemeData theme, FavoriteFilter? selectedFilter) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
-        Icon(Icons.bookmark_rounded, size: 18, color: ModuleColors.trade),
-        const SizedBox(width: 8),
-        Text(
-          'Favorite Filters',
-          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: ModuleColors.trade),
-        ),
-        const Spacer(),
-        Text(
-          '$filterCount',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor, fontWeight: FontWeight.bold),
-        ),
+        Icon(Icons.bookmark_rounded, color: accent, size: 20),
+        if (selectedFilter != null)
+          Positioned(
+            right: -2,
+            top: -2,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: accent,
+                shape: BoxShape.circle,
+                border: Border.all(color: context.colors.scaffoldBackground, width: 1.5),
+              ),
+              child: Icon(Icons.check, size: 8, color: context.colors.actionPrimaryFg),
+            ),
+          ),
       ],
-    ),
-  );
+    );
+  }
+
+  PopupMenuItem<String> _buildHeaderMenuItem(BuildContext context, ThemeData theme, int filterCount) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return PopupMenuItem<String>(
+      enabled: false,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Icon(Icons.bookmark_rounded, size: 18, color: accent),
+          const SizedBox(width: 8),
+          Text(
+            'Favorite Filters',
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: accent),
+          ),
+          const Spacer(),
+          Text(
+            '$filterCount',
+            style: theme.textTheme.bodySmall?.copyWith(color: context.colors.textSecondary, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
+  }
 
   PopupMenuItem<String> _buildFilterMenuItem(
     BuildContext context,
@@ -73,13 +79,14 @@ class FavoriteFilterPanel extends StatelessWidget {
     bool isSelected,
   ) {
     final isDefault = filter.isDefault;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return PopupMenuItem<String>(
       value: filter.id,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Row(
         children: [
-          if (isSelected) Icon(Icons.check_circle, size: 16, color: ModuleColors.trade) else const SizedBox(width: 16),
+          if (isSelected) Icon(Icons.check_circle, size: 16, color: accent) else const SizedBox(width: 16),
           const SizedBox(width: 8),
           if (isDefault) ...[
             Icon(Icons.star, size: 14, color: context.statusWarning),
@@ -90,7 +97,7 @@ class FavoriteFilterPanel extends StatelessWidget {
               filter.name,
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                color: isSelected ? ModuleColors.trade : null,
+                color: isSelected ? accent : null,
               ),
             ),
           ),
@@ -140,10 +147,10 @@ class FavoriteFilterPanel extends StatelessWidget {
     final theme = Theme.of(context);
 
     return PopupMenuButton<String>(
-      icon: _buildDropdownIcon(theme, selectedFilter),
+      icon: _buildDropdownIcon(context, theme, selectedFilter),
       tooltip: 'Favorite Filters',
       itemBuilder: (context) => [
-        _buildHeaderMenuItem(theme, filterList.filters.length),
+        _buildHeaderMenuItem(context, theme, filterList.filters.length),
         const PopupMenuDivider(),
         ...filterList.filters.map((filter) {
           final isSelected = selectedFilter?.id == filter.id;
@@ -183,7 +190,7 @@ class FavoriteFilterPanel extends StatelessWidget {
                 tooltip: 'Set as default',
               ),
             IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              icon: Icon(Icons.delete_outline, color: context.colors.statusError),
               onPressed: () {
                 Navigator.of(dialogContext).pop();
                 _confirmDelete(context, filter);
@@ -225,7 +232,14 @@ class FavoriteFilterPanel extends StatelessWidget {
         child: AlertDialog(
           title: const Text('Manage Favorite Filters'),
           content: SizedBox(width: 500, child: _buildManageDialogContent(dialogContext, context, cubit)),
-          actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Close'))],
+          actions: [
+            AppButton(
+              text: 'Close',
+              type: AppButtonType.text,
+              textColor: dialogContext.colors.textSecondary,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
+          ],
         ),
       ),
     );
@@ -238,14 +252,20 @@ class FavoriteFilterPanel extends StatelessWidget {
         title: const Text('Delete Favorite Filter'),
         content: Text('Are you sure you want to delete "${filter.name}"?'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: dialogContext.colors.textSecondary,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
+          AppButton(
+            text: 'Delete',
+            type: AppButtonType.text,
+            textColor: dialogContext.colors.statusError,
             onPressed: () {
-              context.read<FavoriteFilterCubit>().deleteFilter( filter.id);
+              context.read<FavoriteFilterCubit>().deleteFilter(filter.id);
               Navigator.of(dialogContext).pop();
             },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
           ),
         ],
       ),

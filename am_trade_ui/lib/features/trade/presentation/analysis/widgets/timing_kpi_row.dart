@@ -94,10 +94,13 @@ class TimingKpiRow extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final twoColumns = constraints.maxWidth >= 320;
+        final compactCards = constraints.maxWidth < 520;
         final wide = constraints.maxWidth >= 900;
         final cards = [
           _KpiCard(
             title: 'Total P&L',
+            compact: compactCards,
             value: totalPnl == null ? '—' : _signedInr(totalPnl),
             subtitle: totalPct == null
                 ? null
@@ -123,6 +126,7 @@ class TimingKpiRow extends StatelessWidget {
           ),
           _KpiCard(
             title: timingAvgKpiTitle(avgBasis),
+            compact: compactCards,
             value: avgPnl == null ? '—' : _signedInr(avgPnl),
             subtitle: avgBasis == TimingAvgBasis.perActiveDay &&
                     dist != null &&
@@ -145,6 +149,7 @@ class TimingKpiRow extends StatelessWidget {
           ),
           _KpiCard(
             title: 'Win Rate',
+            compact: compactCards,
             value: winRate == null ? '—' : '${winRate.toStringAsFixed(1)}%',
             valueColor: winRate == null
                 ? null
@@ -172,6 +177,7 @@ class TimingKpiRow extends StatelessWidget {
           ),
           _KpiCard(
             title: 'Best Session',
+            compact: compactCards,
             value: bestLabel ?? '—',
             subtitle: bestSub,
             valueColor: bestLabel == null ? null : context.statusSuccess,
@@ -186,6 +192,7 @@ class TimingKpiRow extends StatelessWidget {
           ),
           _KpiCard(
             title: 'Avg Hold Time',
+            compact: compactCards,
             value: holdMinutes == null ? '—' : formatHoldDuration(holdMinutes),
             subtitle: 'Across all trades',
             sparkline: Icon(
@@ -208,17 +215,22 @@ class TimingKpiRow extends StatelessWidget {
           );
         }
 
-        // Mobile / narrow: 2-up grid; last KPI (Avg Hold) spans full width.
-        final half = (constraints.maxWidth - AppSpacing.sm) / 2;
+        // The embedded pane can be much narrower than the device viewport.
+        // Hide sparklines there and retain readable two-column metric cards.
+        final columns = twoColumns ? 2 : 1;
+        final cardWidth = columns == 2
+            ? (constraints.maxWidth - AppSpacing.sm) / 2
+            : constraints.maxWidth;
         return Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
             for (var i = 0; i < cards.length; i++)
               SizedBox(
-                width: (compact && i == cards.length - 1)
+                width: (i == cards.length - 1 || columns == 1)
                     ? constraints.maxWidth
-                    : half,
+                    : cardWidth,
+                height: 112,
                 child: cards[i],
               ),
           ],
@@ -258,6 +270,7 @@ class _KpiCard extends StatelessWidget {
     this.valueColor,
     this.subtitleColor,
     this.sparkline,
+    this.compact = false,
   });
 
   final String title;
@@ -266,6 +279,7 @@ class _KpiCard extends StatelessWidget {
   final Color? valueColor;
   final Color? subtitleColor;
   final Widget? sparkline;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +344,7 @@ class _KpiCard extends StatelessWidget {
               ],
             ),
           ),
-          if (sparkline != null) ...[
+          if (sparkline != null && !compact) ...[
             const SizedBox(width: AppSpacing.sm),
             SizedBox(
               width: 64,

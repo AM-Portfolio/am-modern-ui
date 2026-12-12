@@ -118,10 +118,11 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final theme = Theme.of(context);
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     if (_loading) {
       return Center(
-        child: CircularProgressIndicator(color: ModuleColors.trade),
+        child: CircularProgressIndicator(color: accent),
       );
     }
     if (_error != null) {
@@ -134,7 +135,8 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
             AppButton(
               text: 'Retry',
               type: AppButtonType.primary,
-              backgroundColor: ModuleColors.trade,
+              backgroundColor: accent,
+              textColor: colors.actionPrimaryFg,
               onPressed: _load,
               height: 36,
             ),
@@ -157,7 +159,7 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
         : '${_report!.from ?? '—'} → ${_report!.to ?? '—'}';
 
     return RefreshIndicator(
-      color: ModuleColors.trade,
+      color: accent,
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -220,14 +222,15 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
               leading: Icon(
                 Icons.insights_outlined,
                 size: 18,
-                color: ModuleColors.trade,
+                color: accent,
               ),
               trailing: widget.onReviewTrades == null
                   ? null
                   : AppButton(
                       text: 'Review trade',
                       type: AppButtonType.primary,
-                      backgroundColor: ModuleColors.trade,
+                      backgroundColor: accent,
+                      textColor: colors.actionPrimaryFg,
                       onPressed: widget.onReviewTrades,
                       height: 36,
                     ),
@@ -282,7 +285,7 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
               leading: Icon(
                 Icons.report_gmailerrorred_outlined,
                 size: 18,
-                color: ModuleColors.trade,
+                color: accent,
               ),
               child: _mistakes.isEmpty
                   ? Text(
@@ -314,7 +317,7 @@ class JournalInsightsPageState extends State<JournalInsightsPage> {
               leading: Icon(
                 Icons.menu_book_outlined,
                 size: 18,
-                color: ModuleColors.trade,
+                color: accent,
               ),
               child: _lessons.isEmpty
                   ? Text(
@@ -431,7 +434,10 @@ class _InsightMetricCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: empty ? colors.textSecondary : ModuleColors.trade,
+                    color: empty
+                        ? colors.textSecondary
+                        : (ModuleColorProvider.maybeOf(context) ??
+                            ModuleColors.trade),
                     height: 1.1,
                   ),
                 ),
@@ -442,10 +448,15 @@ class _InsightMetricCard extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: ModuleColors.trade.withValues(alpha: 0.12),
+              color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)
+                  .withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(9),
             ),
-            child: Icon(metric.icon, size: 16, color: ModuleColors.trade),
+            child: Icon(
+              metric.icon,
+              size: 16,
+              color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+            ),
           ),
         ],
       ),
@@ -564,13 +575,15 @@ class _LessonRow extends StatelessWidget {
               vertical: AppSpacing.xxs + 1,
             ),
             decoration: BoxDecoration(
-              color: ModuleColors.trade.withValues(alpha: 0.12),
+              color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)
+                  .withValues(alpha: 0.12),
               borderRadius: AppRadii.chip,
             ),
             child: Text(
               '${lesson.executionScore}/10',
               style: theme.textTheme.labelSmall?.copyWith(
-                color: ModuleColors.trade,
+                color:
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                 fontWeight: FontWeight.w700,
               ),
             ),

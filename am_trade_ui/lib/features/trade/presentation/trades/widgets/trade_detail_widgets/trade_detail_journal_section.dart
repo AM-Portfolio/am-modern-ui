@@ -111,13 +111,14 @@ class _TradeDetailJournalSectionState
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final status = _loading
         ? SizedBox(
             height: 16,
             width: 16,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: ModuleColors.trade,
+              color: accent,
             ),
           )
         : _error != null
@@ -213,7 +214,7 @@ class _TradeDetailJournalSectionState
             text: 'Journal this',
             icon: Icons.menu_book_outlined,
             isOutlined: true,
-            textColor: ModuleColors.trade,
+            textColor: accent,
             height: 30,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
