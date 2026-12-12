@@ -2,10 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:am_common/core/config/config_service.dart';
 
 void main() {
-  test('OMS defaults to the trade gateway prefix', () {
+  test('OMS defaults to the host-root ingress', () {
     final omsBase = ConfigService.config.api.oms!.baseUrl;
 
-    // Resources stay relative (/v1/prefs); the gateway prefix belongs here.
-    expect(omsBase, endsWith('/trade'));
+    // Wallet/order routes are owned by am-oms at /v1/*, not Java /trade.
+    expect(omsBase, isNot(endsWith('/trade')));
   });
 }
