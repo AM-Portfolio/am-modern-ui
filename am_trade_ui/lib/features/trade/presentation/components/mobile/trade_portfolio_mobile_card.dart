@@ -103,16 +103,18 @@ class TradePortfolioMobileCard extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: ModuleColors.trade.withOpacity(0.1),
+                                  color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade).withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(3),
-                                  border: Border.all(color: ModuleColors.trade.withOpacity(0.3)),
+                                  border: Border.all(
+                                    color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade).withValues(alpha: 0.3),
+                                  ),
                                 ),
                                 child: Text(
                                   'TRADE',
                                   style: TextStyle(
                                     fontSize: 7,
                                     fontWeight: FontWeight.bold,
-                                    color: ModuleColors.trade,
+                                    color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                                     letterSpacing: 0.3,
                                   ),
                                 ),
@@ -173,7 +175,13 @@ class TradePortfolioMobileCard extends StatelessWidget {
               // Trade Metrics — equal Expanded columns (flat, no nested outline)
               Row(
                   children: [
-                    _buildMetric(context, portfolio.activityMetricLabel, portfolio.displayActivityMetric, Icons.swap_horiz, ModuleColors.trade),
+                    _buildMetric(
+                      context,
+                      portfolio.activityMetricLabel,
+                      portfolio.displayActivityMetric,
+                      Icons.swap_horiz,
+                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                    ),
                     _buildMetric(
                       context,
                       'Realized',

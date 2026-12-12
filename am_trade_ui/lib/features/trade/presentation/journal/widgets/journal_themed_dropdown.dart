@@ -1,4 +1,5 @@
 import 'package:am_design_system/am_design_system.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../web/widgets/journal/utils/journal_field_decoration.dart';
@@ -42,14 +43,18 @@ class JournalThemedDropdown<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isDark = context.isDark;
     final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
-    // CustomDropdown takes a double radius (md matches AppRadii.input).
-    const radius = AppRadii.md;
+    final config = DesignSystemProvider.of(context);
+    final isIosNative =
+        !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS;
+    final radius =
+        isIosNative ? config.defaultRadius / 2 : config.defaultRadius;
     final hPad = AppSpacing.sm + AppSpacing.xs;
     final useFloating =
         floatingLabel && label != null && label!.trim().isNotEmpty;
-    // Match JournalFieldDecoration fill — not opaque white cardSurface.
-    final fieldFill = colors.surface.withValues(alpha: 0.45);
+    final fieldFill = colors.surface.withValues(alpha: isDark ? 0.58 : 0.88);
+    final fieldBorder = accent.withValues(alpha: isDark ? 0.34 : 0.28);
     final clear = colors.cardSurface.withValues(alpha: 0);
 
     Widget buildDropdown({double? resolvedMenuWidth}) {
@@ -64,18 +69,17 @@ class JournalThemedDropdown<T> extends StatelessWidget {
         isExpanded: true,
         fontSize: fontSize,
         iconSize: AppSpacing.md,
-        borderRadius: radius,
-        menuBorderRadius: radius,
+        borderRadius: useFloating ? AppRadii.md : radius,
+        menuBorderRadius: AppRadii.md,
         primaryColor: accent,
         // Trigger clear inside floating outline; menu stays on cardSurface.
         backgroundColor: useFloating ? clear : fieldFill,
         menuBackgroundColor: colors.cardSurface,
-        borderColor: useFloating ? clear : colors.border.withValues(alpha: 0.4),
+        borderColor: useFloating ? clear : fieldBorder,
         textColor: colors.textPrimary,
         menuMaxHeight: menuMaxHeight,
         menuMaxWidth: menuMaxWidth ?? resolvedMenuWidth,
         contentPadding: EdgeInsets.symmetric(horizontal: hPad),
-        icon: Icons.keyboard_arrow_down_rounded,
       );
     }
 

@@ -39,21 +39,22 @@ class _FilterGroupCardState extends State<FilterGroupCard> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? theme.cardColor.withOpacity(0.5) : Colors.white,
+        color: colors.cardSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: widget.filterGroup.hasActiveFilters
-              ? ModuleColors.trade.withOpacity(0.3)
-              : theme.dividerColor.withOpacity(0.5),
+              ? accent.withValues(alpha: 0.3)
+              : colors.border.withValues(alpha: 0.6),
           width: widget.filterGroup.hasActiveFilters ? 1.5 : 1,
         ),
         boxShadow: [
           if (widget.filterGroup.hasActiveFilters)
-            BoxShadow(color: ModuleColors.trade.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 1)),
+            BoxShadow(color: accent.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 1)),
         ],
       ),
       child: Column(
@@ -73,7 +74,7 @@ class _FilterGroupCardState extends State<FilterGroupCard> with SingleTickerProv
                 decoration: BoxDecoration(
                   gradient: widget.filterGroup.hasActiveFilters
                       ? LinearGradient(
-                          colors: [ModuleColors.trade.withOpacity(0.08), ModuleColors.trade.withOpacity(0.03)],
+                          colors: [accent.withValues(alpha: 0.08), accent.withValues(alpha: 0.03)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         )
@@ -85,10 +86,10 @@ class _FilterGroupCardState extends State<FilterGroupCard> with SingleTickerProv
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: ModuleColors.trade.withOpacity(0.12),
+                        color: accent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: Icon(widget.filterGroup.icon, size: 14, color: ModuleColors.trade),
+                      child: Icon(widget.filterGroup.icon, size: 14, color: accent),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -105,21 +106,21 @@ class _FilterGroupCardState extends State<FilterGroupCard> with SingleTickerProv
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
-                          color: ModuleColors.trade,
+                          color: accent,
                           borderRadius: BorderRadius.circular(5),
                           boxShadow: [
                             BoxShadow(
-                              color: ModuleColors.trade.withOpacity(0.3),
+                              color: accent.withValues(alpha: 0.3),
                               blurRadius: 2,
                               offset: const Offset(0, 1),
                             ),
                           ],
                         ),
-                        child: const Text(
+                        child: Text(
                           'Active',
                           style: TextStyle(
                             fontSize: 8,
-                            color: Colors.white,
+                            color: colors.actionPrimaryFg,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.3,
                           ),
@@ -134,14 +135,14 @@ class _FilterGroupCardState extends State<FilterGroupCard> with SingleTickerProv
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
                             padding: const EdgeInsets.all(2),
-                            child: Icon(Icons.close_rounded, size: 14, color: theme.hintColor),
+                            child: Icon(Icons.close_rounded, size: 14, color: colors.textSecondary),
                           ),
                         ),
                       ),
                     const SizedBox(width: 4),
                     RotationTransition(
                       turns: _rotationAnimation,
-                      child: Icon(Icons.expand_more_rounded, size: 18, color: theme.hintColor),
+                      child: Icon(Icons.expand_more_rounded, size: 18, color: colors.textSecondary),
                     ),
                   ],
                 ),
@@ -157,7 +158,7 @@ class _FilterGroupCardState extends State<FilterGroupCard> with SingleTickerProv
                 ? Container(
                     padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
                     decoration: BoxDecoration(
-                      color: isDark ? null : ModuleColors.trade.withOpacity(0.01),
+                      color: context.isDark ? null : accent.withValues(alpha: 0.01),
                       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
                     ),
                     child: widget.filterGroup.buildContent(context),

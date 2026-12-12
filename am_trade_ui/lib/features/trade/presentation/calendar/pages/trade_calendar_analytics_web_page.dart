@@ -354,10 +354,15 @@ class _TradeCalendarAnalyticsWebPageState extends ConsumerState<TradeCalendarAna
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.lg),
-        ElevatedButton.icon(
-          onPressed: () => cubit.retryLoad( portfolioId: widget.portfolioId),
-          icon: const Icon(Icons.refresh),
-          label: const Text('Retry'),
+        AppButton(
+          text: 'Retry',
+          icon: Icons.refresh_rounded,
+          type: AppButtonType.primary,
+          backgroundColor:
+              ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+          textColor: context.colors.actionPrimaryFg,
+          height: 40,
+          onPressed: () => cubit.retryLoad(portfolioId: widget.portfolioId),
         ),
       ],
     ),

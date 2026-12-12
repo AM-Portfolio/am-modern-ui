@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:am_design_system/am_design_system.dart';
 import '../../../internal/domain/entities/journal_entry.dart';
 import 'journal/models/journal_mood_options.dart';
 import 'journal/utils/journal_helpers.dart';
@@ -365,7 +366,7 @@ class _JournalCardState extends State<JournalCard> with SingleTickerProviderStat
   Widget _buildTagChip(String tag) {
     final tagData = JournalMoodOptions.getTags(context).firstWhere(
       (t) => t['label'] == tag,
-      orElse: () => {'label': tag, 'color': const Color(0xFF6B7280)},
+      orElse: () => {'label': tag, 'color': context.colors.textSecondary},
     );
 
     return Container(

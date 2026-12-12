@@ -30,6 +30,9 @@ class JournalCubit extends Cubit<JournalState> {
 
   /// Avoids repeated seed calls in one cubit lifetime (session).
   bool _demoSeedAttempted = false;
+  Future<List<JournalEntry>>? _demoSeedInFlight;
+  List<JournalEntry> _seededDemoEntries = const [];
+  int _demoSeedEpoch = 0;
   Future<void>? _journalLoadInFlight;
   String? _journalLoadKey;
   int _journalLoadGeneration = 0;
@@ -81,45 +84,109 @@ class JournalCubit extends Cubit<JournalState> {
       DateTime.now().subtract(const Duration(days: 90));
   DateTime get _defaultEnd => DateTime.now().add(const Duration(days: 1));
 
+  static String? _normalizePortfolioId(String? portfolioId) {
+    final trimmed = portfolioId?.trim();
+    if (trimmed == null ||
+        trimmed.isEmpty ||
+        trimmed.toLowerCase() == 'all') {
+      return null;
+    }
+    return trimmed;
+  }
+
+  static bool _isDemoEntry(JournalEntry entry) {
+    final raw = entry.customFields['demo'];
+    return raw == true || raw?.toString().toLowerCase() == 'true';
+  }
+
+  static List<JournalEntry> _mergeEntries(
+    List<JournalEntry> existing,
+    List<JournalEntry> incoming,
+  ) {
+    if (incoming.isEmpty) return existing;
+    final byId = <String, JournalEntry>{
+      for (final e in incoming) e.id: e,
+      for (final e in existing) e.id: e,
+    };
+    return byId.values.toList()
+      ..sort((a, b) => b.entryDate.compareTo(a.entryDate));
+  }
+
+  bool _dateRangeIncludesToday([DateTime? now]) {
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    if (_startDate != null) {
+      final startDay =
+          DateTime(_startDate!.year, _startDate!.month, _startDate!.day);
+      if (startDay.isAfter(today)) return false;
+    }
+    if (_endDate != null) {
+      final endDay = DateTime(_endDate!.year, _endDate!.month, _endDate!.day);
+      if (endDay.isBefore(today)) return false;
+    }
+    return true;
+  }
+
   /// Ask the API once per session for educational demos (idempotent server-side).
   Future<List<JournalEntry>> _seedDemoIfEmpty(
     List<JournalEntry> entries, {
-    Map<String, dynamic>? query,
+    required int seedEpochBeforeFetch,
   }) async {
-    // Demo seeding is only for an empty, unscoped onboarding load.
-    // A scoped or date-filtered empty page cannot tell us the account is empty.
-    if (_demoSeedAttempted ||
-        entries.isNotEmpty ||
-        _portfolioId != null ||
-        _startDate != null ||
-        _endDate != null) {
+    if (entries.any(_isDemoEntry)) {
+      _demoSeedAttempted = true;
       return entries;
     }
-    // Folder/status search views are not the place to trigger onboarding seed.
+    // Folder/status/search/historical-date views may hide existing demos.
     final hasActiveFilters =
         (_statusFilter.isNotEmpty && _statusFilter != 'ALL') ||
             (_folderId != null && _folderId!.isNotEmpty) ||
             _tagIds.isNotEmpty ||
             _searchQuery.trim().isNotEmpty ||
-            (_setupFilter != null && _setupFilter!.isNotEmpty);
+            (_setupFilter != null && _setupFilter!.isNotEmpty) ||
+            !_dateRangeIncludesToday();
     if (hasActiveFilters) return entries;
+
+    final inFlight = _demoSeedInFlight;
+    if (inFlight != null) {
+      try {
+        final created = await inFlight;
+        return _mergeEntries(entries, created);
+      } catch (_) {
+        return entries;
+      }
+    }
+
+    if (_demoSeedAttempted) {
+      if (seedEpochBeforeFetch != _demoSeedEpoch &&
+          _seededDemoEntries.isNotEmpty) {
+        return _mergeEntries(entries, _seededDemoEntries);
+      }
+      return entries;
+    }
     _demoSeedAttempted = true;
+
+    final seedFuture = seedDemoJournalEntries();
+    _demoSeedInFlight = seedFuture;
     try {
-      final created = await seedDemoJournalEntries();
+      final created = await seedFuture;
       if (created.isEmpty) return entries;
+      _seededDemoEntries = created;
+      _demoSeedEpoch++;
       AppLogger.info(
         'Seeded ${created.length} demo journal entries',
         tag: 'JournalCubit',
       );
-      return await getJournalEntries.getByUser(
-        query: query == null || query.isEmpty ? null : query,
-      );
+      return _mergeEntries(entries, created);
     } catch (e) {
       AppLogger.warning(
         'Demo journal seed skipped: $e',
         tag: 'JournalCubit',
       );
       return entries;
+    } finally {
+      if (identical(_demoSeedInFlight, seedFuture)) {
+        _demoSeedInFlight = null;
+      }
     }
   }
 
@@ -196,11 +263,15 @@ class JournalCubit extends Cubit<JournalState> {
     });
 
     try {
+      final seedEpochBeforeFetch = _demoSeedEpoch;
       var entries = await getJournalEntries.getByUser(
         query: query.isEmpty ? null : query,
       );
       if (superseded()) return;
-      entries = await _seedDemoIfEmpty(entries, query: query);
+      entries = await _seedDemoIfEmpty(
+        entries,
+        seedEpochBeforeFetch: seedEpochBeforeFetch,
+      );
       if (superseded()) return;
       _summary = null;
       _adherence = null;
@@ -266,7 +337,7 @@ class JournalCubit extends Cubit<JournalState> {
     if (status != null) _statusFilter = status;
     if (folderId != null) _folderId = folderId.isEmpty ? null : folderId;
     if (portfolioId != null) {
-      _portfolioId = portfolioId.isEmpty ? null : portfolioId;
+      _portfolioId = _normalizePortfolioId(portfolioId);
     }
     if (tagIds != null) _tagIds = tagIds;
     if (searchQuery != null) _searchQuery = searchQuery;
@@ -278,8 +349,7 @@ class JournalCubit extends Cubit<JournalState> {
 
   /// Scope hub lists / creates to the active portfolio (null = all portfolios).
   void setPortfolioId(String? portfolioId, {bool reload = true}) {
-    _portfolioId =
-        (portfolioId == null || portfolioId.isEmpty) ? null : portfolioId;
+    _portfolioId = _normalizePortfolioId(portfolioId);
     if (reload) loadJournalEntries();
   }
 
@@ -380,7 +450,7 @@ class JournalCubit extends Cubit<JournalState> {
     List<String>? externalUrls,
   }) async {
     AppLogger.methodEntry('saveEntryFull', tag: 'JournalCubit');
-    final resolvedPortfolio = portfolioId ?? _portfolioId;
+    final resolvedPortfolio = _normalizePortfolioId(portfolioId) ?? _portfolioId;
     try {
       final JournalEntry saved;
       if (entryId == null || entryId.isEmpty || entryId.startsWith('temp-')) {
@@ -485,6 +555,9 @@ class JournalCubit extends Cubit<JournalState> {
 
   Future<void> bulkDelete(List<String> entryIds) async {
     await repository.bulkDelete(entryIds);
+    final removed = entryIds.toSet();
+    _seededDemoEntries =
+        _seededDemoEntries.where((e) => !removed.contains(e.id)).toList();
     await loadJournalEntries();
   }
 
@@ -505,7 +578,7 @@ class JournalCubit extends Cubit<JournalState> {
     final created = await repository.createFromTrades(
       tradeIds,
       journalStatus: journalStatus,
-      portfolioId: portfolioId ?? _portfolioId,
+      portfolioId: _normalizePortfolioId(portfolioId) ?? _portfolioId,
     );
     // Widen hub date filter so stubs outside the prior range still appear.
     if (created.isNotEmpty) {
@@ -602,7 +675,7 @@ class JournalCubit extends Cubit<JournalState> {
     if (entryType != null && entryType.isNotEmpty) {
       query['entryType'] = entryType;
     }
-    final pid = portfolioId ?? _portfolioId;
+    final pid = _normalizePortfolioId(portfolioId) ?? _portfolioId;
     if (pid != null && pid.isNotEmpty) {
       query['portfolioId'] = pid;
     }
@@ -819,6 +892,8 @@ class JournalCubit extends Cubit<JournalState> {
     emit(const JournalState.loading());
     try {
       await deleteJournalEntry(entryId);
+      _seededDemoEntries =
+          _seededDemoEntries.where((e) => e.id != entryId).toList();
       emit(const JournalState.success('Journal entry deleted successfully'));
       await loadJournalEntries();
     } catch (e) {

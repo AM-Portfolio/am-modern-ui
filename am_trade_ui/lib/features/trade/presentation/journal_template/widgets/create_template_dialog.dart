@@ -227,32 +227,6 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
     );
   }
 
-  InputDecoration _dropdownDecoration(
-    BuildContext context, {
-    required Color fillColor,
-    String? labelText,
-    bool isDense = false,
-  }) {
-    final colors = context.colors;
-    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
-    final enabledBorder = OutlineInputBorder(
-      borderRadius: AppRadii.input,
-      borderSide: BorderSide(color: colors.border.withValues(alpha: 0.4)),
-    );
-    return InputDecoration(
-      labelText: labelText,
-      isDense: isDense,
-      border: enabledBorder,
-      enabledBorder: enabledBorder,
-      focusedBorder: OutlineInputBorder(
-        borderRadius: AppRadii.input,
-        borderSide: BorderSide(color: accent, width: 1.5),
-      ),
-      filled: true,
-      fillColor: fillColor,
-    );
-  }
-
   Widget _buildCategoryDropdown(BuildContext context) {
     final colors = context.colors;
     return Column(
@@ -266,18 +240,12 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
               ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        DropdownButtonFormField<JournalTemplateCategory>(
+        CustomDropdown<JournalTemplateCategory>(
           value: _selectedCategory,
-          dropdownColor: colors.cardSurface,
-          borderRadius: AppRadii.input,
-          iconEnabledColor: colors.textSecondary,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colors.textPrimary,
-              ),
-          decoration: _dropdownDecoration(
-            context,
-            fillColor: colors.cardSurface.withValues(alpha: 0.35),
-          ),
+          primaryColor:
+              ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+          backgroundColor: colors.cardSurface.withValues(alpha: 0.35),
+          borderColor: colors.border.withValues(alpha: 0.4),
           items: JournalTemplateCategory.values.map((category) {
             return DropdownMenuItem(
               value: category,
@@ -310,25 +278,19 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
                     ),
               ),
             ),
-            TextButton.icon(
+            AppButton(
+              text: 'Add field',
+              icon: Icons.add,
+              type: AppButtonType.text,
+              height: 36,
+              textColor:
+                  ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
               onPressed: () {
                 setState(() {
                   _fields.add(_DraftField());
                   _fieldsError = null;
                 });
               },
-              icon: Icon(
-                Icons.add,
-                size: 18,
-                color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
-              ),
-              label: Text(
-                'Add field',
-                style: TextStyle(
-                  color:
-                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
-                ),
-              ),
             ),
           ],
         ),
@@ -398,21 +360,12 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 flex: 2,
-                child: DropdownButtonFormField<TemplateFieldType>(
+                child: CustomDropdown<TemplateFieldType>(
                   value: draft.type,
-                  isExpanded: true,
-                  dropdownColor: colors.cardSurface,
-                  borderRadius: AppRadii.input,
-                  iconEnabledColor: colors.textSecondary,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                  decoration: _dropdownDecoration(
-                    context,
-                    fillColor: colors.surface.withValues(alpha: 0.5),
-                    labelText: 'Type',
-                    isDense: true,
-                  ),
+                  primaryColor: ModuleColorProvider.maybeOf(context) ??
+                      ModuleColors.trade,
+                  backgroundColor: colors.surface.withValues(alpha: 0.5),
+                  borderColor: colors.border.withValues(alpha: 0.4),
                   items: _v1FieldTypes
                       .map(
                         (t) => DropdownMenuItem(
@@ -495,6 +448,7 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
           AppButton(
             text: 'Cancel',
             type: AppButtonType.text,
+            textColor: colors.textSecondary,
             onPressed: () => Navigator.of(context).pop(),
           ),
           const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
@@ -502,6 +456,7 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
             text: 'Create Template',
             icon: Icons.add,
             backgroundColor: accent,
+            textColor: colors.actionPrimaryFg,
             onPressed: _createTemplate,
           ),
         ],

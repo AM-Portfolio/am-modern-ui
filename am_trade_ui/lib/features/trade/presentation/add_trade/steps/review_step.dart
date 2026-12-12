@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
 import 'package:am_common/am_common.dart';
@@ -154,14 +155,14 @@ class ReviewStep extends StatelessWidget {
               'Direction',
               selectedDirection.toString().split('.').last.toUpperCase(),
               selectedDirection == TradeDirections.long ? Icons.trending_up : Icons.trending_down,
-              color: selectedDirection == TradeDirections.long ? Colors.green : Colors.red,
+              color: selectedDirection == TradeDirections.long ? context.colors.marketPositiveIndicator : context.colors.marketNegativeIndicator,
             ),
             _buildReviewRow(
               theme,
               'Status',
               selectedStatus.toString().split('.').last.toUpperCase(),
               Icons.flag,
-              color: selectedStatus == TradeStatuses.open ? Colors.orange : Colors.green,
+              color: selectedStatus == TradeStatuses.open ? context.colors.statusWarning : context.colors.statusSuccess,
             ),
           ]),
 

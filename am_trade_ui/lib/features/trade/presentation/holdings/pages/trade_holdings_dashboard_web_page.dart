@@ -67,7 +67,10 @@ class _TradeHoldingsDashboardWebPageState
   MetricsFilterConfig _currentFilter = MetricsFilterConfig.empty();
   TradeHoldingViewModel? _selectedTrade;
 
-  Color get _accent => widget.accentColor ?? ModuleColors.trade;
+  Color get _accent =>
+      widget.accentColor ??
+      ModuleColorProvider.maybeOf(context) ??
+      ModuleColors.trade;
 
   @override
   void initState() {

@@ -56,7 +56,8 @@ class JournalDataTable extends StatelessWidget {
               final selected = selectedIds.contains(entry.id);
               return Checkbox(
                 value: selected,
-                activeColor: ModuleColors.trade,
+                activeColor:
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                 onChanged: (v) {
                   final next = {...selectedIds};
                   if (v == true) {
@@ -199,7 +200,7 @@ class JournalDataTable extends StatelessWidget {
       'COMPLETED' => context.statusSuccess,
       'PLANNED' => context.statusWarning,
       'ARCHIVED' => context.statusNeutral,
-      'DRAFT' => ModuleColors.trade,
+      'DRAFT' => ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
       'MISSED' => context.statusError,
       _ => context.statusNeutral,
     };

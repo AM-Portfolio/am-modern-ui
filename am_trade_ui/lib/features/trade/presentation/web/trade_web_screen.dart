@@ -296,13 +296,15 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
   }
 
   List<NavigationItem> _buildNavigationItems() {
+    final accentColor =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return [
       NavigationItem(
         title: 'Portfolios',
         subtitle: 'Portfolio Discovery',
         icon: Icons.folder_open_outlined,
         page: _buildPortfoliosView(context),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Holdings',
@@ -321,7 +323,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 onSelectTrade: _onHoldingSelected,
                 onJournalThis: _onJournalHolding,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Calendar',
@@ -337,7 +339,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 key: ValueKey('calendar_$_currentPortfolioId'),
                 portfolioId: _currentPortfolioId!,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Trades',
@@ -356,7 +358,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 initialTradeId: _selectedTradeIdForTrades,
                 onNavigateToChart: null,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Journal',
@@ -394,7 +396,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                   }
                 },
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Analysis',
@@ -413,7 +415,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 onOpenCalendar: () => _swipeController.navigateTo(2),
                 onOpenJournalInsights: _openJournalInsights,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Unified',
@@ -429,7 +431,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 key: ValueKey('unified_$_currentPortfolioId'),
                 portfolioId: _currentPortfolioId!,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: addTradeTitle,
@@ -489,7 +491,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                   );
                 },
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
     ];
   }
@@ -840,7 +842,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
       onPortfolioSelected: _onPortfolioSelected,
       idExtractor: (p) => p.id,
       nameExtractor: (p) => p.name,
-      accentColor: ModuleColors.trade,
+      accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
     );
   }
 
@@ -981,18 +983,18 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                     ],
                   ),
                   actions: [
-                    TextButton(
+                    AppButton(
+                      text: 'Cancel',
+                      type: AppButtonType.text,
+                      textColor: colors.textSecondary,
                       onPressed: () => Navigator.of(ctx).pop(false),
-                      child: const Text('Cancel'),
                     ),
-                    FilledButton.icon(
+                    AppButton(
+                      text: 'Delete',
+                      icon: Icons.delete_rounded,
+                      backgroundColor: colors.statusError,
+                      textColor: colors.actionPrimaryFg,
                       onPressed: () => Navigator.of(ctx).pop(true),
-                      icon: const Icon(Icons.delete_rounded, size: 18),
-                      label: const Text('Delete'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: colors.statusError,
-                        foregroundColor: colors.actionPrimaryFg,
-                      ),
                     ),
                   ],
                 ),
@@ -1148,13 +1150,18 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
           'You can have one paper wallet.',
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: ctx.colors.textSecondary,
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppButton(
+            text: 'Create',
+            backgroundColor:
+                ModuleColorProvider.maybeOf(ctx) ?? ModuleColors.trade,
+            textColor: ctx.colors.actionPrimaryFg,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Create'),
           ),
         ],
       ),

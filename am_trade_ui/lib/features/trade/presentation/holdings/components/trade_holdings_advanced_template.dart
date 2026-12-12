@@ -63,7 +63,10 @@ class _TradeHoldingsAdvancedTemplateState
   static const double _minTableWidth = 1340;
   static const EdgeInsets _cellPad = EdgeInsets.symmetric(horizontal: 8);
 
-  Color get _accent => widget.accentColor ?? ModuleColors.trade;
+  Color get _accent =>
+      widget.accentColor ??
+      ModuleColorProvider.maybeOf(context) ??
+      ModuleColors.trade;
 
   @override
   void initState() {
@@ -209,143 +212,164 @@ class _TradeHoldingsAdvancedTemplateState
           textAlign: TextAlign.center,
         ),
         if (widget.onRefresh != null) ...[
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
+          const SizedBox(height: AppSpacing.md),
+          AppButton(
+            text: 'Retry',
+            icon: Icons.refresh_rounded,
+            type: AppButtonType.primary,
+            backgroundColor: _accent,
+            textColor: context.colors.actionPrimaryFg,
+            height: 40,
             onPressed: () {
               _refreshController.forward(from: 0);
               widget.onRefresh?.call();
             },
-            icon: RotationTransition(turns: _refreshController, child: const Icon(Icons.refresh)),
-            label: const Text('Retry'),
           ),
         ],
       ],
     ),
   );
 
-  Widget _buildEmptyState() => Center(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(
-          Icons.inbox_outlined,
-          size: 64,
-          color: Colors.grey.shade300,
-        ).animate().fadeIn(duration: 600.ms).scale(begin: const Offset(0.8, 0.8)),
-        const SizedBox(height: 16),
-        Text(
-          'No holdings found',
-          style: TextStyle(color: Colors.grey.shade500, fontSize: 16, fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(height: 8),
-        Text('Your holdings will appear here', style: TextStyle(color: Colors.grey.shade400, fontSize: 12)),
-      ],
-    ),
-  );
+  Widget _buildEmptyState() {
+    final colors = context.colors;
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.inbox_outlined,
+            size: 64,
+            color: colors.textTertiary,
+          ).animate().fadeIn(duration: 600.ms).scale(begin: const Offset(0.8, 0.8)),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'No holdings found',
+            style: context.text.sectionTitle(compact: true).copyWith(
+                  color: colors.textSecondary,
+                ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Your holdings will appear here',
+            style: context.text.caption().copyWith(color: colors.textTertiary),
+          ),
+        ],
+      ),
+    );
+  }
 
-  Widget _buildControlsHeader() => Container(
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface,
-      border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
-    ),
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    child: Row(
-      children: [
-        // Filter Pills with View Mode Toggle integrated
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _buildFilterPill('all', 'All', _accent),
-                _buildFilterPill('profit', 'Profit', context.marketPositive),
-                _buildFilterPill('loss', 'Loss', context.marketNegative),
-                const SizedBox(width: 4),
-                Container(
-                  decoration: BoxDecoration(
-                    color: _isDarkChrome
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : _accent.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: _accent.withValues(alpha: 0.2),
+  Widget _buildControlsHeader() {
+    final colors = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(bottom: BorderSide(color: colors.divider)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          // Filter Pills with View Mode Toggle integrated
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _buildFilterPill('all', 'All', _accent),
+                  _buildFilterPill('profit', 'Profit', context.marketPositive),
+                  _buildFilterPill('loss', 'Loss', context.marketNegative),
+                  const SizedBox(width: 4),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: context.isDark
+                          ? colors.cardSurface.withValues(alpha: 0.7)
+                          : _accent.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _accent.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildViewModeButton('table', Icons.table_chart, 'Table'),
+                        _buildViewModeButton('card', Icons.dashboard, 'Card'),
+                      ],
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildViewModeButton('table', Icons.table_chart, 'Table'),
-                      _buildViewModeButton('card', Icons.dashboard, 'Card'),
-                    ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240, minWidth: 96),
+              child: SizedBox(
+                height: 36,
+                child: TextField(
+                  onChanged: (value) => setState(() {
+                    _searchQuery = value;
+                    _currentPage = 0; // Reset pagination on search
+                  }),
+                  decoration: InputDecoration(
+                    hintText: 'Search symbol or company...',
+                    hintStyle: context.text.caption().copyWith(
+                          color: colors.textTertiary,
+                        ),
+                    prefixIcon: Icon(
+                      Icons.search,
+                      size: 16,
+                      color: colors.textTertiary,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 0,
+                      horizontal: 16,
+                    ),
+                    filled: true,
+                    fillColor: colors.cardSurface.withValues(alpha: 0.65),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: colors.border, width: 1),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: colors.border, width: 1),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: _accent, width: 1.5),
+                    ),
                   ),
+                  style: context.text.caption().copyWith(
+                        color: colors.textPrimary,
+                      ),
                 ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 240, minWidth: 96),
-            child: SizedBox(
-              height: 36,
-              child: TextField(
-            onChanged: (value) => setState(() {
-              _searchQuery = value;
-              _currentPage = 0; // Reset pagination on search
-            }),
-            decoration: InputDecoration(
-              hintText: 'Search symbol or company...',
-              hintStyle: TextStyle(fontSize: 13, color: Colors.grey.withOpacity(0.6)),
-              prefixIcon: Icon(Icons.search, size: 16, color: Colors.grey.withOpacity(0.6)),
-              contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-              filled: true,
-              fillColor: Colors.grey.withOpacity(0.08),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Colors.grey.withOpacity(0.2), width: 1),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Colors.grey.withOpacity(0.2), width: 1),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: _accent, width: 1.5),
               ),
             ),
-            style: const TextStyle(fontSize: 13),
           ),
+          const SizedBox(width: 8),
+          IconButton(
+            onPressed: () {
+              _refreshController.forward(from: 0);
+              widget.onRefresh?.call();
+            },
+            icon: RotationTransition(
+              turns: _refreshController,
+              child: Icon(Icons.refresh, color: colors.textSecondary),
             ),
+            tooltip: 'Refresh',
           ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          onPressed: () {
-            _refreshController.forward(from: 0);
-            widget.onRefresh?.call();
-          },
-          icon: RotationTransition(turns: _refreshController, child: const Icon(Icons.refresh)),
-          tooltip: 'Refresh',
-        ),
-      ],
-    ),
-  );
-
-  /// Prefer surface luminance — trade chrome can look dark while ThemeData
-  /// brightness is still light, which previously painted white filter chips.
-  bool get _isDarkChrome {
-    final scheme = Theme.of(context).colorScheme;
-    if (Theme.of(context).brightness == Brightness.dark) return true;
-    return ThemeData.estimateBrightnessForColor(scheme.surface) ==
-        Brightness.dark;
+        ],
+      ),
+    );
   }
 
   Widget _buildViewModeButton(String mode, IconData icon, String label) {
+    final colors = context.colors;
     final selected = _viewMode == mode;
-    final isDark = _isDarkChrome;
+    final isDark = context.isDark;
     return InkWell(
       onTap: () => setState(() => _viewMode = mode),
       child: Container(
@@ -365,9 +389,7 @@ class _TradeHoldingsAdvancedTemplateState
             Icon(
               icon,
               size: 16,
-              color: selected
-                  ? _accent
-                  : (isDark ? Colors.white60 : Colors.grey.shade600),
+              color: selected ? _accent : colors.textSecondary,
             ),
             const SizedBox(width: 4),
             Text(
@@ -375,9 +397,7 @@ class _TradeHoldingsAdvancedTemplateState
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: selected
-                    ? _accent
-                    : (isDark ? Colors.white60 : Colors.grey.shade600),
+                color: selected ? _accent : colors.textSecondary,
               ),
             ),
           ],
@@ -387,29 +407,22 @@ class _TradeHoldingsAdvancedTemplateState
   }
 
   Widget _buildFilterPill(String value, String label, Color? color) {
+    final colors = context.colors;
     final selected = _filterStatus == value;
     final accent = color ?? _accent;
-    final isDark = _isDarkChrome;
+    final isDark = context.isDark;
     return InkWell(
       onTap: () => setState(() => _filterStatus = value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          // Never use solid white / grey.shade100 — reads as broken chrome on
-          // dark trade surfaces even when ThemeData.brightness is light.
           color: selected
               ? accent.withValues(alpha: isDark ? 0.22 : 0.15)
-              : (isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : _accent.withValues(alpha: 0.06)),
+              : colors.cardSurface.withValues(alpha: isDark ? 0.55 : 0.75),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected
-                ? accent
-                : (isDark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : _accent.withValues(alpha: 0.25)),
+            color: selected ? accent : colors.border,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -418,9 +431,7 @@ class _TradeHoldingsAdvancedTemplateState
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: selected
-                ? accent
-                : (isDark ? Colors.white70 : Colors.grey.shade700),
+            color: selected ? accent : colors.textSecondary,
           ),
         ),
       ),
@@ -686,8 +697,14 @@ class _TradeHoldingsAdvancedTemplateState
         ),
         child: Center(
           child: Text(
-            holding.displaySymbol.length >= 2 ? holding.displaySymbol.substring(0, 2).toUpperCase() : '•',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
+            holding.displaySymbol.length >= 2
+                ? holding.displaySymbol.substring(0, 2).toUpperCase()
+                : '•',
+            style: TextStyle(
+              color: context.colors.actionPrimaryFg,
+              fontWeight: FontWeight.bold,
+              fontSize: 11,
+            ),
           ),
         ),
       ),
@@ -820,8 +837,8 @@ class _TradeHoldingsAdvancedTemplateState
             ),
             boxShadow: [
               BoxShadow(
-                color: context.shadow(_isDarkChrome ? 0.35 : 0.08),
-                blurRadius: _isDarkChrome ? 12 : 8,
+                color: context.shadow(context.isDark ? 0.35 : 0.08),
+                blurRadius: context.isDark ? 12 : 8,
                 offset: const Offset(0, 4),
               ),
             ],
@@ -1024,16 +1041,12 @@ class _TradeHoldingsAdvancedTemplateState
   }
 
   Widget _buildFooter() {
-    final isDark = _isDarkChrome;
+    final colors = context.colors;
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: colors.surface,
         border: Border(
-          top: BorderSide(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.grey.shade200,
-          ),
+          top: BorderSide(color: colors.divider),
         ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1044,7 +1057,7 @@ class _TradeHoldingsAdvancedTemplateState
             'Showing ${_currentPage * widget.itemsPerPage + 1}-${(_currentPage * widget.itemsPerPage + _paginatedHoldings.length).clamp(0, _filteredHoldings.length)} of ${_filteredHoldings.length} holdings',
             style: TextStyle(
               fontSize: 12,
-              color: isDark ? Colors.white60 : Colors.grey.shade600,
+              color: colors.textSecondary,
             ),
           ),
           if (_totalPages > 1) _buildAdvancedPaginationControls(),
@@ -1053,67 +1066,81 @@ class _TradeHoldingsAdvancedTemplateState
     );
   }
 
-  Widget _buildAdvancedPaginationControls() => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      IconButton(
-        icon: const Icon(Icons.chevron_left),
-        onPressed: _currentPage > 0 ? () => _goToPage(_currentPage - 1) : null,
-        tooltip: 'Previous page',
-        splashRadius: 20,
-      ),
-      const SizedBox(width: 4),
-      ...List.generate(_totalPages.clamp(0, 5), (index) {
-        int pageNumber;
-        if (_totalPages <= 5) {
-          pageNumber = index;
-        } else if (_currentPage < 3) {
-          pageNumber = index;
-        } else if (_currentPage > _totalPages - 4) {
-          pageNumber = _totalPages - 5 + index;
-        } else {
-          pageNumber = _currentPage - 2 + index;
-        }
+  Widget _buildAdvancedPaginationControls() {
+    final colors = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.chevron_left),
+          onPressed:
+              _currentPage > 0 ? () => _goToPage(_currentPage - 1) : null,
+          tooltip: 'Previous page',
+          splashRadius: 20,
+        ),
+        const SizedBox(width: 4),
+        ...List.generate(_totalPages.clamp(0, 5), (index) {
+          int pageNumber;
+          if (_totalPages <= 5) {
+            pageNumber = index;
+          } else if (_currentPage < 3) {
+            pageNumber = index;
+          } else if (_currentPage > _totalPages - 4) {
+            pageNumber = _totalPages - 5 + index;
+          } else {
+            pageNumber = _currentPage - 2 + index;
+          }
 
-        if (pageNumber < 0 || pageNumber >= _totalPages) return const SizedBox.shrink();
+          if (pageNumber < 0 || pageNumber >= _totalPages) {
+            return const SizedBox.shrink();
+          }
 
-        final isCurrentPage = pageNumber == _currentPage;
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3.0),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            decoration: BoxDecoration(
-              color: isCurrentPage ? _accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: isCurrentPage ? _accent : Colors.grey.shade300),
-            ),
-            child: InkWell(
-              onTap: () => _goToPage(pageNumber),
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                child: Text(
-                  '${pageNumber + 1}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isCurrentPage ? Colors.white : Colors.grey.shade700,
-                    fontWeight: isCurrentPage ? FontWeight.bold : FontWeight.normal,
+          final isCurrentPage = pageNumber == _currentPage;
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3.0),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              decoration: BoxDecoration(
+                color: isCurrentPage ? _accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: isCurrentPage ? _accent : colors.border,
+                ),
+              ),
+              child: InkWell(
+                onTap: () => _goToPage(pageNumber),
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Text(
+                    '${pageNumber + 1}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isCurrentPage
+                          ? colors.actionPrimaryFg
+                          : colors.textSecondary,
+                      fontWeight:
+                          isCurrentPage ? FontWeight.bold : FontWeight.normal,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-      }),
-      const SizedBox(width: 4),
-      IconButton(
-        icon: const Icon(Icons.chevron_right),
-        onPressed: _currentPage < _totalPages - 1 ? () => _goToPage(_currentPage + 1) : null,
-        tooltip: 'Next page',
-        splashRadius: 20,
-      ),
-    ],
-  );
+          );
+        }),
+        const SizedBox(width: 4),
+        IconButton(
+          icon: const Icon(Icons.chevron_right),
+          onPressed: _currentPage < _totalPages - 1
+              ? () => _goToPage(_currentPage + 1)
+              : null,
+          tooltip: 'Next page',
+          splashRadius: 20,
+        ),
+      ],
+    );
+  }
 
   Color _getStatusColor(String status) {
     switch (status.toUpperCase()) {

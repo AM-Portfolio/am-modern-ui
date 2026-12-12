@@ -83,7 +83,13 @@ class _AddTradeWebPageState extends State<AddTradeWebPage> {
       AppLogger.error('🚨 CRITICAL: Cannot save trade - userId is null or empty!', tag: 'AddTradeWebPage');
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Authentication error. Please log in again.'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(
+            'Authentication error. Please log in again.',
+            style: TextStyle(color: context.colors.actionPrimaryFg),
+          ),
+          backgroundColor: context.colors.statusError,
+        ),
       );
       return;
     }
@@ -118,8 +124,19 @@ class _AddTradeWebPageState extends State<AddTradeWebPage> {
         title: const Text('Discard Trade?'),
         content: const Text('Are you sure you want to discard this trade? All entered data will be lost.'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Continue Editing')),
-          ElevatedButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Discard')),
+          AppButton(
+            text: 'Continue Editing',
+            type: AppButtonType.text,
+            textColor: context.colors.textSecondary,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          AppButton(
+            text: 'Discard',
+            type: AppButtonType.primary,
+            backgroundColor: context.colors.statusError,
+            textColor: context.colors.actionPrimaryFg,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
         ],
       ),
     ).then((confirmed) {
@@ -182,9 +199,15 @@ class _AddTradeWebPageState extends State<AddTradeWebPage> {
               _isSaving = false; // Reset guard on success
             });
 
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Trade added successfully!'), backgroundColor: Colors.green));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Trade added successfully!',
+                  style: TextStyle(color: context.colors.actionPrimaryFg),
+                ),
+                backgroundColor: context.colors.statusSuccess,
+              ),
+            );
 
             widget.onTradeAdded?.call();
             _navigateBack();
@@ -200,9 +223,15 @@ class _AddTradeWebPageState extends State<AddTradeWebPage> {
               _isSaving = false; // Reset guard on success
             });
 
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Trade updated successfully!'), backgroundColor: Colors.green));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Trade updated successfully!',
+                  style: TextStyle(color: context.colors.actionPrimaryFg),
+                ),
+                backgroundColor: context.colors.statusSuccess,
+              ),
+            );
 
             widget.onTradeAdded?.call();
             _navigateBack();
@@ -220,9 +249,15 @@ class _AddTradeWebPageState extends State<AddTradeWebPage> {
               _isSaving = false; // Reset guard on error so user can retry
             });
 
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('Failed to save trade: $message'), backgroundColor: Colors.red));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Failed to save trade: $message',
+                  style: TextStyle(color: context.colors.actionPrimaryFg),
+                ),
+                backgroundColor: context.colors.statusError,
+              ),
+            );
           },
         );
       },
@@ -238,7 +273,7 @@ class _AddTradeWebPageState extends State<AddTradeWebPage> {
                 color: theme.colorScheme.surface,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: context.shadow(0.05),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),

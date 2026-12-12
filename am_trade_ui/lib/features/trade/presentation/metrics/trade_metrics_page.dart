@@ -117,7 +117,8 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
                       height: 400,
                       child: Center(
                         child: CircularProgressIndicator(
-                          color: ModuleColors.trade,
+                          color: ModuleColorProvider.maybeOf(context) ??
+                              ModuleColors.trade,
                         ),
                       ),
                     );
@@ -149,7 +150,9 @@ class _TradeMetricsPageState extends ConsumerState<TradeMetricsPage> {
           ),
         ),
         loading: () => Center(
-          child: CircularProgressIndicator(color: ModuleColors.trade),
+          child: CircularProgressIndicator(
+            color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+          ),
         ),
         error: (error, stack) => AmErrorWidget(
           message: 'Error initializing metrics: $error',

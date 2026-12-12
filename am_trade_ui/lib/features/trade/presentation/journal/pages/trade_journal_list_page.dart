@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,9 +76,11 @@ class _TradeJournalListPageState extends ConsumerState<TradeJournalListPage> {
             child: SingleChildScrollView(child: SelectableText(csv)),
           ),
           actions: [
-            TextButton(
+            AppButton(
+              text: 'Close',
+              type: AppButtonType.text,
+              textColor: ctx.colors.textSecondary,
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
             ),
           ],
         ),
@@ -132,9 +135,13 @@ class _TradeJournalListPageState extends ConsumerState<TradeJournalListPage> {
                               children: [
                                 Text(error!),
                                 const SizedBox(height: 12),
-                                FilledButton(
+                                AppButton(
+                                  text: 'Retry',
+                                  backgroundColor:
+                                      ModuleColorProvider.maybeOf(context) ??
+                                          ModuleColors.trade,
+                                  textColor: context.colors.actionPrimaryFg,
                                   onPressed: widget.journalCubit.loadJournalEntries,
-                                  child: const Text('Retry'),
                                 ),
                               ],
                             ),
@@ -171,19 +178,23 @@ class _TradeJournalListPageState extends ConsumerState<TradeJournalListPage> {
           children: [
             Text('${_selectedIds.length} selected'),
             const Spacer(),
-            TextButton(
+            AppButton(
+              text: 'Archive',
+              type: AppButtonType.text,
+              textColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
               onPressed: () async {
                 await widget.journalCubit.bulkArchive(_selectedIds.toList());
                 setState(() => _selectedIds = {});
               },
-              child: const Text('Archive'),
             ),
-            TextButton(
+            AppButton(
+              text: 'Delete',
+              type: AppButtonType.text,
+              textColor: context.colors.statusError,
               onPressed: () async {
                 await widget.journalCubit.bulkDelete(_selectedIds.toList());
                 setState(() => _selectedIds = {});
               },
-              child: const Text('Delete'),
             ),
           ],
         ),
@@ -241,7 +252,14 @@ class _TradeJournalListPageState extends ConsumerState<TradeJournalListPage> {
               onSubmitted: (q) => widget.journalCubit.setFilters(searchQuery: q),
             ),
           ),
-          OutlinedButton.icon(
+          AppButton(
+            text: 'Import',
+            icon: Icons.upload_file,
+            type: AppButtonType.secondary,
+            isOutlined: true,
+            height: 40,
+            textColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
             onPressed: () async {
               await showDialog<void>(
                 context: context,
@@ -251,17 +269,26 @@ class _TradeJournalListPageState extends ConsumerState<TradeJournalListPage> {
                 ),
               );
             },
-            icon: const Icon(Icons.upload_file),
-            label: const Text('Import'),
           ),
-          OutlinedButton.icon(
+          AppButton(
+            text: 'Export',
+            icon: Icons.download,
+            type: AppButtonType.secondary,
+            isOutlined: true,
+            height: 40,
+            textColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
             onPressed: _export,
-            icon: const Icon(Icons.download),
-            label: const Text('Export'),
           ),
           MenuAnchor(
             builder: (context, controller, child) {
-              return FilledButton.icon(
+              return AppButton(
+                text: 'New Journal',
+                icon: Icons.add,
+                height: 40,
+                backgroundColor:
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                textColor: context.colors.actionPrimaryFg,
                 onPressed: () {
                   if (controller.isOpen) {
                     controller.close();
@@ -269,8 +296,6 @@ class _TradeJournalListPageState extends ConsumerState<TradeJournalListPage> {
                     controller.open();
                   }
                 },
-                icon: const Icon(Icons.add),
-                label: const Text('New Journal'),
               );
             },
             menuChildren: [

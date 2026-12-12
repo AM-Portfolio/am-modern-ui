@@ -166,7 +166,7 @@ class _MobileTradeDetailHeaderState
                 text: _journaling ? '…' : 'Journal',
                 icon: Icons.menu_book_outlined,
                 isOutlined: true,
-                textColor: ModuleColors.trade,
+                textColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                 height: 36,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.sm + 2,

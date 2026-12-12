@@ -70,7 +70,8 @@ class _TemplateCardState extends State<TemplateCard> {
                         _smallBadge(
                           context,
                           label: 'Recommended',
-                          color: ModuleColors.trade,
+                          color: ModuleColorProvider.maybeOf(context) ??
+                              ModuleColors.trade,
                           icon: Icons.star,
                         ),
                     ],
@@ -97,7 +98,9 @@ class _TemplateCardState extends State<TemplateCard> {
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
                 decoration: BoxDecoration(
-                  color: ModuleColors.trade.withValues(alpha: 0.06),
+                  color: (ModuleColorProvider.maybeOf(context) ??
+                          ModuleColors.trade)
+                      .withValues(alpha: 0.06),
                   borderRadius: AppRadii.button,
                 ),
                 child: _buildFieldSummary(context, maxItems: 3),
@@ -153,7 +156,8 @@ class _TemplateCardState extends State<TemplateCard> {
             borderRadius: AppRadii.input,
             border: Border.all(
               color: _isHovered
-                  ? ModuleColors.trade.withValues(alpha: 0.35)
+                  ? (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)
+                      .withValues(alpha: 0.35)
                   : colors.border.withValues(alpha: 0.28),
             ),
             boxShadow: [
@@ -208,7 +212,8 @@ class _TemplateCardState extends State<TemplateCard> {
             borderRadius: AppRadii.input,
             border: Border.all(
               color: _isHovered
-                  ? ModuleColors.trade.withValues(alpha: 0.35)
+                  ? (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)
+                      .withValues(alpha: 0.35)
                   : colors.border.withValues(alpha: 0.28),
             ),
           ),
@@ -276,7 +281,8 @@ class _TemplateCardState extends State<TemplateCard> {
                 Icon(
                   Icons.check_circle,
                   size: 14,
-                  color: ModuleColors.trade,
+                  color:
+                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -298,7 +304,8 @@ class _TemplateCardState extends State<TemplateCard> {
           Text(
             '+$remaining more field${remaining == 1 ? '' : 's'}',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: ModuleColors.trade,
+                  color:
+                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                   fontWeight: FontWeight.w600,
                 ),
           ),
@@ -321,13 +328,15 @@ class _TemplateCardState extends State<TemplateCard> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: ModuleColors.trade.withValues(alpha: 0.12),
+          color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)
+              .withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           widget.template.category.displayName,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: ModuleColors.trade,
+                color:
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                 fontWeight: FontWeight.w600,
               ),
           overflow: TextOverflow.ellipsis,

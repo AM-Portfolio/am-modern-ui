@@ -445,15 +445,20 @@ class TemplateBrowserPageState extends ConsumerState<TemplateBrowserPage>
             style: Theme.of(context).textTheme.bodyMedium,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
+          const SizedBox(height: AppSpacing.lg),
+          AppButton(
+            text: 'Retry',
+            icon: Icons.refresh_rounded,
+            type: AppButtonType.primary,
+            backgroundColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+            textColor: context.colors.actionPrimaryFg,
+            height: 40,
             onPressed: () async {
               setState(() => _selectedCategory = null);
               final cubit = await ref.read(journalTemplateCubitProvider.future);
               cubit.loadTemplates();
             },
-            icon: const Icon(Icons.refresh),
-            label: const Text('Retry'),
           ),
         ],
       ),

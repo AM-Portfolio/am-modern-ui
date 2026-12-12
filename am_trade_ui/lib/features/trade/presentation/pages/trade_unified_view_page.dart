@@ -138,11 +138,15 @@ class _TradeUnifiedViewPageState extends ConsumerState<TradeUnifiedViewPage>
                       ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                OutlinedButton.icon(
+                AppButton(
+                  text: 'Retry',
+                  icon: Icons.refresh_rounded,
+                  type: AppButtonType.secondary,
+                  isOutlined: true,
+                  textColor: accent,
+                  height: 40,
                   onPressed: () =>
                       ref.invalidate(tradeHoldingsStreamProvider(portfolioId)),
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Retry'),
                 ),
               ],
             ),

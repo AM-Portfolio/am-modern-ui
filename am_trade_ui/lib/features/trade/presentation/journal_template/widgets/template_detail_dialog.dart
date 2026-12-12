@@ -151,10 +151,11 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
 
   Widget _buildHeader(BuildContext context) {
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: ModuleColors.trade.withValues(alpha: 0.1),
+        color: accent.withValues(alpha: 0.1),
         border: Border(
           bottom: BorderSide(color: colors.border.withValues(alpha: 0.25)),
         ),
@@ -175,7 +176,7 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
                 Text(
                   widget.template.category.displayName,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: ModuleColors.trade,
+                        color: accent,
                         fontWeight: FontWeight.w600,
                       ),
                 ),
@@ -217,6 +218,7 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
 
   Widget _buildMetadata(BuildContext context) {
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Wrap(
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.sm,
@@ -224,7 +226,7 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
         _MetaChip(
           icon: Icons.people_outline,
           label: '${widget.template.usageCount} uses',
-          color: ModuleColors.trade,
+          color: accent,
         ),
         if (widget.template.isSystemTemplate)
           _MetaChip(
@@ -236,7 +238,7 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
           _MetaChip(
             icon: Icons.star,
             label: 'Recommended',
-            color: ModuleColors.trade,
+            color: accent,
           ),
       ],
     );
@@ -288,7 +290,8 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
             children: [
               Checkbox(
                 value: checked,
-                activeColor: ModuleColors.trade,
+                activeColor:
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                 onChanged: (v) =>
                     setState(() => _fieldValues[field.fieldId] = v ?? false),
               ),
@@ -350,7 +353,10 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadii.input,
-          borderSide: BorderSide(color: ModuleColors.trade, width: 1.5),
+          borderSide: BorderSide(
+            color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+            width: 1.5,
+          ),
         ),
       ),
       validator: (value) {
@@ -370,7 +376,7 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
   }
 
   Widget _buildTags(BuildContext context) {
-    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Wrap(
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.sm,
@@ -381,13 +387,13 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
             vertical: AppSpacing.xs,
           ),
           decoration: BoxDecoration(
-            color: ModuleColors.trade.withValues(alpha: 0.12),
+            color: accent.withValues(alpha: 0.12),
             borderRadius: AppRadii.chip,
           ),
           child: Text(
             tag,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: ModuleColors.trade,
+                  color: accent,
                   fontWeight: FontWeight.w600,
                 ),
           ),
@@ -398,6 +404,7 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
 
   Widget _buildActions(BuildContext context) {
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -409,22 +416,21 @@ class _TemplateDetailDialogState extends ConsumerState<TemplateDetailDialog>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: colors.textSecondary,
             onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
           ),
           const SizedBox(width: AppSpacing.sm),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: ModuleColors.trade),
+          AppButton(
+            text: _submitting ? 'Saving…' : 'Create Entry',
+            icon: Icons.check_rounded,
+            isLoading: _submitting,
+            height: 40,
+            backgroundColor: accent,
+            textColor: colors.actionPrimaryFg,
             onPressed: _submitting ? null : _submit,
-            icon: _submitting
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.check_rounded, size: 18),
-            label: Text(_submitting ? 'Saving…' : 'Create Entry'),
           ),
         ],
       ),

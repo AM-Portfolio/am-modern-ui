@@ -240,10 +240,18 @@ class _FilterBottomSheetContentState extends ConsumerState<_FilterBottomSheetCon
     TextEditingController descriptionController,
     FavoriteFilterCubit cubit,
   ) => [
-    TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
-    FilledButton(
+    AppButton(
+      text: 'Cancel',
+      type: AppButtonType.text,
+      textColor: dialogContext.colors.textSecondary,
+      onPressed: () => Navigator.of(dialogContext).pop(),
+    ),
+    AppButton(
+      text: 'Save',
+      backgroundColor:
+          ModuleColorProvider.maybeOf(dialogContext) ?? ModuleColors.trade,
+      textColor: dialogContext.colors.actionPrimaryFg,
       onPressed: () => _handleSaveFilter(dialogContext, nameController, descriptionController, cubit),
-      child: const Text('Save'),
     ),
   ];
 
@@ -332,37 +340,43 @@ class _FilterBottomSheetContentState extends ConsumerState<_FilterBottomSheetCon
     decoration: BoxDecoration(color: theme.dividerColor, borderRadius: BorderRadius.circular(2)),
   );
 
-  Widget _buildHeader(ThemeData theme) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: Row(
-      children: [
-        Icon(Icons.filter_list_rounded, size: 22, color: ModuleColors.trade),
-        const SizedBox(width: 10),
-        Text('Filters', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
-        if (_activeFilterCount > 0) _buildFilterBadge(theme),
-        const SizedBox(width: 10),
-        _buildFavoriteFilterButton(),
-        const Spacer(),
-        _buildCloseButton(),
-      ],
-    ),
-  );
+  Widget _buildHeader(ThemeData theme) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Icon(Icons.filter_list_rounded, size: 22, color: accent),
+          const SizedBox(width: 10),
+          Text('Filters', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
+          if (_activeFilterCount > 0) _buildFilterBadge(theme),
+          const SizedBox(width: 10),
+          _buildFavoriteFilterButton(),
+          const Spacer(),
+          _buildCloseButton(),
+        ],
+      ),
+    );
+  }
 
-  Widget _buildFilterBadge(ThemeData theme) => Padding(
-    padding: const EdgeInsets.only(left: 8),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(color: ModuleColors.trade, borderRadius: BorderRadius.circular(12)),
-      child: Text(
-        '$_activeFilterCount',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: context.colors.actionPrimaryFg,
+  Widget _buildFilterBadge(ThemeData theme) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(12)),
+        child: Text(
+          '$_activeFilterCount',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: context.colors.actionPrimaryFg,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _buildFavoriteFilterButton() => BlocBuilder<FavoriteFilterCubit, FavoriteFilterState>(
     builder: (context, state) => state.when(
@@ -383,24 +397,27 @@ class _FilterBottomSheetContentState extends ConsumerState<_FilterBottomSheetCon
     onPressed: () => Navigator.of(context).pop(),
   );
 
-  Widget _buildTabBar(ThemeData theme) => TabBar(
-    controller: _tabController,
-    isScrollable: true,
-    labelColor: ModuleColors.trade,
-    unselectedLabelColor: theme.hintColor,
-    indicatorColor: ModuleColors.trade,
-    indicatorWeight: 3,
-    labelPadding: const EdgeInsets.symmetric(horizontal: 20),
-    labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-    unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    tabs: const [
-      Tab(text: 'Date', height: 48),
-      Tab(text: 'Instrument', height: 48),
-      Tab(text: 'Trade', height: 48),
-      Tab(text: 'P&L', height: 48),
-    ],
-  );
+  Widget _buildTabBar(ThemeData theme) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return TabBar(
+      controller: _tabController,
+      isScrollable: true,
+      labelColor: accent,
+      unselectedLabelColor: theme.hintColor,
+      indicatorColor: accent,
+      indicatorWeight: 3,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 20),
+      labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      tabs: const [
+        Tab(text: 'Date', height: 48),
+        Tab(text: 'Instrument', height: 48),
+        Tab(text: 'Trade', height: 48),
+        Tab(text: 'P&L', height: 48),
+      ],
+    );
+  }
 
   Widget _buildTabContent() => SizedBox(
     height: 180,
@@ -429,39 +446,47 @@ class _FilterBottomSheetContentState extends ConsumerState<_FilterBottomSheetCon
     ),
   );
 
-  Widget _buildSaveButton(ThemeData theme) => IconButton(
-    onPressed: _showSaveDialog,
-    icon: const Icon(Icons.bookmark_add_outlined, size: 22),
-    tooltip: 'Save as Favorite',
-    padding: const EdgeInsets.all(12),
-    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-    style: IconButton.styleFrom(
-      backgroundColor: ModuleColors.trade.withOpacity(0.1),
-      foregroundColor: ModuleColors.trade,
-    ),
-  );
+  Widget _buildSaveButton(ThemeData theme) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return IconButton(
+      onPressed: _showSaveDialog,
+      icon: const Icon(Icons.bookmark_add_outlined, size: 22),
+      tooltip: 'Save as Favorite',
+      padding: const EdgeInsets.all(12),
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      style: IconButton.styleFrom(
+        backgroundColor: accent.withValues(alpha: 0.1),
+        foregroundColor: accent,
+      ),
+    );
+  }
 
   Widget _buildResetButton() => Expanded(
-    child: OutlinedButton.icon(
+    child: AppButton(
+      text: 'Reset',
+      icon: Icons.clear_all,
+      type: AppButtonType.secondary,
+      isOutlined: true,
+      height: 44,
+      textColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
       onPressed: _resetFilters,
-      icon: const Icon(Icons.clear_all, size: 18),
-      label: const Text('Reset', style: TextStyle(fontSize: 14)),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        minimumSize: const Size(0, 48),
-      ),
     ),
   );
 
-  Widget _buildApplyButton() => Expanded(
-    flex: _activeFilterCount > 0 ? 2 : 1,
-    child: FilledButton.icon(
-      onPressed: _applyFilters,
-      icon: const Icon(Icons.check, size: 18),
-      label: const Text('Apply', style: TextStyle(fontSize: 14)),
-      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), minimumSize: const Size(0, 48)),
-    ),
-  );
+  Widget _buildApplyButton() {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Expanded(
+      flex: _activeFilterCount > 0 ? 2 : 1,
+      child: AppButton(
+        text: 'Apply',
+        icon: Icons.check,
+        height: 44,
+        backgroundColor: accent,
+        textColor: context.colors.actionPrimaryFg,
+        onPressed: _applyFilters,
+      ),
+    );
+  }
 
   Widget _buildDateTab() => SingleChildScrollView(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -495,15 +520,18 @@ class _FilterBottomSheetContentState extends ConsumerState<_FilterBottomSheetCon
         onSelected: (value) => _handleFavoriteSelection(value, filterList),
       );
 
-  Widget _buildFavoriteIcon(ThemeData theme, FavoriteFilter? selectedFilter) => Container(
-    padding: const EdgeInsets.all(8),
-    decoration: BoxDecoration(
-      color: selectedFilter != null ? ModuleColors.trade.withOpacity(0.15) : theme.cardColor,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: selectedFilter != null ? ModuleColors.trade : theme.dividerColor),
-    ),
-    child: Icon(Icons.bookmark_rounded, size: 22, color: selectedFilter != null ? ModuleColors.trade : theme.hintColor),
-  );
+  Widget _buildFavoriteIcon(ThemeData theme, FavoriteFilter? selectedFilter) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: selectedFilter != null ? accent.withValues(alpha: 0.15) : theme.cardColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: selectedFilter != null ? accent : theme.dividerColor),
+      ),
+      child: Icon(Icons.bookmark_rounded, size: 22, color: selectedFilter != null ? accent : theme.hintColor),
+    );
+  }
 
   List<PopupMenuEntry<String>> _buildFavoriteMenuItems(
     ThemeData theme,
@@ -517,23 +545,25 @@ class _FilterBottomSheetContentState extends ConsumerState<_FilterBottomSheetCon
     _buildManageMenuItem(theme),
   ];
 
-  PopupMenuItem<String> _buildFavoriteMenuHeader(ThemeData theme, FavoriteFilterList filterList) =>
-      PopupMenuItem<String>(
-        enabled: false,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Icon(Icons.bookmark_rounded, size: 20, color: ModuleColors.trade),
-            const SizedBox(width: 10),
-            Text(
-              'Favorites',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: ModuleColors.trade),
-            ),
-            const Spacer(),
-            Text('${filterList.filters.length}', style: TextStyle(fontSize: 13, color: theme.hintColor)),
-          ],
-        ),
-      );
+  PopupMenuItem<String> _buildFavoriteMenuHeader(ThemeData theme, FavoriteFilterList filterList) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return PopupMenuItem<String>(
+      enabled: false,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Icon(Icons.bookmark_rounded, size: 20, color: accent),
+          const SizedBox(width: 10),
+          Text(
+            'Favorites',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: accent),
+          ),
+          const Spacer(),
+          Text('${filterList.filters.length}', style: TextStyle(fontSize: 13, color: theme.hintColor)),
+        ],
+      ),
+    );
+  }
 
   List<PopupMenuItem<String>> _buildFilterListItems(
     ThemeData theme,
@@ -548,30 +578,34 @@ class _FilterBottomSheetContentState extends ConsumerState<_FilterBottomSheetCon
     );
   }).toList();
 
-  Widget _buildFilterListItemContent(ThemeData theme, FavoriteFilter filter, bool isSelected) => Row(
-    children: [
-      _buildSelectionIcon(theme, isSelected),
-      const SizedBox(width: 10),
-      if (filter.isDefault) ...[
-        Icon(Icons.star, size: 16, color: context.statusWarning),
-        const SizedBox(width: 6),
-      ],
-      Expanded(
-        child: Text(
-          filter.name,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            color: isSelected ? ModuleColors.trade : null,
+  Widget _buildFilterListItemContent(ThemeData theme, FavoriteFilter filter, bool isSelected) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Row(
+      children: [
+        _buildSelectionIcon(theme, isSelected),
+        const SizedBox(width: 10),
+        if (filter.isDefault) ...[
+          Icon(Icons.star, size: 16, color: context.statusWarning),
+          const SizedBox(width: 6),
+        ],
+        Expanded(
+          child: Text(
+            filter.name,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+              color: isSelected ? accent : null,
+            ),
           ),
         ),
-      ),
-      _buildFilterOptionsMenu(theme, filter),
-    ],
-  );
+        _buildFilterOptionsMenu(theme, filter),
+      ],
+    );
+  }
 
-  Widget _buildSelectionIcon(ThemeData theme, bool isSelected) =>
-      isSelected ? Icon(Icons.check_circle, size: 18, color: ModuleColors.trade) : const SizedBox(width: 18);
+  Widget _buildSelectionIcon(ThemeData theme, bool isSelected) => isSelected
+      ? Icon(Icons.check_circle, size: 18, color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)
+      : const SizedBox(width: 18);
 
   Widget _buildFilterOptionsMenu(ThemeData theme, FavoriteFilter filter) => PopupMenuButton<String>(
     icon: Icon(Icons.more_vert, size: 18, color: theme.hintColor),
@@ -652,17 +686,23 @@ class _FilterBottomSheetContentState extends ConsumerState<_FilterBottomSheetCon
         title: const Text('Delete Favorite Filter'),
         content: Text('Are you sure you want to delete "${filter.name}"?'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: dialogContext.colors.textSecondary,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
+          AppButton(
+            text: 'Delete',
+            type: AppButtonType.text,
+            textColor: context.statusError,
             onPressed: () {
               if (mounted) {
-                context.read<FavoriteFilterCubit>().deleteFilter( filter.id);
+                context.read<FavoriteFilterCubit>().deleteFilter(filter.id);
                 Navigator.of(dialogContext).pop();
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"${filter.name}" deleted')));
               }
             },
-            style: TextButton.styleFrom(foregroundColor: context.statusError),
-            child: const Text('Delete'),
           ),
         ],
       ),
@@ -679,7 +719,14 @@ class _FilterBottomSheetContentState extends ConsumerState<_FilterBottomSheetCon
         child: AlertDialog(
           title: const Text('Manage Favorite Filters'),
           content: _buildManageDialogContent(filterList),
-          actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Close'))],
+          actions: [
+            AppButton(
+              text: 'Close',
+              type: AppButtonType.text,
+              textColor: dialogContext.colors.textSecondary,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
+          ],
         ),
       ),
     );

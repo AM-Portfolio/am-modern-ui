@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
 /// A reusable row widget for displaying label-value pairs.
@@ -30,7 +31,7 @@ class InfoRow extends StatelessWidget {
           flex: 2,
           child: Text(
             label,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey[600]),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.colors.textSecondary),
           ),
         ),
         Expanded(
