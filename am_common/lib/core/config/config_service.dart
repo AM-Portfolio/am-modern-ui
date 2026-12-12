@@ -355,7 +355,16 @@ class ConfigService {
     final portfolioUrl = _services['portfolio'] ?? '$api/portfolio';
     final marketUrl = _services['market'] ?? '$api/market';
     final tradesUrl = _services['trade'] ?? _services['trades'] ?? '$api/trade';
-    final omsUrl = _services['oms'] ?? api;
+    // OMS is exposed behind the trade gateway prefix. Keep an explicit
+    // `oms` override for deployments that use a separate host, but fall back
+    // to the same `/trade` gateway as the trade API. Without this fallback,
+    // relative OMS resources such as `/v1/prefs` were incorrectly sent to
+    // `https://<env>/v1/prefs` (static UI nginx -> 405) instead of
+    // `https://<env>/trade/v1/prefs` (OMS).
+    final omsUrl = _services['oms'] ??
+        _services['trade'] ??
+        _services['trades'] ??
+        '$api/trade';
     final analysisUrl = _services['analysis'] ?? '$api/analysis';
     final newsUrl = _services['news'] ?? '$api/news';
     final gmailUrl = _services['gmail'] ?? '$api/gmail';

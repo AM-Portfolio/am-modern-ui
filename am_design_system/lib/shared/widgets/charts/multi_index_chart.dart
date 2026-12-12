@@ -20,9 +20,11 @@ export 'comparison_toolbar_control.dart'
 
 const double kComparisonChartToolbarControlWidth = 64.0;
 
-/// Wins the gesture arena against parent [PageView] / scroll navigators so
-/// vertical drags on the chart do not switch Market Data pages.
-class _EagerVerticalDragRecognizer extends VerticalDragGestureRecognizer {
+/// Claims horizontal drags that begin on the chart before the shell-level
+/// mobile section navigator can consume them. ScaleGestureRecognizer already
+/// handles one-finger panning and two-finger zooming; accepting rejection here
+/// lets both interactions stay inside the chart.
+class _EagerScaleGestureRecognizer extends ScaleGestureRecognizer {
   @override
   void rejectGesture(int pointer) {
     acceptGesture(pointer);
@@ -1026,21 +1028,10 @@ class _MultiIndexChartState extends State<MultiIndexChart>
     return RawGestureDetector(
       behavior: HitTestBehavior.opaque,
       gestures: <Type, GestureRecognizerFactory>{
-        // Absorb vertical drags so Dashboard ↔ Market Analysis does not switch.
-        _EagerVerticalDragRecognizer:
-            GestureRecognizerFactoryWithHandlers<_EagerVerticalDragRecognizer>(
-          () => _EagerVerticalDragRecognizer(),
-          (_EagerVerticalDragRecognizer instance) {
-            instance
-              ..onStart = (_) {}
-              ..onUpdate = (_) {}
-              ..onEnd = (_) {};
-          },
-        ),
-        ScaleGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
-          () => ScaleGestureRecognizer(),
-          (ScaleGestureRecognizer instance) {
+        _EagerScaleGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<_EagerScaleGestureRecognizer>(
+          () => _EagerScaleGestureRecognizer(),
+          (_EagerScaleGestureRecognizer instance) {
             instance
               ..onStart = (details) {
                 _pinchBaseScale = _zoomScale;

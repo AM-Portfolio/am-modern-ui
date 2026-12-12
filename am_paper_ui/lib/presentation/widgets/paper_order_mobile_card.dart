@@ -20,6 +20,8 @@ class PaperOrderMobileCard extends StatelessWidget {
     this.enableSwipe = false,
     this.onCancel,
     this.onEdit,
+    this.actionsExpanded = false,
+    this.onToggleActions,
   });
 
   final String side;
@@ -40,6 +42,9 @@ class PaperOrderMobileCard extends StatelessWidget {
   final bool enableSwipe;
   final VoidCallback? onCancel;
   final VoidCallback? onEdit;
+  /// Keeps the action affordance inline on both mobile and desktop.
+  final bool actionsExpanded;
+  final VoidCallback? onToggleActions;
 
   Color _sideColor(BuildContext context) {
     final colors = context.colors;
@@ -60,7 +65,7 @@ class PaperOrderMobileCard extends StatelessWidget {
     final card = Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap,
+        onTap: onToggleActions ?? onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
@@ -151,6 +156,45 @@ class PaperOrderMobileCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (actionsExpanded && (onCancel != null || onEdit != null)) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          if (onCancel != null)
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: onCancel,
+                                icon: const Icon(Icons.close, size: 16),
+                                label: const Text('Cancel order'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: colors.statusError,
+                                  side: BorderSide(
+                                    color: colors.statusError.withValues(alpha: 0.55),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                ),
+                              ),
+                            ),
+                          if (onCancel != null && onEdit != null)
+                            const SizedBox(width: 8),
+                          if (onEdit != null)
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: onEdit,
+                                icon: const Icon(Icons.edit, size: 16),
+                                label: const Text('Edit order'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: colors.marketPositiveIndicator,
+                                  side: BorderSide(
+                                    color: colors.marketPositiveIndicator.withValues(alpha: 0.55),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

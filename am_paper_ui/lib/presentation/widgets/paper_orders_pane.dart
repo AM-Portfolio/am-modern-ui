@@ -69,6 +69,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
   String _symbolQuery = '';
   int _pageSize = _defaultPageSize;
   int _page = 0;
+  String? _expandedOrderId;
 
   @override
   void initState() {
@@ -97,10 +98,10 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           }
         }
         if (match != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            _showActionsSheet(context, state, match!);
-          });
+          // Search focus should reveal the same inline actions as a direct tap;
+          // opening a bottom sheet here made the mobile and desktop behaviours
+          // diverge and blocked the order list behind a modal.
+          setState(() => _expandedOrderId = match!.isWorking ? match.orderId : null);
         }
       },
     );
@@ -669,6 +670,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
   }
 
   Widget _buildCard(BuildContext context, PaperOmsState state, _OrderRow r) {
+    final canActInline = r.order.isWorking;
     return PaperOrderMobileCard(
       side: r.side,
       symbol: r.symbol,
@@ -680,7 +682,19 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
       metaStatus: r.displayStatus,
       timeLabel: r.timeLabelShort,
       orderId: r.order.orderId,
-      onTap: () => _showActionsSheet(context, state, r.order),
+      onTap: canActInline
+          ? () => setState(() {
+                _expandedOrderId =
+                    _expandedOrderId == r.order.orderId ? null : r.order.orderId;
+              })
+          : null,
+      actionsExpanded: _expandedOrderId == r.order.orderId,
+      onToggleActions: canActInline
+          ? () => setState(() {
+                _expandedOrderId =
+                    _expandedOrderId == r.order.orderId ? null : r.order.orderId;
+              })
+          : null,
       enableSwipe: MediaQuery.sizeOf(context).width < 720 && r.order.isWorking,
       onCancel: () => context.read<PaperOmsCubit>().cancel(r.order.orderId),
       onEdit: () => _showEditTicket(context, r.order),
