@@ -49,16 +49,26 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
   /// data or timing analysis data changes (e.g., due to user filtering changes).
   final Map<String, List<ChartDataPoint>> _calculationCache = {};
   
-  // Define colors for metrics
-  final Map<ChartMetric, Color> _metricColors = {
-      ChartMetric.winRate: ModuleColors.trade, // Trade module accent
-      ChartMetric.tradeCount: const Color(0xFFFFA500), // Orange
-      ChartMetric.avgWin: const Color(0xFF00FF00), // Green
-      ChartMetric.avgLoss: const Color(0xFFFF0000), // Red
-      ChartMetric.grossPnL: const Color(0xFF00BFFF), // Blue
-      ChartMetric.holdTime: const Color(0xFFFF69B4), // Pink
-      ChartMetric.profitFactor: const Color(0xFF8B4513), // Brown
-  };
+  Color _metricColor(BuildContext context, ChartMetric metric) {
+    final c = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    switch (metric) {
+      case ChartMetric.winRate:
+        return accent;
+      case ChartMetric.tradeCount:
+        return c.statusWarning;
+      case ChartMetric.avgWin:
+        return c.statusSuccess;
+      case ChartMetric.avgLoss:
+        return c.statusError;
+      case ChartMetric.grossPnL:
+        return c.statusInfo;
+      case ChartMetric.holdTime:
+        return c.premiumGradientStart;
+      case ChartMetric.profitFactor:
+        return c.promotionalHighlight;
+    }
+  }
 
   @override
   void initState() {
@@ -242,27 +252,31 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                  ),
                  
                  // TimeFrame Dropdown
-                 Container(
-                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                     decoration: BoxDecoration(
-                         borderRadius: BorderRadius.circular(8),
-                         border: Border.all(color: Colors.white24),
+                 SizedBox(
+                   width: 155,
+                   child: CustomDropdown<ChartTimeFrame>(
+                     value: _selectedTimeFrame,
+                     height: 36,
+                     fontSize: 12,
+                     primaryColor:
+                         ModuleColorProvider.maybeOf(context) ??
+                         ModuleColors.trade,
+                     backgroundColor: context.colors.surface.withValues(
+                       alpha: 0.45,
                      ),
-                     child: DropdownButton<ChartTimeFrame>(
-                         value: _selectedTimeFrame,
-                         underline: const SizedBox(),
-                         isDense: true,
-                         icon: const Icon(Icons.arrow_drop_down, size: 16),
-                         style: const TextStyle(fontSize: 12),
-                         items: ChartTimeFrame.values.map((e) => DropdownMenuItem(
-                           value: e,
-                           child: Text(e.label, style: TextStyle(color: theme.colorScheme.onSurface)),
-                         )).toList(),
-                         onChanged: (val) {
-                            if(val != null) setState(() => _selectedTimeFrame = val);
-                         },
-                         dropdownColor: theme.colorScheme.surface,
-                     ),
+                     borderColor: context.colors.border,
+                     items: ChartTimeFrame.values
+                         .map(
+                           (e) => DropdownMenuItem<ChartTimeFrame>(
+                             value: e,
+                             child: Text(e.label),
+                           ),
+                         )
+                         .toList(),
+                     onChanged: (val) {
+                       if (val != null) setState(() => _selectedTimeFrame = val);
+                     },
+                   ),
                  ),
               ],
             ),
@@ -291,7 +305,7 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                         Container(
                           width: 12, 
                           height: 12, 
-                          decoration: BoxDecoration(color: _metricColors[m], shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: _metricColor(context, m), shape: BoxShape.circle),
                           margin: const EdgeInsets.only(right: 8)
                         ),
                         Text(m.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
@@ -438,21 +452,21 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                                               child: Container(
                                                   constraints: const BoxConstraints(maxHeight: 450),
                                                   decoration: BoxDecoration(
-                                                      color: Theme.of(context).colorScheme.surface.withOpacity(0.7), 
+                                                      color: context.colors.cardSurface.withValues(alpha: 0.85),
                                                       borderRadius: BorderRadius.circular(20),
-                                                      border: Border.all(color: Colors.white.withOpacity(0.1)),
+                                                      border: Border.all(color: context.colors.border),
                                                       gradient: LinearGradient(
                                                           begin: Alignment.topLeft,
                                                           end: Alignment.bottomRight,
                                                           colors: [
-                                                              Theme.of(context).colorScheme.surface.withOpacity(0.8),
-                                                              Theme.of(context).colorScheme.surface.withOpacity(0.5),
+                                                              context.colors.cardSurface.withValues(alpha: 0.9),
+                                                              context.colors.surface.withValues(alpha: 0.7),
                                                           ]
                                                       ),
                                                       boxShadow: [
                                                           BoxShadow(
-                                                              color: Colors.black.withOpacity(0.2), 
-                                                              blurRadius: 30, 
+                                                              color: context.shadow(0.2),
+                                                              blurRadius: 30,
                                                               offset: const Offset(0, 15),
                                                               spreadRadius: -5
                                                           )
@@ -527,7 +541,7 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                                                                                                   style: TextStyle(
                                                                                                       fontSize: 11, 
                                                                                                       fontWeight: FontWeight.w600,
-                                                                                                      color: isFullySelected ? Colors.white : Theme.of(context).colorScheme.onSurface
+                                                                                                      color: isFullySelected ? context.colors.actionPrimaryFg : context.colors.textPrimary
                                                                                                   )
                                                                                               ),
                                                                                           ),
@@ -569,14 +583,14 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                                                                                                                   width: 18, 
                                                                                                                   height: 18,
                                                                                                                   decoration: BoxDecoration(
-                                                                                                                      color: isSelected ? _metricColors[metric] : Colors.transparent,
+                                                                                                                      color: isSelected ? _metricColor(context, metric) : Colors.transparent,
                                                                                                                       borderRadius: BorderRadius.circular(5),
                                                                                                                       border: Border.all(
-                                                                                                                          color: isSelected ? Colors.transparent : Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                                                                                                                          color: isSelected ? Colors.transparent : context.colors.textSecondary.withValues(alpha: 0.4),
                                                                                                                           width: 1.5
                                                                                                                       )
                                                                                                                   ),
-                                                                                                                  child: isSelected ? const Icon(Icons.check, size: 12, color: Colors.white) : null,
+                                                                                                                  child: isSelected ? Icon(Icons.check, size: 12, color: context.colors.actionPrimaryFg) : null,
                                                                                                               ),
                                                                                                               const SizedBox(width: 10),
                                                                                                               Text(metric.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
@@ -657,9 +671,9 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
 
                               return BarTooltipItem(
                                   '${metric.label}\n',
-                                  const TextStyle(
-                                      color: Colors.white70, 
-                                      fontWeight: FontWeight.w500, 
+                                  TextStyle(
+                                      color: context.colors.textSecondary,
+                                      fontWeight: FontWeight.w500,
                                       fontSize: 10,
                                       height: 1.2
                                   ),
@@ -667,8 +681,8 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                                       TextSpan(
                                           text: formattedValue,
                                           style: TextStyle(
-                                              color: _metricColors[metric] ?? Colors.white, 
-                                              fontWeight: FontWeight.bold, 
+                                              color: _metricColor(context, metric),
+                                              fontWeight: FontWeight.bold,
                                               fontSize: 12,
                                               height: 1.2
                                           ),
@@ -677,11 +691,10 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                                   textAlign: TextAlign.left,
                               );
                           },
-                          // Glossy dark background
-                          getTooltipColor: (_) => const Color(0xFF1E1E2C).withOpacity(0.95),
+                          getTooltipColor: (_) => context.colors.cardSurface.withValues(alpha: 0.96),
                           tooltipPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           tooltipMargin: 8,
-                          tooltipBorder: BorderSide(color: Colors.white.withOpacity(0.1), width: 1),
+                          tooltipBorder: BorderSide(color: context.colors.border, width: 1),
 
                           fitInsideHorizontally: true,
                           fitInsideVertically: true, 
@@ -701,12 +714,12 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                   return LineChartBarData(
                       spots: points.map((p) => FlSpot(p.xIndex.toDouble(), p.yValue)).toList(),
                       isCurved: true,
-                      color: _metricColors[metric] ?? theme.colorScheme.primary,
+                      color: _metricColor(context, metric),
                       barWidth: 3,
                       dotData: const FlDotData(show: false), // Hide dots for cleaner look
                       belowBarData: BarAreaData(
                           show: _selectedChartType == ChartType.area,
-                          color: (_metricColors[metric] ?? theme.colorScheme.primary).withOpacity(0.15)
+                          color: _metricColor(context, metric).withValues(alpha: 0.15)
                       ),
                   );
               }).toList(),
@@ -737,9 +750,9 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
 
                               return LineTooltipItem(
                                   '${metric.label}\n',
-                                  const TextStyle(
-                                      color: Colors.white70, 
-                                      fontWeight: FontWeight.w500, 
+                                  TextStyle(
+                                      color: context.colors.textSecondary,
+                                      fontWeight: FontWeight.w500,
                                       fontSize: 10,
                                       height: 1.2
                                   ),
@@ -747,8 +760,8 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                                       TextSpan(
                                           text: formattedValue,
                                           style: TextStyle(
-                                              color: _metricColors[metric] ?? Colors.white, 
-                                              fontWeight: FontWeight.bold, 
+                                              color: _metricColor(context, metric),
+                                              fontWeight: FontWeight.bold,
                                               fontSize: 12,
                                               height: 1.2
                                           ),
@@ -758,10 +771,9 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
                               );
                           }).toList();
                       },
-                      // Glossy dark background
-                      getTooltipColor: (_) => const Color(0xFF1E1E2C).withOpacity(0.95),
+                      getTooltipColor: (_) => context.colors.cardSurface.withValues(alpha: 0.96),
                       tooltipPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      tooltipBorder: BorderSide(color: Colors.white.withOpacity(0.1), width: 1),
+                      tooltipBorder: BorderSide(color: context.colors.border, width: 1),
 
                       fitInsideHorizontally: true,
                       fitInsideVertically: true,
@@ -820,7 +832,7 @@ class _DynamicChartCardState extends ConsumerState<DynamicChartCard> {
              groups[p.xIndex]!.add(
                  BarChartRodData(
                      toY: p.yValue,
-                     color: _metricColors[metric],
+                     color: _metricColor(context, metric),
                      width: 8, // Thinner bars for groups
                      borderRadius: BorderRadius.circular(2)
                  )

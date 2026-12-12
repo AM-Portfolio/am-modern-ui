@@ -77,7 +77,7 @@ class TradeInfoSection extends StatelessWidget {
   Widget _buildCompanyInfoCard(BuildContext context) => InfoCard(
     title: 'Company Information',
     icon: Icons.business,
-    iconColor: Colors.blue,
+    iconColor: context.colors.statusInfo,
     children: [
       InfoRow(label: 'Symbol', value: holding.displaySymbol),
       InfoRow(label: 'Company', value: holding.displayCompanyName),
@@ -93,7 +93,7 @@ class TradeInfoSection extends StatelessWidget {
   Widget _buildDerivativeInfoCard(BuildContext context) => InfoCard(
     title: 'Derivative Information',
     icon: Icons.trending_up,
-    iconColor: Colors.deepPurple,
+    iconColor: context.colors.premiumGradientStart,
     children: [
       InfoRow(label: 'Type', value: holding.displayDerivativeType),
       if (holding.underlyingSymbol != null) InfoRow(label: 'Underlying', value: holding.displayUnderlyingSymbol),
@@ -106,12 +106,12 @@ class TradeInfoSection extends StatelessWidget {
   Widget _buildTradeDetailsCard(BuildContext context) => InfoCard(
     title: 'Trade Details',
     icon: Icons.receipt_long,
-    iconColor: ModuleColors.trade,
+    iconColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
     children: [
       InfoRow(
         label: 'Status',
         value: holding.displayStatus.toUpperCase(),
-        valueColor: _getStatusColor(holding.status),
+        valueColor: _getStatusColor(context, holding.status),
         isBold: true,
       ),
       InfoRow(label: 'Position Type', value: (holding.tradePositionType ?? 'Unknown').toUpperCase(), isBold: true),
@@ -125,7 +125,7 @@ class TradeInfoSection extends StatelessWidget {
   Widget _buildStrategyNotesCard(BuildContext context) => InfoCard(
     title: 'Strategy & Notes',
     icon: Icons.lightbulb_outline,
-    iconColor: Colors.amber,
+    iconColor: context.colors.statusWarning,
     children: [
       if (holding.strategy != null) InfoRow(label: 'Strategy', value: holding.displayStrategy, isBold: true),
       if (holding.notes != null) InfoRow(label: 'Notes', value: holding.displayNotes, maxLines: null),
@@ -137,7 +137,7 @@ class TradeInfoSection extends StatelessWidget {
     return InfoCard(
       title: 'Tags',
       icon: Icons.label_outline,
-      iconColor: Colors.teal,
+      iconColor: context.colors.statusSuccess,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -163,7 +163,7 @@ class TradeInfoSection extends StatelessWidget {
   Widget _buildPricingCard(BuildContext context) => InfoCard(
     title: 'Pricing Information',
     icon: Icons.attach_money,
-    iconColor: Colors.green,
+    iconColor: context.colors.marketPositiveIndicator,
     children: [
       InfoRow(label: 'Entry Price', value: holding.displayEntryPrice),
       if (holding.exitPrice != null) InfoRow(label: 'Exit Price', value: holding.displayExitPrice),
@@ -180,7 +180,7 @@ class TradeInfoSection extends StatelessWidget {
   Widget _buildFeesCard(BuildContext context) => InfoCard(
     title: 'Fees & Charges',
     icon: Icons.receipt,
-    iconColor: Colors.redAccent,
+    iconColor: context.colors.statusError,
     children: [
       if (holding.entryFees != null) InfoRow(label: 'Entry Fees', value: holding.displayEntryFees),
       if (holding.exitFees != null) InfoRow(label: 'Exit Fees', value: holding.displayExitFees),
@@ -189,38 +189,42 @@ class TradeInfoSection extends StatelessWidget {
     ],
   );
 
-  Widget _buildPerformanceMetricsCard(BuildContext context) => InfoCard(
-    title: 'Performance Metrics',
-    icon: Icons.analytics,
-    iconColor: holding.isProfit ? Colors.green : Colors.red,
-    children: [
-      InfoRow(
-        label: 'Profit/Loss',
-        value: '${holding.displayProfitLoss} (${holding.displayProfitLossPercentage})',
-        valueColor: holding.isProfit ? Colors.green : Colors.red,
-        isBold: true,
-      ),
-      const Divider(height: 16),
-      if (holding.returnOnEquity != null) InfoRow(label: 'Return on Equity', value: holding.displayReturnOnEquity),
-      if (holding.riskAmount != null) InfoRow(label: 'Risk Amount', value: holding.displayRiskAmount),
-      if (holding.rewardAmount != null) InfoRow(label: 'Reward Amount', value: holding.displayRewardAmount),
-      if (holding.riskRewardRatio != null)
-        InfoRow(label: 'Risk/Reward Ratio', value: holding.displayRiskRewardRatio, isBold: true),
-      if (holding.maxAdverseExcursion != null)
-        InfoRow(label: 'Max Adverse Excursion', value: holding.displayMaxAdverseExcursion, valueColor: Colors.red),
-      if (holding.maxFavorableExcursion != null)
+  Widget _buildPerformanceMetricsCard(BuildContext context) {
+    final c = context.colors;
+    final pnlColor = holding.isProfit ? c.marketPositiveIndicator : c.marketNegativeIndicator;
+    return InfoCard(
+      title: 'Performance Metrics',
+      icon: Icons.analytics,
+      iconColor: pnlColor,
+      children: [
         InfoRow(
-          label: 'Max Favorable Excursion',
-          value: holding.displayMaxFavorableExcursion,
-          valueColor: Colors.green,
+          label: 'Profit/Loss',
+          value: '${holding.displayProfitLoss} (${holding.displayProfitLossPercentage})',
+          valueColor: pnlColor,
+          isBold: true,
         ),
-    ],
-  );
+        const Divider(height: 16),
+        if (holding.returnOnEquity != null) InfoRow(label: 'Return on Equity', value: holding.displayReturnOnEquity),
+        if (holding.riskAmount != null) InfoRow(label: 'Risk Amount', value: holding.displayRiskAmount),
+        if (holding.rewardAmount != null) InfoRow(label: 'Reward Amount', value: holding.displayRewardAmount),
+        if (holding.riskRewardRatio != null)
+          InfoRow(label: 'Risk/Reward Ratio', value: holding.displayRiskRewardRatio, isBold: true),
+        if (holding.maxAdverseExcursion != null)
+          InfoRow(label: 'Max Adverse Excursion', value: holding.displayMaxAdverseExcursion, valueColor: c.marketNegativeIndicator),
+        if (holding.maxFavorableExcursion != null)
+          InfoRow(
+            label: 'Max Favorable Excursion',
+            value: holding.displayMaxFavorableExcursion,
+            valueColor: c.marketPositiveIndicator,
+          ),
+      ],
+    );
+  }
 
   Widget _buildEntryReasoningCard(BuildContext context) => InfoCard(
     title: 'Entry Reasoning',
     icon: Icons.input,
-    iconColor: Colors.blue,
+    iconColor: context.colors.statusInfo,
     children: [
       if (holding.entryReasoning!.primaryReason != null)
         InfoRow(label: 'Primary Reason', value: holding.entryReasoning!.primaryReason!, isBold: true),
@@ -230,7 +234,7 @@ class TradeInfoSection extends StatelessWidget {
         InfoRow(
           label: 'Confidence Level',
           value: '${holding.entryReasoning!.confidenceLevel}/10',
-          valueColor: _getConfidenceColor(holding.entryReasoning!.confidenceLevel!),
+          valueColor: _getConfidenceColor(context, holding.entryReasoning!.confidenceLevel!),
         ),
       if (holding.entryReasoning!.technicalReasons != null && holding.entryReasoning!.technicalReasons!.isNotEmpty)
         InfoRow(
@@ -250,7 +254,7 @@ class TradeInfoSection extends StatelessWidget {
         InfoRow(
           label: 'Conflicting Indicators',
           value: holding.entryReasoning!.conflictingIndicators!.join(', '),
-          valueColor: Colors.orange,
+          valueColor: context.colors.statusWarning,
         ),
     ],
   );
@@ -258,7 +262,7 @@ class TradeInfoSection extends StatelessWidget {
   Widget _buildExitReasoningCard(BuildContext context) => InfoCard(
     title: 'Exit Reasoning',
     icon: Icons.output,
-    iconColor: Colors.orange,
+    iconColor: context.colors.statusWarning,
     children: [
       if (holding.exitReasoning!.exitPrimaryReason != null)
         InfoRow(label: 'Primary Reason', value: holding.exitReasoning!.exitPrimaryReason!, isBold: true),
@@ -268,13 +272,13 @@ class TradeInfoSection extends StatelessWidget {
         InfoRow(
           label: 'Confidence Level',
           value: '${holding.exitReasoning!.exitConfidenceLevel}/10',
-          valueColor: _getConfidenceColor(holding.exitReasoning!.exitConfidenceLevel!),
+          valueColor: _getConfidenceColor(context, holding.exitReasoning!.exitConfidenceLevel!),
         ),
       if (holding.exitReasoning!.exitQualityScore != null)
         InfoRow(
           label: 'Exit Quality Score',
           value: '${holding.exitReasoning!.exitQualityScore}/10',
-          valueColor: _getConfidenceColor(holding.exitReasoning!.exitQualityScore!),
+          valueColor: _getConfidenceColor(context, holding.exitReasoning!.exitQualityScore!),
           isBold: true,
         ),
       if (holding.exitReasoning!.exitSupportingIndicators != null &&
@@ -286,7 +290,7 @@ class TradeInfoSection extends StatelessWidget {
   Widget _buildPsychologyCard(BuildContext context) => InfoCard(
     title: 'Psychology Analysis',
     icon: Icons.psychology,
-    iconColor: Colors.deepPurple,
+    iconColor: context.colors.premiumGradientStart,
     children: [
       if (holding.psychologyData!.psychologyNotes != null)
         InfoRow(label: 'Notes', value: holding.psychologyData!.psychologyNotes!, maxLines: null),
@@ -315,7 +319,7 @@ class TradeInfoSection extends StatelessWidget {
     return InfoCard(
       title: 'Attachments (${holding.attachmentCount})',
       icon: Icons.attach_file,
-      iconColor: Colors.cyan,
+      iconColor: context.colors.statusInfo,
       children: [
         ...holding.attachments!.map(
           (attachment) => Padding(
@@ -364,25 +368,27 @@ class TradeInfoSection extends StatelessWidget {
     );
   }
 
-  Color _getStatusColor(String? status) {
+  Color _getStatusColor(BuildContext context, String? status) {
+    final c = context.colors;
     switch (status?.toUpperCase()) {
       case 'WIN':
-        return Colors.green;
+        return c.statusSuccess;
       case 'LOSS':
-        return Colors.red;
+        return c.statusError;
       case 'BREAK_EVEN':
-        return Colors.orange;
+        return c.statusWarning;
       case 'OPEN':
-        return Colors.blue;
+        return c.statusInfo;
       default:
-        return Colors.grey;
+        return c.statusNeutral;
     }
   }
 
-  Color _getConfidenceColor(int level) {
-    if (level >= 8) return Colors.green;
-    if (level >= 6) return Colors.orange;
-    return Colors.red;
+  Color _getConfidenceColor(BuildContext context, int level) {
+    final c = context.colors;
+    if (level >= 8) return c.statusSuccess;
+    if (level >= 6) return c.statusWarning;
+    return c.statusError;
   }
 
   IconData _getFileIcon(String? fileType) {

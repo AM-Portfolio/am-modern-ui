@@ -247,7 +247,7 @@ class _TemplateFormBuilderState extends ConsumerState<TemplateFormBuilder> {
       checkColor: colors.actionPrimaryFg,
       fillColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return ModuleColors.trade;
+          return ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
         }
         return null;
       }),
@@ -329,15 +329,22 @@ class _TemplateFormBuilderState extends ConsumerState<TemplateFormBuilder> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            height: 40,
+            textColor: context.colors.textSecondary,
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
           ),
           const SizedBox(width: 12),
-          ElevatedButton.icon(
+          AppButton(
+            text: 'Create Entry',
+            icon: Icons.check,
+            height: 40,
+            backgroundColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+            textColor: context.colors.actionPrimaryFg,
             onPressed: _submitForm,
-            icon: const Icon(Icons.check),
-            label: const Text('Create Entry'),
           ),
         ],
       ),

@@ -60,24 +60,23 @@ class TradeJournalDetailView extends StatelessWidget {
                           AppButton(
                             text: 'Edit journal',
                             icon: Icons.edit_outlined,
-                            backgroundColor: ModuleColors.trade,
+                            backgroundColor:
+                                ModuleColorProvider.maybeOf(context) ??
+                                    ModuleColors.trade,
+                            textColor: colors.actionPrimaryFg,
                             height: 40,
                             onPressed: onEdit,
                           ),
                           if (onDelete != null) ...[
                             const SizedBox(width: AppSpacing.sm),
-                            OutlinedButton.icon(
+                            AppButton(
+                              text: 'Delete',
+                              icon: Icons.delete_outline,
+                              type: AppButtonType.secondary,
+                              isOutlined: true,
+                              height: 40,
+                              textColor: context.statusError,
                               onPressed: onDelete,
-                              icon: const Icon(Icons.delete_outline, size: 18),
-                              label: const Text('Delete'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: context.statusError,
-                                side: BorderSide(
-                                  color: context.statusError
-                                      .withValues(alpha: 0.45),
-                                ),
-                                minimumSize: const Size(0, 40),
-                              ),
                             ),
                           ],
                         ],

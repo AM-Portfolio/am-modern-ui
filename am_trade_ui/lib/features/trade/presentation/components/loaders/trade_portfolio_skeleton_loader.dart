@@ -7,15 +7,18 @@ class TradePortfolioSkeletonLoader extends StatelessWidget {
 
   final bool isWebView;
 
+  Color _accent(BuildContext context) =>
+      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+
   Color _block(BuildContext context) =>
-      skeletonShimmerColors(context, accentColor: ModuleColors.trade).base;
+      skeletonShimmerColors(context, accentColor: _accent(context)).base;
 
   Color _shimmer(BuildContext context) =>
-      skeletonShimmerColors(context, accentColor: ModuleColors.trade).highlight;
+      skeletonShimmerColors(context, accentColor: _accent(context)).highlight;
 
   @override
   Widget build(BuildContext context) {
-    final accent = ModuleColors.trade;
+    final accent = _accent(context);
     return Column(
       children: [
         Padding(
@@ -65,7 +68,7 @@ class TradePortfolioSkeletonLoader extends StatelessWidget {
   }
 
   Widget _buildGridSkeleton(BuildContext context) {
-    final accent = ModuleColors.trade;
+    final accent = _accent(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         late int crossAxisCount;
@@ -187,7 +190,7 @@ class TradePortfolioSkeletonLoader extends StatelessWidget {
   }
 
   Widget _buildListSkeleton(BuildContext context) {
-    final accent = ModuleColors.trade;
+    final accent = _accent(context);
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: 6,

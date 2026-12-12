@@ -131,11 +131,12 @@ class MobileTradeListView extends StatelessWidget {
   }
 
   Widget _buildFilterPill(BuildContext context, String label, bool isSelected) {
+     final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
      return Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Container(
            decoration: BoxDecoration(
-              color: isSelected ? ModuleColors.trade : Colors.transparent, 
+              color: isSelected ? accent : Colors.transparent,
               borderRadius: BorderRadius.circular(18),
               border: isSelected ? null : Border.all(color: context.colors.border)
            ),

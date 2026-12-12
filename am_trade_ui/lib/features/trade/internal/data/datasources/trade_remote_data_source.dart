@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:am_common/am_common.dart';
@@ -17,6 +18,7 @@ import 'trade_mock_data_helper.dart';
 abstract class TradeRemoteDataSource {
   /// Get trade portfolios from remote API
   Future<TradePortfolioListDto> getTradePortfolios();
+  void forgetInFlightPortfolioLists();
 
   /// Get trade holdings from remote API
   Future<TradeHoldingsDto> getTradeHoldings(String portfolioId,
@@ -86,6 +88,21 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
   final ApiClient _apiClient;
   final TradeApiConfig _tradeConfig;
   final PortfolioApiConfig? _portfolioConfig;
+
+  String get _tradeListUri => withIncludePaper(
+        _buildUri(_tradeConfig.baseUrl, _tradeConfig.portfolioListResource),
+      );
+
+  @override
+  void forgetInFlightPortfolioLists() {
+    _apiClient.forgetInFlightGet(_tradeListUri);
+    final portfolio = _portfolioConfig;
+    if (portfolio != null && portfolio.baseUrl.isNotEmpty) {
+      _apiClient.forgetInFlightGet(
+        _buildUri(portfolio.baseUrl, '/v1/portfolios/list'),
+      );
+    }
+  }
 
   /// Only when config says so — never inject mock-pf-001 against dig/prod just because kDebugMode.
   final bool _useMockData;
@@ -163,12 +180,8 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
       // includePaper keeps PAPER books (Paper OMS test) so Calendar and Analysis
       // can use that trade id. Do not append userId: /by-owner/{id} is a
       // different fallback endpoint (single summary).
-      final fullUri = withIncludePaper(
-        _buildUri(_tradeConfig.baseUrl, _tradeConfig.portfolioListResource),
-      );
-
       final response = await _apiClient.get<TradePortfolioListDto>(
-        fullUri,
+        _tradeListUri,
         parser: (data) {
           if (data is List) {
             return TradePortfolioListDto(
@@ -180,7 +193,9 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
                   // Only copy non-null values from metrics to avoid overwriting
                   // top-level fields (e.g., totalValue) with explicit nulls.
                   metrics.forEach((key, value) {
-                    if (value != null) {
+                    // DTO normalizes the backend percentage-point value (67.76)
+                    // to a ratio. Do not shadow that conversion with a flat copy.
+                    if (value != null && key != 'winRate') {
                       enriched[key] = value;
                     }
                   });
@@ -240,29 +255,92 @@ class TradeRemoteDataSourceImpl implements TradeRemoteDataSource {
   }
 
   @override
-  Future<Map<String, TradeValuation>> getOpenTradeValuations(List<String> tradeIds) =>
-      _apiClient.post<Map<String, TradeValuation>>(
-        _buildUri(_tradeConfig.baseUrl, 'v2/trades/valuations'),
-        body: {'tradeIds': tradeIds},
-        timeout: const Duration(seconds: 15),
-        parser: (data) {
-          final valuations = <String, TradeValuation>{};
-          for (final row in (data as List).whereType<Map<String, dynamic>>()) {
-            final id = row['tradeId'];
-            final price = _asDoubleOrNull(row['currentPrice']);
-            if (id is! String || price == null || !price.isFinite || price <= 0) continue;
-            valuations[id] = TradeValuation(
-              currentPrice: price,
-              profitLoss: _asDoubleOrNull(row['profitLoss']),
-              profitLossPercentage: _asDoubleOrNull(row['profitLossPercentage']),
-              todayProfitLoss: _asDoubleOrNull(row['todayProfitLoss']),
-              todayProfitLossPercentage: _asDoubleOrNull(row['todayProfitLossPercentage']),
-              unrealizedBasis: row['unrealizedBasis'] as String?,
-            );
-          }
-          return valuations;
-        },
-      );
+  Future<Map<String, TradeValuation>> getOpenTradeValuations(List<String> tradeIds) async {
+    final cleanIds = tradeIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (cleanIds.isEmpty) return const {};
+
+    const maxBatchSize = 200;
+    const maxConcurrentBatches = 3;
+    const totalTimeout = Duration(seconds: 35);
+    final deadline = DateTime.now().add(totalTimeout);
+
+    final batches = <List<String>>[
+      for (var start = 0; start < cleanIds.length; start += maxBatchSize)
+        cleanIds.sublist(start, math.min(start + maxBatchSize, cleanIds.length)),
+    ];
+
+    final combined = <String, TradeValuation>{};
+    Object? lastError;
+    var anyBatchSucceeded = false;
+    var nextBatchIndex = 0;
+
+    Future<void> runWorker() async {
+      while (nextBatchIndex < batches.length) {
+        final batch = batches[nextBatchIndex++];
+        final remaining = deadline.difference(DateTime.now());
+        if (remaining <= Duration.zero) {
+          lastError ??= TimeoutException(
+            'Valuations deadline (${totalTimeout.inSeconds}s) exceeded',
+          );
+          return;
+        }
+        try {
+          final batchResult = await _apiClient.post<Map<String, TradeValuation>>(
+            _buildUri(_tradeConfig.baseUrl, 'v2/trades/valuations'),
+            body: {'tradeIds': batch},
+            timeout: remaining,
+            parser: (data) {
+              final valuations = <String, TradeValuation>{};
+              if (data is! List) return valuations;
+              for (final row in data.whereType<Map<String, dynamic>>()) {
+                final id = row['tradeId'];
+                final price = _asDoubleOrNull(row['currentPrice']);
+                if (id is! String || price == null || !price.isFinite || price <= 0) {
+                  continue;
+                }
+                final rawTimestamp = row['quoteTimestamp'];
+                valuations[id] = TradeValuation(
+                  currentPrice: price,
+                  profitLoss: _asDoubleOrNull(row['profitLoss']),
+                  profitLossPercentage:
+                      _asDoubleOrNull(row['profitLossPercentage']),
+                  todayProfitLoss: _asDoubleOrNull(row['todayProfitLoss']),
+                  todayProfitLossPercentage:
+                      _asDoubleOrNull(row['todayProfitLossPercentage']),
+                  unrealizedBasis: row['unrealizedBasis'] as String?,
+                  quoteTimestamp: rawTimestamp is String
+                      ? DateTime.tryParse(rawTimestamp)
+                      : null,
+                  priceStale: row['priceStale'] == true,
+                );
+              }
+              return valuations;
+            },
+          );
+          combined.addAll(batchResult);
+          anyBatchSucceeded = true;
+        } catch (e) {
+          lastError = e;
+          AppLogger.warning(
+            'Valuations batch failed (${batch.length} ids): ${e.runtimeType}',
+            tag: 'TradeRemoteDataSource',
+          );
+        }
+      }
+    }
+
+    final workerCount = math.min(maxConcurrentBatches, batches.length);
+    await Future.wait([for (var i = 0; i < workerCount; i++) runWorker()]);
+
+    if (!anyBatchSucceeded && lastError != null) {
+      throw lastError!;
+    }
+    return combined;
+  }
 
   @override
   Future<TradeHoldingsDto> getTradeHoldings(String portfolioId,

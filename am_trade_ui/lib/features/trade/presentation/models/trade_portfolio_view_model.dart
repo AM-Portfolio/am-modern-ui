@@ -34,9 +34,9 @@ class TradePortfolioViewModel {
         ownerId: entity.ownerId,
         familyMemberId: entity.familyMemberId,
         familyMemberName: entity.familyMemberName,
-        totalValue: (entity.totalValue != null && entity.totalValue != 0.0)
-            ? entity.totalValue!
-            : (entity.netProfitLoss ?? 0.0),
+        // Current holdings value is independent from realized P&L. A closed
+        // portfolio has current value 0 even when it has historical returns.
+        totalValue: entity.totalValue ?? 0.0,
         totalGainLoss: entity.totalGainLoss ?? 0.0,
         totalGainLossPercentage: entity.totalGainLossPercentage ?? 0.0,
         holdingsCount: entity.holdingsCount,
@@ -78,15 +78,28 @@ class TradePortfolioViewModel {
 
   /// Computed properties for UI
   String get displayName => name;
-  String get displayValue =>
-      isLiveSummaryLoading ? '…' : '₹${totalValue.toStringAsFixed(2)}';
-  String get displayGainLoss =>
-      isLiveSummaryLoading ? '…' : '₹${totalGainLoss.toStringAsFixed(2)}';
+  bool get hasTradeHistory => totalTrades > 0;
+  bool get hasOpenHoldings => hasTradeHistory
+      ? openPositions > 0
+      : openPositions > 0 || holdingsCount > 0;
+  double get currentPortfolioValue =>
+      hasTradeHistory && !hasOpenHoldings ? 0 : totalValue;
+  double get currentUnrealizedPnl => hasOpenHoldings ? totalGainLoss : 0;
+
+  String get displayValue => isLiveSummaryLoading
+      ? '…'
+      : '₹${currentPortfolioValue.toStringAsFixed(2)}';
+  String get displayGainLoss => isLiveSummaryLoading
+      ? '…'
+      : '₹${currentUnrealizedPnl.toStringAsFixed(2)}';
   String get displayGainLossPercentage => isLiveSummaryLoading
       ? '…'
-      : '${totalGainLossPercentage.toStringAsFixed(2)}%';
+      : '${(hasOpenHoldings ? totalGainLossPercentage : 0.0).toStringAsFixed(2)}%';
   String get displayHoldingsCount => '$holdingsCount holdings';
-  bool get isProfit => totalGainLoss >= 0;
+  bool get isProfit =>
+      (hasOpenHoldings ? totalGainLoss : (netProfitLoss ?? totalGainLoss)) > 0;
+  String get displayLivePnl =>
+      hasOpenHoldings ? displayGainLoss : 'No open trades/holdings';
 
   // Trade metrics computed properties
   String get displayTotalTrades => '$totalTrades';

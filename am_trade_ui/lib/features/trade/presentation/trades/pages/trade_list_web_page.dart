@@ -172,7 +172,9 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
           );
         },
         loading: () => Center(
-          child: CircularProgressIndicator(color: ModuleColors.trade),
+          child: CircularProgressIndicator(
+            color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+          ),
         ),
         error: (error, stack) => Center(
           child: Column(
@@ -197,6 +199,9 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
               AppButton(
                 text: 'Retry',
                 icon: Icons.refresh,
+                backgroundColor:
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                textColor: context.colors.actionPrimaryFg,
                 onPressed: () {
                   ref.invalidate(tradeHoldingsStreamProvider(portfolioId));
                 },
@@ -222,6 +227,7 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
 
   // Trade sidebar - expanded or collapsed
   Widget _buildTradeSidebar(List<TradeHoldingViewModel> holdings) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     // If trade is selected and list is not visible, show only expand icon
     if (_selectedTrade != null && !_isListVisible) {
       return Container(
@@ -234,7 +240,7 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
           children: [
             const SizedBox(height: AppSpacing.sm),
             IconButton(
-              icon: Icon(Icons.menu, color: ModuleColors.trade),
+              icon: Icon(Icons.menu, color: accent),
               onPressed: () {
                 setState(() {
                   _isListVisible = true;
@@ -249,7 +255,7 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
                 'All Trades (${holdings.length})',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: ModuleColors.trade,
+                      color: accent,
                     ),
               ),
             ),
@@ -279,12 +285,12 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: ModuleColors.trade.withValues(alpha: 0.08),
+              color: accent.withValues(alpha: 0.08),
               border: Border(bottom: BorderSide(color: colors.divider)),
             ),
             child: Row(
               children: [
-                Icon(Icons.receipt_long, color: ModuleColors.trade),
+                Icon(Icons.receipt_long, color: accent),
                 const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
                 Expanded(
                   child: Column(
@@ -371,7 +377,7 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: AppRadii.button,
                     borderSide: BorderSide(
-                      color: ModuleColors.trade,
+                      color: accent,
                       width: 1.5,
                     ),
                   ),
@@ -433,7 +439,7 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
     final muted = context.textSecondary;
     final pnlColor =
         isProfit ? context.marketPositive : context.marketNegative;
-    final accent = ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return Container(
       decoration: BoxDecoration(
@@ -615,7 +621,8 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
         Icon(
           Icons.touch_app,
           size: 64,
-          color: ModuleColors.trade.withValues(alpha: 0.5),
+          color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade)
+              .withValues(alpha: 0.5),
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
@@ -677,7 +684,7 @@ class _TradeListWebPageState extends ConsumerState<TradeListWebPage> {
         return context.statusWarning;
       case 'OPEN':
       case 'ACTIVE':
-        return ModuleColors.trade;
+        return ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
       default:
         return context.statusNeutral;
     }

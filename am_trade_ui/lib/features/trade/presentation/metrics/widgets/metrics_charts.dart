@@ -63,14 +63,15 @@ class DistributionPieChart extends StatelessWidget {
       return const Center(child: Text("No Data"));
     }
 
+    final c = context.colors;
     final List<Color> colors = [
-      Colors.blue,
-      Colors.purple,
-      Colors.orange,
-      Colors.green,
-      Colors.red,
-      Colors.teal,
-      Colors.pink,
+      c.statusInfo,
+      c.premiumGradientStart,
+      c.statusWarning,
+      c.statusSuccess,
+      c.statusError,
+      c.actionPrimaryBg,
+      c.promotionalHighlight,
     ];
 
     int colorIndex = 0;
@@ -120,7 +121,7 @@ class ConsistencyGauge extends StatelessWidget {
                 radius: 15,
               ),
               PieChartSectionData(
-                color: Colors.grey.withOpacity(0.2),
+                color: context.colors.border.withValues(alpha: 0.35),
                 value: 100 - score,
                 title: '',
                 radius: 15,

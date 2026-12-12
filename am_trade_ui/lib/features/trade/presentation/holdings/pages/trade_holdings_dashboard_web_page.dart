@@ -1,7 +1,6 @@
 import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:am_news_ui/am_news_ui.dart';
-import 'package:am_portfolio_ui/features/portfolio/providers/portfolio_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +12,28 @@ import '../../models/trade_holding_view_model.dart';
 import '../../trades/pages/trade_detail_view_page.dart';
 import '../../widgets/filter_panel.dart';
 import '../mappers/advanced_holding_row_mapper.dart';
+
+/// Formats Trade's own quote freshness badge so unpriced rows never show a
+/// freshness label and stale fallback prices surface their exact age.
+String? resolveTradePriceFreshnessLabel(TradeHoldingsViewModel tradeHoldings) {
+  final hasPricedHoldings =
+      tradeHoldings.holdings.any((h) => (h.currentPrice ?? 0) > 0);
+  if (!hasPricedHoldings) return null;
+
+  final stamp = tradeHoldings.valuationAsOf?.toLocal();
+  final formatted = stamp == null
+      ? null
+      : '${stamp.year.toString().padLeft(4, '0')}-'
+          '${stamp.month.toString().padLeft(2, '0')}-'
+          '${stamp.day.toString().padLeft(2, '0')} '
+          '${stamp.hour.toString().padLeft(2, '0')}:'
+          '${stamp.minute.toString().padLeft(2, '0')}';
+
+  if (tradeHoldings.hasStaleValuations) {
+    return formatted != null ? 'Stale · As of $formatted' : 'Stale cached prices';
+  }
+  return formatted != null ? 'As of $formatted' : null;
+}
 
 class TradeHoldingsDashboardWebPage extends ConsumerStatefulWidget {
   const TradeHoldingsDashboardWebPage({
@@ -46,7 +67,10 @@ class _TradeHoldingsDashboardWebPageState
   MetricsFilterConfig _currentFilter = MetricsFilterConfig.empty();
   TradeHoldingViewModel? _selectedTrade;
 
-  Color get _accent => widget.accentColor ?? ModuleColors.trade;
+  Color get _accent =>
+      widget.accentColor ??
+      ModuleColorProvider.maybeOf(context) ??
+      ModuleColors.trade;
 
   @override
   void initState() {
@@ -69,11 +93,6 @@ class _TradeHoldingsDashboardWebPageState
   Widget _buildHoldingsTab() {
     final portfolioId = widget.portfolioId;
     final holdingsAsync = ref.watch(tradeHoldingsStreamProvider(portfolioId));
-    final portfolioHoldingsAsync = ref.watch(portfolioHoldingsProvider(portfolioId));
-    final priceFreshnessLabel = portfolioHoldingsAsync.maybeWhen(
-      data: (h) => h.priceLabel,
-      orElse: () => null,
-    );
 
     return Column(
       children: [
@@ -117,6 +136,8 @@ class _TradeHoldingsDashboardWebPageState
               final filteredHoldings = widget.embedded
                   ? tradeHoldings.holdings
                   : _applyFilters(tradeHoldings.holdings, _currentFilter);
+              final effectivePriceFreshnessLabel =
+                  resolveTradePriceFreshnessLabel(tradeHoldings);
               final allSymbols =
                   tradeHoldings.holdings.map((h) => h.symbol).toList();
 
@@ -133,7 +154,7 @@ class _TradeHoldingsDashboardWebPageState
                       isLoading: false,
                       viewOnly: widget.embedded,
                       accentColor: _accent,
-                      priceFreshnessLabel: priceFreshnessLabel,
+                      priceFreshnessLabel: effectivePriceFreshnessLabel,
                       onRowTap: widget.embedded
                           ? null
                           : (row) {
@@ -146,9 +167,6 @@ class _TradeHoldingsDashboardWebPageState
                       onRefresh: () {
                         ref.invalidate(
                           tradeHoldingsStreamProvider(portfolioId),
-                        );
-                        ref.invalidate(
-                          portfolioHoldingsProvider(portfolioId),
                         );
                       },
                     ),
@@ -167,11 +185,10 @@ class _TradeHoldingsDashboardWebPageState
               isLoading: false,
               viewOnly: widget.embedded,
               accentColor: _accent,
-              priceFreshnessLabel: priceFreshnessLabel,
+              priceFreshnessLabel: null,
               errorMessage: error.toString(),
               onRefresh: () {
                 ref.invalidate(tradeHoldingsStreamProvider(portfolioId));
-                ref.invalidate(portfolioHoldingsProvider(portfolioId));
               },
             ),
           ),

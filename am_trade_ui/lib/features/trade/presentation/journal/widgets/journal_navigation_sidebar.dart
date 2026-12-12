@@ -37,8 +37,8 @@ class JournalNavigationSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Green accent for Trade/Journal
-    final tradeAccent = ModuleColors.trade; 
+    final tradeAccent =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return SecondarySidebar(
       title: 'TRADE',
@@ -55,16 +55,15 @@ class JournalNavigationSidebar extends StatelessWidget {
             // Add Folder Button
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: OutlinedButton.icon(
+              child: AppButton(
+                text: 'Add folder',
+                icon: Icons.create_new_folder_outlined,
+                type: AppButtonType.secondary,
+                isOutlined: true,
+                width: double.infinity,
+                height: 40,
+                textColor: tradeAccent,
                 onPressed: onAddFolder ?? () {},
-                icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                label: const Text('Add folder'),
-                style: OutlinedButton.styleFrom(
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                  side: BorderSide(color: Theme.of(context).dividerColor),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
               ),
             ),
             const SizedBox(height: 16),

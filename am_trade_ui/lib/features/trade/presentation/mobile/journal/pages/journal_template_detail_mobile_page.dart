@@ -42,7 +42,8 @@ class JournalTemplateDetailMobilePage extends StatelessWidget {
             Text(
               template.category.displayName,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: ModuleColors.trade,
+                    color: ModuleColorProvider.maybeOf(context) ??
+                        ModuleColors.trade,
                     fontWeight: FontWeight.w600,
                   ),
             ),
@@ -73,7 +74,8 @@ class JournalTemplateDetailMobilePage extends StatelessWidget {
                     _MetaChip(
                       icon: Icons.people_outline,
                       label: '${template.usageCount} uses',
-                      color: ModuleColors.trade,
+                      color: ModuleColorProvider.maybeOf(context) ??
+                          ModuleColors.trade,
                     ),
                     if (template.isSystemTemplate)
                       _MetaChip(
@@ -85,7 +87,8 @@ class JournalTemplateDetailMobilePage extends StatelessWidget {
                       _MetaChip(
                         icon: Icons.star,
                         label: 'Recommended',
-                        color: ModuleColors.trade,
+                        color: ModuleColorProvider.maybeOf(context) ??
+                            ModuleColors.trade,
                       ),
                   ],
                 ),
@@ -115,7 +118,8 @@ class JournalTemplateDetailMobilePage extends StatelessWidget {
                           Icon(
                             Icons.check_circle,
                             size: 18,
-                            color: ModuleColors.trade,
+                            color: ModuleColorProvider.maybeOf(context) ??
+                                ModuleColors.trade,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -184,8 +188,14 @@ class JournalTemplateDetailMobilePage extends StatelessWidget {
                   bottom: false,
                   child: Row(
                     children: [
-                      TextButton(
+                      AppButton(
+                        text: 'Cancel',
+                        type: AppButtonType.text,
+                        height: 40,
+                        textColor: colors.textSecondary,
                         onPressed: () async {
+                          final accent = ModuleColorProvider.maybeOf(context) ??
+                              ModuleColors.trade;
                           final leave = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
@@ -194,16 +204,17 @@ class JournalTemplateDetailMobilePage extends StatelessWidget {
                                 'Leave without using this playbook?',
                               ),
                               actions: [
-                                TextButton(
+                                AppButton(
+                                  text: 'Keep viewing',
+                                  type: AppButtonType.text,
+                                  textColor: ctx.colors.textSecondary,
                                   onPressed: () => Navigator.pop(ctx, false),
-                                  child: const Text('Keep viewing'),
                                 ),
-                                FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: ModuleColors.trade,
-                                  ),
+                                AppButton(
+                                  text: 'Leave',
+                                  backgroundColor: accent,
+                                  textColor: ctx.colors.actionPrimaryFg,
                                   onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Leave'),
                                 ),
                               ],
                             ),
@@ -212,19 +223,19 @@ class JournalTemplateDetailMobilePage extends StatelessWidget {
                             Navigator.of(context).pop(false);
                           }
                         },
-                        child: const Text('Cancel'),
                       ),
                       const Spacer(),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: ModuleColors.trade,
-                        ),
+                      AppButton(
+                        text: 'Use Template',
+                        icon: Icons.edit_note,
+                        height: 40,
+                        backgroundColor: ModuleColorProvider.maybeOf(context) ??
+                            ModuleColors.trade,
+                        textColor: colors.actionPrimaryFg,
                         onPressed: () {
                           Navigator.of(context).pop(true);
                           onUseTemplate?.call(template);
                         },
-                        icon: const Icon(Icons.edit_note, size: 18),
-                        label: const Text('Use Template'),
                       ),
                     ],
                   ),

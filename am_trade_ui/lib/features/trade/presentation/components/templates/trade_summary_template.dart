@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../../internal/domain/entities/trade_summary.dart';
@@ -19,8 +20,11 @@ class TradeSummaryTemplate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+
     if (isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator(color: accent));
     }
 
     if (errorMessage != null) {
@@ -28,12 +32,20 @@ class TradeSummaryTemplate extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline, size: 48, color: Colors.red),
-            const SizedBox(height: 16),
-            Text(errorMessage!, style: const TextStyle(color: Colors.red)),
+            Icon(Icons.error_outline, size: 48, color: colors.statusError),
+            const SizedBox(height: AppSpacing.md),
+            Text(errorMessage!, style: TextStyle(color: colors.statusError)),
             if (onRefresh != null) ...[
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: onRefresh, child: const Text('Retry')),
+              const SizedBox(height: AppSpacing.md),
+              AppButton(
+                text: 'Retry',
+                icon: Icons.refresh_rounded,
+                type: AppButtonType.primary,
+                backgroundColor: accent,
+                textColor: colors.actionPrimaryFg,
+                height: 40,
+                onPressed: onRefresh,
+              ),
             ],
           ],
         ),
@@ -41,20 +53,20 @@ class TradeSummaryTemplate extends StatelessWidget {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildOverviewCards(),
-          const SizedBox(height: 24),
-          _buildSectorAllocation(),
-          const SizedBox(height: 24),
+          _buildOverviewCards(context),
+          const SizedBox(height: AppSpacing.lg),
+          _buildSectorAllocation(context),
+          const SizedBox(height: AppSpacing.lg),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _buildTopGainers()),
-              const SizedBox(width: 16),
-              Expanded(child: _buildTopLosers()),
+              Expanded(child: _buildTopGainers(context)),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: _buildTopLosers(context)),
             ],
           ),
         ],
@@ -62,7 +74,8 @@ class TradeSummaryTemplate extends StatelessWidget {
     );
   }
 
-  Widget _buildOverviewCards() {
+  Widget _buildOverviewCards(BuildContext context) {
+    final colors = context.colors;
     final metrics = summary.metrics;
     final isPositive = (metrics.netProfitLoss ?? 0) >= 0;
 
@@ -70,73 +83,95 @@ class TradeSummaryTemplate extends StatelessWidget {
       children: [
         Expanded(
           child: _buildSummaryCard(
+            context,
             title: 'Total Trades',
             value: '${metrics.totalTrades}',
             subtitle: '${metrics.openPositions} open positions',
-            color: Colors.blue,
+            color: colors.statusInfo,
           ),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           child: _buildSummaryCard(
+            context,
             title: 'Net P&L',
-            value: '${isPositive ? '+' : ''}\$${(metrics.netProfitLoss ?? 0).toStringAsFixed(2)}',
-            subtitle: '${isPositive ? '+' : ''}${(metrics.netProfitLossPercentage ?? 0).toStringAsFixed(2)}%',
-            color: isPositive ? Colors.green : Colors.red,
+            value:
+                '${isPositive ? '+' : ''}\$${(metrics.netProfitLoss ?? 0).toStringAsFixed(2)}',
+            subtitle:
+                '${isPositive ? '+' : ''}${(metrics.netProfitLossPercentage ?? 0).toStringAsFixed(2)}%',
+            color: isPositive ? colors.statusSuccess : colors.statusError,
           ),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           child: _buildSummaryCard(
+            context,
             title: 'Win Rate',
             value: '${(metrics.winRate ?? 0).toStringAsFixed(1)}%',
             subtitle: '${metrics.winningTrades}W / ${metrics.losingTrades}L',
-            color: (metrics.winRate ?? 0) >= 50 ? Colors.green : Colors.orange,
+            color: (metrics.winRate ?? 0) >= 50
+                ? colors.statusSuccess
+                : colors.statusWarning,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildSummaryCard({
+  Widget _buildSummaryCard(
+    BuildContext context, {
     required String title,
     required String value,
     required String subtitle,
     required Color color,
-  }) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: TextStyle(fontSize: 14, color: Colors.grey[600])),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color),
-          ),
-          const SizedBox(height: 4),
-          Text(subtitle, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-        ],
+  }) {
+    final colors = context.colors;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: context.text.label().copyWith(color: colors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              value,
+              style: context.text.heroTitle(compact: true).copyWith(
+                    color: color,
+                  ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              subtitle,
+              style: context.text.caption().copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _buildSectorAllocation() {
-    // Asset allocations will be available later in development
+  Widget _buildSectorAllocation(BuildContext context) {
+    final colors = context.colors;
     if (summary.assetAllocations == null || summary.assetAllocations!.isEmpty) {
       return Card(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Asset Allocation', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
+              Text(
+                'Asset Allocation',
+                style: context.text.sectionTitle(compact: true),
+              ),
+              const SizedBox(height: AppSpacing.md),
               Center(
                 child: Text(
                   'Asset allocation data will be available soon',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                  style: context.text.bodyMuted(),
                 ),
               ),
             ],
@@ -147,12 +182,15 @@ class TradeSummaryTemplate extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Asset Allocation', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
+            Text(
+              'Asset Allocation',
+              style: context.text.sectionTitle(compact: true),
+            ),
+            const SizedBox(height: AppSpacing.md),
             ...summary.assetAllocations!.map(
               (allocation) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -162,23 +200,30 @@ class TradeSummaryTemplate extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(allocation.assetType, style: const TextStyle(fontWeight: FontWeight.w500)),
+                        Text(
+                          allocation.assetType,
+                          style: const TextStyle(fontWeight: FontWeight.w500),
+                        ),
                         Text(
                           '${allocation.percentage.toStringAsFixed(1)}%',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     LinearProgressIndicator(
                       value: allocation.percentage / 100,
-                      backgroundColor: Colors.grey[200],
-                      valueColor: AlwaysStoppedAnimation<Color>(_getAssetColor(allocation.assetType)),
+                      backgroundColor: colors.surface,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        _getAssetColor(context, allocation.assetType),
+                      ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       '\$${allocation.value.toStringAsFixed(2)} • ${allocation.count} assets',
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      style: context.text
+                          .caption()
+                          .copyWith(color: colors.textSecondary),
                     ),
                   ],
                 ),
@@ -190,96 +235,121 @@ class TradeSummaryTemplate extends StatelessWidget {
     );
   }
 
-  Widget _buildTopGainers() => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Top Gainers', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
-          if (summary.topGainers.isEmpty)
-            const Text('No gainers')
-          else
-            ...summary.topGainers.map(
-              (mover) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(mover.symbol),
-                subtitle: Text(mover.name),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '+\$${mover.change.toStringAsFixed(2)}',
-                      style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      '+${mover.changePercentage.toStringAsFixed(2)}%',
-                      style: const TextStyle(color: Colors.green, fontSize: 12),
-                    ),
-                  ],
+  Widget _buildTopGainers(BuildContext context) {
+    final colors = context.colors;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Top Gainers',
+              style: context.text.sectionTitle(compact: true),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (summary.topGainers.isEmpty)
+              Text('No gainers', style: context.text.bodyMuted())
+            else
+              ...summary.topGainers.map(
+                (mover) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(mover.symbol),
+                  subtitle: Text(mover.name),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '+\$${mover.change.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          color: colors.statusSuccess,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '+${mover.changePercentage.toStringAsFixed(2)}%',
+                        style: TextStyle(
+                          color: colors.statusSuccess,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _buildTopLosers() => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Top Losers', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
-          if (summary.topLosers.isEmpty)
-            const Text('No losers')
-          else
-            ...summary.topLosers.map(
-              (mover) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(mover.symbol),
-                subtitle: Text(mover.name),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '\$${mover.change.toStringAsFixed(2)}',
-                      style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      '${mover.changePercentage.toStringAsFixed(2)}%',
-                      style: const TextStyle(color: Colors.red, fontSize: 12),
-                    ),
-                  ],
+  Widget _buildTopLosers(BuildContext context) {
+    final colors = context.colors;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Top Losers',
+              style: context.text.sectionTitle(compact: true),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (summary.topLosers.isEmpty)
+              Text('No losers', style: context.text.bodyMuted())
+            else
+              ...summary.topLosers.map(
+                (mover) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(mover.symbol),
+                  subtitle: Text(mover.name),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '\$${mover.change.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          color: colors.statusError,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '${mover.changePercentage.toStringAsFixed(2)}%',
+                        style: TextStyle(
+                          color: colors.statusError,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  Color _getAssetColor(String assetType) {
-    final colors = {
-      'Stocks': Colors.blue,
-      'Equity': Colors.blue,
-      'Bonds': Colors.green,
-      'Fixed Income': Colors.green,
-      'Crypto': Colors.orange,
-      'Cryptocurrency': Colors.orange,
-      'Commodities': Colors.amber,
-      'Real Estate': Colors.purple,
-      'Cash': Colors.cyan,
-      'Options': Colors.deepOrange,
-      'Futures': Colors.red,
-      'ETFs': Colors.teal,
-      'Mutual Funds': Colors.indigo,
+  Color _getAssetColor(BuildContext context, String assetType) {
+    final colors = context.colors;
+    final palette = {
+      'Stocks': colors.statusInfo,
+      'Equity': colors.statusInfo,
+      'Bonds': colors.statusSuccess,
+      'Fixed Income': colors.statusSuccess,
+      'Crypto': colors.statusWarning,
+      'Cryptocurrency': colors.statusWarning,
+      'Commodities': colors.promotionalHighlight,
+      'Real Estate': ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+      'Cash': colors.marketPositiveIndicator,
+      'Options': colors.statusError,
+      'Futures': colors.marketNegativeIndicator,
+      'ETFs': colors.aiUsageUsed,
+      'Mutual Funds': colors.actionPrimaryBg,
     };
-    return colors[assetType] ?? Colors.grey;
+    return palette[assetType] ?? colors.statusNeutral;
   }
 }

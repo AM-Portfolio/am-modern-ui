@@ -15,6 +15,7 @@ class TradePortfolioMobileHeader extends StatelessWidget {
     super.key,
     this.onRefresh,
     this.liveSummaryPending = false,
+    this.hasRealizedHistory = true,
   });
 
   final int portfolioCount;
@@ -26,6 +27,7 @@ class TradePortfolioMobileHeader extends StatelessWidget {
   final double avgWinRate;
   final VoidCallback? onRefresh;
   final bool liveSummaryPending;
+  final bool hasRealizedHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -75,9 +77,10 @@ class TradePortfolioMobileHeader extends StatelessWidget {
                     ? Icons.trending_up_rounded
                     : Icons.trending_down_rounded,
                 label: 'Realized',
-                value:
-                    '${totalNetProfitLoss >= 0 ? '+' : ''}₹${_formatNum(totalNetProfitLoss)}',
-                color: realizedColor,
+                value: hasRealizedHistory
+                    ? '${totalNetProfitLoss >= 0 ? '+' : ''}₹${_formatNum(totalNetProfitLoss)}'
+                    : '—',
+                color: hasRealizedHistory ? realizedColor : muted,
                 muted: muted,
               ),
             ),

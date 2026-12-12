@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart' hide MetricCard;
 import 'package:flutter/material.dart';
 
 import '../../../models/trade_holding_view_model.dart';
@@ -43,7 +44,7 @@ class TradeMetricsSection extends StatelessWidget {
                 value: holding.displayProfitLoss,
                 subtitle: holding.displayProfitLossPercentage,
                 icon: isProfit ? Icons.trending_up : Icons.trending_down,
-                color: isProfit ? Colors.green : Colors.red,
+                color: isProfit ? context.colors.marketPositiveIndicator : context.colors.marketNegativeIndicator,
               ),
             ),
             SizedBox(
@@ -53,7 +54,7 @@ class TradeMetricsSection extends StatelessWidget {
                 value: holding.displayRiskRewardRatio,
                 subtitle: _getRiskRewardLabel(holding.riskRewardRatio),
                 icon: Icons.balance,
-                color: _getRiskRewardColor(holding.riskRewardRatio),
+                color: _getRiskRewardColor(context, holding.riskRewardRatio),
               ),
             ),
             SizedBox(
@@ -63,7 +64,7 @@ class TradeMetricsSection extends StatelessWidget {
                 value: holding.displayEntryPrice,
                 subtitle: 'Per Share',
                 icon: Icons.login,
-                color: Colors.blue,
+                color: context.colors.statusInfo,
               ),
             ),
             SizedBox(
@@ -73,7 +74,7 @@ class TradeMetricsSection extends StatelessWidget {
                 value: holding.displayCurrentPrice,
                 subtitle: 'Per Share',
                 icon: Icons.show_chart,
-                color: Colors.purple,
+                color: context.colors.premiumGradientStart,
               ),
             ),
           ],
@@ -89,35 +90,36 @@ class TradeMetricsSection extends StatelessWidget {
     final entryPrice = holding.entryPrice ?? 1.0; // Avoid division by zero
     final percentageMove = ((currentPrice - entryPrice) / entryPrice * 100).abs();
 
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return InfoCard(
       title: 'Performance Analysis',
       icon: Icons.analytics,
-      iconColor: Colors.indigo,
+      iconColor: accent,
       children: [
         _buildAnalysisRow(
           context,
           'Total Invested',
           '\$${totalInvested.toStringAsFixed(2)}',
           Icons.account_balance_wallet,
-          Colors.blue,
+          context.colors.statusInfo,
         ),
         _buildAnalysisRow(
           context,
           'Current Value',
           '\$${totalValue.toStringAsFixed(2)}',
           Icons.account_balance,
-          Colors.purple,
+          context.colors.premiumGradientStart,
         ),
         _buildAnalysisRow(
           context,
           'Price Movement',
           '${percentageMove.toStringAsFixed(2)}%',
           holding.isProfit ? Icons.arrow_upward : Icons.arrow_downward,
-          holding.isProfit ? Colors.green : Colors.red,
+          holding.isProfit ? context.colors.marketPositiveIndicator : context.colors.marketNegativeIndicator,
         ),
-        _buildAnalysisRow(context, 'Holding Period', holding.displayHoldingPeriod, Icons.schedule, Colors.orange),
+        _buildAnalysisRow(context, 'Holding Period', holding.displayHoldingPeriod, Icons.schedule, context.colors.statusWarning),
         if (holding.exitPrice != null)
-          _buildAnalysisRow(context, 'Exit Price', holding.displayExitPrice, Icons.logout, Colors.teal),
+          _buildAnalysisRow(context, 'Exit Price', holding.displayExitPrice, Icons.logout, context.colors.statusSuccess),
       ],
     );
   }
@@ -138,7 +140,7 @@ class TradeMetricsSection extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: TextStyle(fontSize: 12, color: Colors.grey[600], fontWeight: FontWeight.w500),
+                style: TextStyle(fontSize: 12, color: context.colors.textSecondary, fontWeight: FontWeight.w500),
               ),
               const SizedBox(height: 2),
               Text(
@@ -164,11 +166,11 @@ class TradeMetricsSection extends StatelessWidget {
     return 'Poor';
   }
 
-  Color _getRiskRewardColor(double? ratio) {
-    if (ratio == null) return Colors.grey;
-    if (ratio >= 2.0) return Colors.green;
-    if (ratio >= 1.5) return Colors.lightGreen;
-    if (ratio >= 1.0) return Colors.orange;
-    return Colors.red;
+  Color _getRiskRewardColor(BuildContext context, double? ratio) {
+    final c = context.colors;
+    if (ratio == null) return c.statusNeutral;
+    if (ratio >= 1.5) return c.statusSuccess;
+    if (ratio >= 1.0) return c.statusWarning;
+    return c.statusError;
   }
 }

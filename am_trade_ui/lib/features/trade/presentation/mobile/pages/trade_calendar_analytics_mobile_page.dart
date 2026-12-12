@@ -131,12 +131,19 @@ class _TradeCalendarAnalyticsMobilePageState
                             context.colors.statusError.withValues(alpha: 0.5)),
                     const SizedBox(height: 16),
                     Text('Error: ${state.message}'),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
+                    const SizedBox(height: AppSpacing.md),
+                    AppButton(
+                      text: 'Retry',
+                      icon: Icons.refresh_rounded,
+                      type: AppButtonType.primary,
+                      backgroundColor:
+                          ModuleColorProvider.maybeOf(context) ??
+                              ModuleColors.trade,
+                      textColor: context.colors.actionPrimaryFg,
+                      height: 40,
                       onPressed: () {
                         cubit.retryLoad(portfolioId: widget.portfolioId);
                       },
-                      child: const Text('Retry'),
                     ),
                   ],
                 ),

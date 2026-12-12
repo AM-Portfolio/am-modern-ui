@@ -6,6 +6,7 @@ import '../../../internal/domain/entities/metrics/trade_metrics_response.dart';
 import '../../metrics/cubit/trade_metrics_cubit.dart';
 import '../../metrics/cubit/trade_metrics_state.dart';
 import '../models/timing_bucket.dart';
+import '../widgets/analysis_shared_widgets.dart';
 import '../widgets/timing_avg_pnl_chart.dart';
 import '../widgets/timing_insights_banner.dart';
 import '../widgets/timing_kpi_row.dart';
@@ -56,38 +57,81 @@ class _TimingAnalysisTabState extends State<TimingAnalysisTab> {
         final perf = state is TradeMetricsLoaded
             ? state.metrics.performanceMetrics
             : null;
+        final excludedOpenCount = state is TradeMetricsLoaded
+            ? readIntMetadata(
+                state.metrics.metadata,
+                'excludedOpenTradesCount',
+                fallback:
+                    state.metrics.distributionMetrics.openOrMissingPnlCount,
+              )
+            : 0;
+
+        final summary = Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TimingInsightsBanner(
+                tradeCount: tradeCount,
+                accent: accent,
+              ),
+              if (excludedOpenCount > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.colors.surface,
+                    borderRadius: AppRadii.chip,
+                    border: Border.all(color: context.colors.border),
+                  ),
+                  child: Text(
+                    '$excludedOpenCount open / unsold excluded',
+                    style:
+                        context.text.caption(compact: widget.compact).copyWith(
+                              color: context.colors.textSecondary,
+                            ),
+                  ),
+                ),
+              _AvgBasisFilter(
+                selected: _avgBasis,
+                onChanged: (b) => setState(() => _avgBasis = b),
+                filled: widget.compact,
+                accent: accent,
+              ),
+            ],
+          ),
+        );
+        final kpis = TimingKpiRow(
+          performance: perf,
+          distribution: dist,
+          totalTradesCount: tradeCount,
+          avgBasis: _avgBasis,
+          compact: widget.compact,
+        );
+
+        if (widget.compact) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                summary,
+                kpis,
+                const SizedBox(height: AppSpacing.md),
+                _buildBody(context, state, accent, compact: true),
+              ],
+            ),
+          );
+        }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Trades chip + avg basis share one wrap row (chip must not own a full row).
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  TimingInsightsBanner(
-                    tradeCount: tradeCount,
-                    accent: accent,
-                  ),
-                  _AvgBasisFilter(
-                    selected: _avgBasis,
-                    onChanged: (b) => setState(() => _avgBasis = b),
-                    filled: widget.compact,
-                    accent: accent,
-                  ),
-                ],
-              ),
-            ),
-            TimingKpiRow(
-              performance: perf,
-              distribution: dist,
-              totalTradesCount: tradeCount,
-              avgBasis: _avgBasis,
-              compact: widget.compact,
-            ),
+            summary,
+            kpis,
             const SizedBox(height: AppSpacing.md),
             Expanded(child: _buildBody(context, state, accent)),
           ],
@@ -99,8 +143,9 @@ class _TimingAnalysisTabState extends State<TimingAnalysisTab> {
   Widget _buildBody(
     BuildContext context,
     TradeMetricsState state,
-    Color accent,
-  ) {
+    Color accent, {
+    bool compact = false,
+  }) {
     if (state is TradeMetricsLoading || state is TradeMetricsInitial) {
       return Center(
         child: CircularProgressIndicator(color: accent),
@@ -121,6 +166,7 @@ class _TimingAnalysisTabState extends State<TimingAnalysisTab> {
         metrics: metrics,
         avgBasis: _avgBasis,
         accent: accent,
+        compact: compact,
       );
     }
     return const SizedBox.shrink();
@@ -154,8 +200,10 @@ class _AvgBasisFilter extends StatelessWidget {
       );
     }
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
           filled ? 'Avg basis' : 'Avg basis:',
@@ -164,10 +212,8 @@ class _AvgBasisFilter extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
         ),
-        const SizedBox(width: AppSpacing.sm),
         pill(timingAvgBasisLabel(TimingAvgBasis.perTrade),
             TimingAvgBasis.perTrade),
-        const SizedBox(width: AppSpacing.sm),
         pill(timingAvgBasisLabel(TimingAvgBasis.perActiveDay),
             TimingAvgBasis.perActiveDay),
       ],
@@ -193,7 +239,7 @@ class _EmptyTimingState extends StatelessWidget {
                 size: 44, color: colors.textSecondary),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'No trades in this portfolio / range',
+              'No closed trades in this portfolio / range',
               style: context.text.sectionTitle(compact: true).copyWith(
                     color: colors.textPrimary,
                     fontWeight: FontWeight.w700,
@@ -202,9 +248,7 @@ class _EmptyTimingState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Select the same portfolio you use in production '
-              '(sidebar → Current Portfolio), keep “All time”, then Apply. '
-              'Timing charts and the breakdown table will fill once trades load.',
+              'Only closed and sold trades are analyzed here — open holdings are excluded until exited. Keep “All time” or pick a wider date range, then tap Apply.',
               style: context.text.bodyMuted(compact: true).copyWith(
                     color: colors.textSecondary,
                     height: 1.4,
@@ -219,7 +263,7 @@ class _EmptyTimingState extends StatelessWidget {
               icon: Icons.refresh,
               onPressed: onRetry,
               height: 36,
-              backgroundColor:
+              textColor:
                   ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
             ),
           ],
@@ -234,11 +278,13 @@ class _TimingDashboard extends StatefulWidget {
     required this.metrics,
     required this.avgBasis,
     required this.accent,
+    required this.compact,
   });
 
   final TradeMetricsResponse metrics;
   final TimingAvgBasis avgBasis;
   final Color accent;
+  final bool compact;
 
   @override
   State<_TimingDashboard> createState() => _TimingDashboardState();
@@ -362,34 +408,39 @@ class _TimingDashboardState extends State<_TimingDashboard> {
           );
         }
 
-        return ListView(
-          children: [
-            threeCol(charts),
-            const SizedBox(height: AppSpacing.lg),
-            _RankControls(
-              dimension: _dimension,
-              rankView: _rankView,
-              onDimension: (d) => setState(() => _dimension = d),
-              onRankView: (v) => setState(() => _rankView = v),
-              rowCount: rankRows.length,
-              bucketLabel: bucketLabel,
-              accent: widget.accent,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TimingRankTable(
-              title: rankTitle,
-              bucketLabel: bucketLabel,
-              rows: rankRows,
-              avgColumnLabel: basis == TimingAvgBasis.perActiveDay
-                  ? 'AVG / DAY (₹)'
-                  : 'AVG / TRADE (₹)',
-              emptyMessage: emptyRank,
-              showLowSampleBadges: _rankView == TimingRankView.all,
-              accent: widget.accent,
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-        );
+        final dashboardChildren = [
+          threeCol(charts),
+          const SizedBox(height: AppSpacing.lg),
+          _RankControls(
+            dimension: _dimension,
+            rankView: _rankView,
+            onDimension: (d) => setState(() => _dimension = d),
+            onRankView: (v) => setState(() => _rankView = v),
+            rowCount: rankRows.length,
+            bucketLabel: bucketLabel,
+            accent: widget.accent,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TimingRankTable(
+            title: rankTitle,
+            bucketLabel: bucketLabel,
+            rows: rankRows,
+            avgColumnLabel: basis == TimingAvgBasis.perActiveDay
+                ? 'AVG / DAY (₹)'
+                : 'AVG / TRADE (₹)',
+            emptyMessage: emptyRank,
+            showLowSampleBadges: _rankView == TimingRankView.all,
+            accent: widget.accent,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ];
+        if (widget.compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: dashboardChildren,
+          );
+        }
+        return ListView(children: dashboardChildren);
       },
     );
   }
@@ -506,7 +557,8 @@ class _RankControls extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.table_rows_outlined, size: 16, color: colors.textSecondary),
+            Icon(Icons.table_rows_outlined,
+                size: 16, color: colors.textSecondary),
             const SizedBox(width: AppSpacing.xs),
             Text(
               'Showing $rowCount '

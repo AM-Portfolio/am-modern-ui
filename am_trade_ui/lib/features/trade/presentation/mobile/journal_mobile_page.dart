@@ -8,12 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../journal_providers.dart';
+import '../analysis/widgets/analysis_shared_widgets.dart';
 import '../cubit/journal/journal_cubit.dart';
 import '../cubit/journal/journal_state.dart';
 import '../journal/models/journal_folder_filter.dart';
 import '../journal/pages/journal_insights_page.dart';
 import '../journal/pages/weekly_review_page.dart';
-import '../journal/widgets/journal_entry_list_view.dart';
 import '../journal_template/pages/template_browser_mobile_page.dart';
 import '../../internal/domain/entities/journal_entry.dart';
 import 'journal/pages/journal_log_day_mobile_page.dart';
@@ -38,6 +38,7 @@ class JournalMobilePage extends ConsumerStatefulWidget {
     this.portfolioId,
     this.embedded = false,
     this.initialTab = 'entries',
+    this.mobilePortfolioPicker,
   });
 
   final String? portfolioId;
@@ -45,6 +46,7 @@ class JournalMobilePage extends ConsumerStatefulWidget {
 
   /// `entries` | `playbooks` | `insights` | `weekly` (also accepts `templates` → playbooks)
   final String initialTab;
+  final Widget? mobilePortfolioPicker;
 
   @override
   ConsumerState<JournalMobilePage> createState() => _JournalMobilePageState();
@@ -93,6 +95,12 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
     if (widget.initialTab != oldWidget.initialTab) {
       final next = _journalMobileTabFromSlug(widget.initialTab);
       if (next != _tab) setState(() => _tab = next);
+    }
+    if (widget.portfolioId != oldWidget.portfolioId) {
+      ref.read(journalCubitProvider.future).then((cubit) {
+        if (!mounted) return;
+        cubit.setPortfolioId(widget.portfolioId, reload: true);
+      });
     }
   }
 
@@ -219,11 +227,14 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
     final onAccent = _contrastOn(accent, context.colors.actionPrimaryFg);
     final showFab = _activeTab == _JournalMobileTab.entries && !_composerOpen;
     // Tabs + Log day | Trade journal stay on screen; form/list swaps beneath.
-    final content = Column(
-      children: [
-        _buildSubnav(context, cubit),
-        Expanded(child: _buildTabBody(cubit)),
-      ],
+    final content = AnalysisAmbientBackdrop(
+      accent: accent,
+      child: Column(
+        children: [
+          _buildSubnav(context, cubit, onAccent: onAccent),
+          Expanded(child: _buildTabBody(cubit)),
+        ],
+      ),
     );
 
     final fab = showFab
@@ -273,96 +284,160 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
     );
   }
 
-  Widget _buildSubnav(BuildContext context, JournalCubit cubit) {
-    final colors = context.colors;
+  Widget _buildSubnav(
+    BuildContext context,
+    JournalCubit cubit, {
+    required Color onAccent,
+  }) {
     final accent =
         ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
-    return Material(
-      color: colors.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm + AppSpacing.xs,
-                vertical: AppSpacing.sm - AppSpacing.xxs,
-              ),
-              itemCount: _visibleTabs.length,
-              separatorBuilder: (_, __) =>
-                  const SizedBox(width: AppSpacing.sm - AppSpacing.xxs),
-              itemBuilder: (context, i) {
-                final tab = _visibleTabs[i];
-                final selected = _activeTab == tab;
-                return FilterChip(
-                  label: Text(
-                    _tabLabel(tab),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected ? accent : colors.textSecondary,
+
+    Future<void> onTabTap(_JournalMobileTab tab) async {
+      if (tab == _activeTab) return;
+      if (_composerOpen && tab != _JournalMobileTab.entries) {
+        final leave = await _confirmLeaveComposer();
+        if (!leave || !mounted) return;
+        // Draft already flushed; keep list current when leaving Entries.
+        unawaited(cubit.loadJournalEntries());
+      }
+      if (_activeTab == _JournalMobileTab.playbooks &&
+          (_playbooksKey.currentState?.isUsingTemplateInline ?? false)) {
+        final leave =
+            await _playbooksKey.currentState!.confirmLeaveInlineUse();
+        if (!leave || !mounted) return;
+      }
+      setState(() {
+        _tab = tab;
+        if (tab != _JournalMobileTab.entries && _composerOpen) {
+          _composerOpen = false;
+          _composerEntry = null;
+          _showFab = true;
+        }
+      });
+      if (tab == _JournalMobileTab.entries) {
+        cubit.setFilters(status: 'ALL', reload: true);
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: AnalysisGlassSurface(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        borderRadius: AppRadii.card,
+        accentTint: accent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final pickerWidth =
+                    (constraints.maxWidth * 0.32).clamp(94.0, 114.0);
+                return Row(
+                  children: [
+                    if (widget.mobilePortfolioPicker != null) ...[
+                      SizedBox(
+                        width: pickerWidth,
+                        child: widget.mobilePortfolioPicker,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    Expanded(
+                      child: SizedBox(
+                        height: 36,
+                        child: AnalysisGlassSurface(
+                          isNested: true,
+                          borderRadius: AppRadii.chip,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 2,
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (var i = 0;
+                                      i < _visibleTabs.length;
+                                      i++) ...[
+                                    if (i > 0)
+                                      const SizedBox(width: AppSpacing.xs),
+                                    AmToggleChip(
+                                      label: _tabLabel(_visibleTabs[i]),
+                                      selected: _activeTab == _visibleTabs[i],
+                                      compact: true,
+                                      filled: true,
+                                      accentColor: accent,
+                                      borderRadius: AppRadii.chip,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.sm + 3,
+                                        vertical: 5,
+                                      ),
+                                      onTap: () => onTabTap(_visibleTabs[i]),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                  ),
-                  selected: selected,
-                  showCheckmark: false,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                  selectedColor: accent.withValues(alpha: 0.16),
-                  backgroundColor: colors.cardSurface,
-                  side: BorderSide(
-                    color: selected
-                        ? accent.withValues(alpha: 0.45)
-                        : colors.border.withValues(alpha: 0.4),
-                  ),
-                  onSelected: (_) async {
-                    if (tab == _activeTab) return;
-                    if (_composerOpen && tab != _JournalMobileTab.entries) {
-                      final leave = await _confirmLeaveComposer();
-                      if (!leave || !mounted) return;
-                      // Draft already flushed; keep list current when leaving Entries.
-                      unawaited(cubit.loadJournalEntries());
-                    }
-                    if (_activeTab == _JournalMobileTab.playbooks &&
-                        (_playbooksKey.currentState?.isUsingTemplateInline ??
-                            false)) {
-                      final leave = await _playbooksKey.currentState!
-                          .confirmLeaveInlineUse();
-                      if (!leave || !mounted) return;
-                    }
-                    setState(() {
-                      _tab = tab;
-                      if (tab != _JournalMobileTab.entries && _composerOpen) {
-                        _composerOpen = false;
-                        _composerEntry = null;
-                        _showFab = true;
-                      }
-                    });
-                    if (tab == _JournalMobileTab.entries) {
-                      cubit.setFilters(status: 'ALL', reload: true);
-                    }
-                  },
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
-          ),
-          if (_activeTab == _JournalMobileTab.entries)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.sm + AppSpacing.xs,
-                0,
-                AppSpacing.sm + AppSpacing.xs,
-                AppSpacing.sm,
+            if (_activeTab == _JournalMobileTab.entries) ...[
+              const SizedBox(height: AppSpacing.sm + 2),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      text: 'Log day',
+                      icon: Icons.add_rounded,
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      type: !_createTradeMode
+                          ? AppButtonType.primary
+                          : AppButtonType.secondary,
+                      isOutlined: _createTradeMode,
+                      backgroundColor: !_createTradeMode ? accent : null,
+                      textColor: !_createTradeMode ? onAccent : accent,
+                      onPressed: () => _openComposer(trade: false),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: AppButton(
+                      text: 'Trade journal',
+                      icon: Icons.candlestick_chart_outlined,
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      type: _createTradeMode
+                          ? AppButtonType.primary
+                          : AppButtonType.secondary,
+                      isOutlined: !_createTradeMode,
+                      backgroundColor: _createTradeMode ? accent : null,
+                      textColor: _createTradeMode ? onAccent : accent,
+                      onPressed: () => _openComposer(trade: true),
+                    ),
+                  ),
+                ],
               ),
-              child: JournalCreateModeToggle(
-                selected: _createTradeMode,
-                onLogDay: () => _openComposer(trade: false),
-                onTradeJournal: () => _openComposer(trade: true),
-              ),
-            ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -424,20 +499,20 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
           title: Text('Delete $kind?'),
           content: Text('“$title” will be permanently removed.'),
           actions: [
-            TextButton(
+            AppButton(
+              text: 'Cancel',
+              type: AppButtonType.text,
+              textColor: colors.textSecondary,
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.statusError,
-                foregroundColor: _contrastOn(
-                  colors.statusError,
-                  colors.actionPrimaryFg,
-                ),
+            AppButton(
+              text: 'Delete',
+              backgroundColor: colors.statusError,
+              textColor: _contrastOn(
+                colors.statusError,
+                colors.actionPrimaryFg,
               ),
-              child: const Text('Delete'),
+              onPressed: () => Navigator.pop(ctx, true),
             ),
           ],
         );
@@ -528,23 +603,22 @@ class _JournalMobilePageState extends ConsumerState<JournalMobilePage> {
               final status = (entry.journalStatus ?? '').trim();
 
               return Material(
-                color: colors.surface.withValues(alpha: 0.55),
-                borderRadius: AppRadii.input,
+                color: Colors.transparent,
+                borderRadius: AppRadii.card,
                 child: InkWell(
-                  borderRadius: AppRadii.input,
+                  borderRadius: AppRadii.card,
                   onTap: () => _openComposer(trade: isTrade, entry: entry),
-                  child: Container(
+                  child: AnalysisGlassSurface(
+                    borderRadius: AppRadii.card,
+                    accentTint: isTrade
+                        ? (ModuleColorProvider.maybeOf(context) ??
+                            ModuleColors.trade)
+                        : null,
                     padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
                       AppSpacing.sm + AppSpacing.xs,
-                      AppSpacing.sm + AppSpacing.xxs,
                       AppSpacing.xs,
-                      AppSpacing.sm + AppSpacing.xxs,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: AppRadii.input,
-                      border: Border.all(
-                        color: colors.border.withValues(alpha: 0.35),
-                      ),
+                      AppSpacing.sm + AppSpacing.xs,
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -713,40 +787,62 @@ class _EmptyMobileEntries extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.menu_book_outlined, size: 40, color: colors.textTertiary),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'No journal entries yet',
-              style: context.text.sectionTitle(compact: true).copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: AnalysisGlassSurface(
+            accentTint: accent,
+            glow: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: accent.withValues(alpha: 0.28)),
                   ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Start with a Log day note, a Trade journal, or pick a template.',
-              textAlign: TextAlign.center,
-              style: context.text.body(compact: true).copyWith(
-                    color: colors.textSecondary,
+                  child: Icon(
+                    Icons.menu_book_outlined,
+                    size: 28,
+                    color: accent,
                   ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'No journal entries yet',
+                  style: context.text.sectionTitle(compact: true).copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Start with a Log day note, a Trade journal, or pick a template.',
+                  textAlign: TextAlign.center,
+                  style: context.text.bodyMuted(compact: true).copyWith(
+                        color: colors.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                AppButton(
+                  text: 'Browse Templates',
+                  icon: Icons.description_outlined,
+                  type: AppButtonType.primary,
+                  backgroundColor: accent,
+                  textColor: colors.actionPrimaryFg,
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  onPressed: onOpenTemplates,
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.lg),
-            AppButton(
-              text: 'Browse Templates',
-              icon: Icons.description_outlined,
-              type: AppButtonType.primary,
-              backgroundColor: accent,
-              height: 40,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.sm,
-              ),
-              onPressed: onOpenTemplates,
-            ),
-          ],
+          ),
         ),
       ),
     );

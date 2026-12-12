@@ -1,4 +1,6 @@
 import 'package:am_design_system/am_design_system.dart';
+import 'package:am_trade_ui/features/trade/presentation/journal/widgets/journal_entry_list_view.dart';
+import 'package:am_trade_ui/features/trade/presentation/journal/widgets/journal_filter_bar.dart';
 import 'package:am_trade_ui/features/trade/presentation/web/widgets/journal/components/journal_form_header.dart';
 import 'package:am_trade_ui/features/trade/presentation/web/widgets/journal/sections/behavior_tracking_section.dart';
 import 'package:am_trade_ui/features/trade/presentation/web/widgets/journal/utils/journal_border_labeled_panel.dart';
@@ -156,6 +158,63 @@ void main() {
         monthDropdown.dropdownColor,
         theme.extension<AppColorsTheme>()!.cardSurface,
       );
+    }
+  });
+
+  testWidgets(
+      'JournalCreateModeToggle and JournalFilterBar use design-system AppButton and CustomDropdown cleanly',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          themeAnimationDuration: Duration.zero,
+          home: ModuleColorProvider(
+            module: ModuleType.trade,
+            child: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    JournalCreateModeToggle(
+                      selected: true,
+                      onLogDay: () {},
+                      onTradeJournal: () {},
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    JournalFilterBar(
+                      embeddedInList: true,
+                      selectedFolder: 'ALL_NOTES',
+                      onFolderChanged: (_) {},
+                      selectedTagId: null,
+                      onTagChanged: (_) {},
+                      selectedOutcome: null,
+                      onOutcomeChanged: (_) {},
+                      sortOrder: JournalSortOrder.latestFirst,
+                      onSortChanged: (_) {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final buttons = find.byType(AppButton);
+      expect(buttons, findsNWidgets(2));
+      expect(tester.getSize(buttons.at(0)).height, 40.0);
+      expect(tester.getSize(buttons.at(1)).height, 40.0);
+      expect(find.byType(CustomDropdown<String>), findsOneWidget);
+      expect(find.byType(CustomDropdown<String?>), findsNWidgets(2));
+      expect(find.byType(CustomDropdown<JournalSortOrder>), findsOneWidget);
     }
   });
 }

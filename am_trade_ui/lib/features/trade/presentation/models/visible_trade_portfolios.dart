@@ -1,5 +1,6 @@
 import 'package:am_portfolio_ui/features/portfolio/internal/domain/entities/portfolio_list.dart';
 
+import '../../internal/data/portfolio_book_merge.dart';
 import 'trade_portfolio_view_model.dart';
 
 /// Trade summary rows keep their metrics. Portfolio-shell books (paper,
@@ -41,8 +42,13 @@ List<TradePortfolioViewModel> mergeVisibleTradePortfolios({
       ),
     );
   }
+  final hasUserPortfolio = out.any((book) =>
+      !isDemoBookName(book.name) &&
+      book.name.trim().toLowerCase() != 'paper' &&
+      !book.isPaper);
   if (selectedId != null &&
       selectedId.isNotEmpty &&
+      !(hasUserPortfolio && isDemoBookName(selectedName)) &&
       !seen.contains(selectedId)) {
     add(
       TradePortfolioViewModel(
@@ -52,6 +58,9 @@ List<TradePortfolioViewModel> mergeVisibleTradePortfolios({
             : selectedName,
       ),
     );
+  }
+  if (hasUserPortfolio) {
+    out.removeWhere((book) => isDemoBookName(book.name));
   }
   return out;
 }

@@ -48,6 +48,7 @@ class TradeRepositoryImpl implements TradeRepository {
 
   // Cache for the latest data
   TradePortfolioList? _cachedPortfolioList;
+  int _portfolioListVersion = 0;
   final Map<String, TradeHoldings> _cachedHoldingsByPortfolio = {};
   final Map<String, Future<TradeHoldings>> _inFlightHoldings = {};
   TradeSummary? _cachedSummary;
@@ -68,7 +69,11 @@ class TradeRepositoryImpl implements TradeRepository {
         tag: 'TradeRepository', params: {});
 
     try {
+      final version = _portfolioListVersion;
       final dto = await _remoteDataSource.getTradePortfolios();
+      if (version != _portfolioListVersion) {
+        return _cachedPortfolioList ?? TradePortfolioList.empty('');
+      }
       final portfolioList = TradePortfolioMapper.fromListDto(dto);
 
       _cachedPortfolioList = portfolioList;
@@ -112,11 +117,9 @@ class TradeRepositoryImpl implements TradeRepository {
           trade.tradeId,
     }.toList();
     final valuations = <String, TradeValuation>{};
-    const batchSize = 250;
-    for (var offset = 0; offset < ids.length; offset += batchSize) {
-      final batch = ids.skip(offset).take(batchSize).toList();
+    if (ids.isNotEmpty) {
       try {
-        valuations.addAll(await _remoteDataSource.getOpenTradeValuations(batch));
+        valuations.addAll(await _remoteDataSource.getOpenTradeValuations(ids));
       } catch (error) {
         AppLogger.warning('Could not refresh trade valuations: ${error.runtimeType}',
             tag: 'TradeRepository');
@@ -677,7 +680,9 @@ class TradeRepositoryImpl implements TradeRepository {
             final metrics = json['metrics'];
             if (metrics is Map<String, dynamic>) {
               metrics.forEach((key, value) {
-                if (value != null) {
+                // TradePortfolioDto converts metrics.winRate from percent points
+                // to a ratio; preserve the nested value so it can do that.
+                if (value != null && key != 'winRate') {
                   enriched[key] = value;
                 }
               });
@@ -754,6 +759,8 @@ class TradeRepositoryImpl implements TradeRepository {
   void removeCachedPortfolio(String portfolioId) {
     AppLogger.methodEntry('removeCachedPortfolio',
         tag: 'TradeRepository', params: {'portfolioId': portfolioId});
+    _portfolioListVersion++;
+    _remoteDataSource.forgetInFlightPortfolioLists();
     if (_cachedPortfolioList != null) {
       final updatedPortfolios = _cachedPortfolioList!.portfolios
           .where((p) => p.id != portfolioId)
@@ -762,9 +769,7 @@ class TradeRepositoryImpl implements TradeRepository {
       _cachedPortfolioList = TradePortfolioList(
         userId: _cachedPortfolioList!.userId,
         portfolios: updatedPortfolios,
-        totalCount: _cachedPortfolioList!.totalCount > 0
-            ? _cachedPortfolioList!.totalCount - 1
-            : 0,
+        totalCount: updatedPortfolios.length,
       );
 
       // Emit the updated list to bypass backend cache

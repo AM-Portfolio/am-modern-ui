@@ -85,7 +85,7 @@ class _InstrumentCardState extends State<InstrumentCard> {
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.colorScheme.outline.withOpacity(0.1)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: context.shadow(0.03), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       padding: const EdgeInsets.all(12),
       child: Column(
