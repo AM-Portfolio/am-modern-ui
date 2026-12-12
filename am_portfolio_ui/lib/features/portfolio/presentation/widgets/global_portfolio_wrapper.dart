@@ -16,6 +16,7 @@ import '../../providers/portfolio_providers.dart';
 class GlobalPortfolioWrapper extends ConsumerStatefulWidget {
   final Widget child;
   final Function(String, String)? onPortfolioChanged;
+
   /// Active app-shell tab title (e.g. `Dashboard`, `Portfolio`).
   final String streamingTab;
 
@@ -84,6 +85,8 @@ class _GlobalPortfolioWrapperState
   }
 
   bool _isInit = true;
+  int _importGeneration = PortfolioDataRefresh.instance.generation;
+  int _deleteRevision = PortfolioDataRefresh.instance.deleteRevision;
 
   @override
   void initState() {
@@ -99,6 +102,12 @@ class _GlobalPortfolioWrapperState
 
   void _onHoldingsImported() {
     if (!mounted) return;
+    final progress = PortfolioDataRefresh.instance;
+    final generation = progress.generation;
+    final delRev = progress.deleteRevision;
+    if (_importGeneration == generation && _deleteRevision == delRev) return;
+    _importGeneration = generation;
+    _deleteRevision = delRev;
     final cubit = _readPortfolioCubit();
     if (cubit == null) return;
     final notifiedId = PortfolioDataRefresh.instance.lastPortfolioId;
@@ -107,7 +116,8 @@ class _GlobalPortfolioWrapperState
       final list = cubit.state.portfolioList?.portfolios ?? const [];
       // Only trust lastPortfolioId when it exists in the refreshed list
       // (never use email-extractor Mongo db_id as a portfolio UUID).
-      final notifiedInList = notifiedId != null &&
+      final notifiedInList =
+          notifiedId != null &&
           notifiedId.isNotEmpty &&
           list.any((p) => p.portfolioId == notifiedId);
       final id = notifiedInList ? notifiedId : _selectedPortfolioId;
@@ -127,6 +137,13 @@ class _GlobalPortfolioWrapperState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final progress = PortfolioDataRefresh.instance;
+    if (_importGeneration != progress.generation ||
+        _deleteRevision != progress.deleteRevision) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onHoldingsImported();
+      });
+    }
     if (_isInit) {
       _isInit = false;
       final inheritedId = context.selectedPortfolioId;
@@ -214,7 +231,12 @@ class _GlobalPortfolioWrapperState
 
     for (final p in portfolios) {
       if (p.portfolioId == urlId) {
-        _selectPortfolio(innerContext, p.portfolioId, p.portfolioName, notifyUrl: false);
+        _selectPortfolio(
+          innerContext,
+          p.portfolioId,
+          p.portfolioName,
+          notifyUrl: false,
+        );
         return;
       }
     }
@@ -236,8 +258,8 @@ class _GlobalPortfolioWrapperState
           content: Text(
             'Portfolio not found or access denied. Showing default.',
             style: context.text.body().copyWith(
-                  color: context.colors.textPrimary,
-                ),
+              color: context.colors.textPrimary,
+            ),
           ),
           backgroundColor: context.statusError,
         ),
@@ -284,10 +306,12 @@ class _GlobalPortfolioWrapperState
 
     if (!_portfolioDetailFetchAllowed) return;
 
-    final hasList = cubit.state is PortfolioListLoaded ||
-        cubit.state.portfolioList != null;
+    final hasList =
+        cubit.state is PortfolioListLoaded || cubit.state.portfolioList != null;
 
-    if (_portfolioListNeeded && !hasList && cubit.state is! PortfolioListLoading) {
+    if (_portfolioListNeeded &&
+        !hasList &&
+        cubit.state is! PortfolioListLoading) {
       cubit.loadPortfoliosList();
     }
 
@@ -307,8 +331,7 @@ class _GlobalPortfolioWrapperState
           cubit.loadPortfolioById(_selectedPortfolioId!);
         }
       }
-    } else if (hasList &&
-        cubit.state.portfolioList!.portfolios.isNotEmpty) {
+    } else if (hasList && cubit.state.portfolioList!.portfolios.isNotEmpty) {
       final inner = _portfolioBlocContext;
       if (inner == null) return;
       final first = cubit.state.portfolioList!.portfolios.first;
@@ -337,14 +360,16 @@ class _GlobalPortfolioWrapperState
     final urlPortfolioId = _portfolioIdFromUrl(context);
     final shellChild = widget.child;
 
-    final isLoading = portfolioServiceAsync.isLoading ||
+    final isLoading =
+        portfolioServiceAsync.isLoading ||
         analyticsServiceAsync.isLoading ||
         remoteDataSourceAsync.isLoading;
     if (isLoading) {
       return shellChild;
     }
 
-    final hasError = portfolioServiceAsync.hasError ||
+    final hasError =
+        portfolioServiceAsync.hasError ||
         analyticsServiceAsync.hasError ||
         remoteDataSourceAsync.hasError;
     if (hasError) {

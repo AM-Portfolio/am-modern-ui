@@ -104,7 +104,7 @@ void main() {
   testWidgets('persona cards show All You and family; Family tab lists member',
       (tester) async {
     await _pumpUsers(tester);
-    expect(find.text('USERS'), findsOneWidget);
+    expect(find.text('User Hub'), findsOneWidget);
     expect(find.text('test@example.com'), findsNothing);
     expect(find.text('All'), findsWidgets);
     expect(find.text('Overview'), findsOneWidget);
