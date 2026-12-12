@@ -5,6 +5,7 @@ class PerformanceMetrics {
   final double profitFactor;
   final double expectancy;
   final double annualizedReturn;
+  final double? yearToDateReturn;
   final double averageWinningTrade;
   final double averageLosingTrade;
   final double largestWinningTrade;
@@ -15,6 +16,13 @@ class PerformanceMetrics {
   final int longestLosingStreak;
   final double returnOnCapital;
   final double tradesPerDay;
+  final double? returnStandardDeviation;
+  final double? profitConsistency;
+  final int? currentStreak;
+  final String? bestDayDate;
+  final String? worstDayDate;
+  final double? bestDayProfit;
+  final double? worstDayLoss;
   final double? averageHoldingTimeMinutes;
   final int? winningTradesCount;
   final int? losingTradesCount;
@@ -27,6 +35,7 @@ class PerformanceMetrics {
     required this.profitFactor,
     required this.expectancy,
     required this.annualizedReturn,
+    this.yearToDateReturn,
     required this.averageWinningTrade,
     required this.averageLosingTrade,
     required this.largestWinningTrade,
@@ -37,6 +46,13 @@ class PerformanceMetrics {
     required this.longestLosingStreak,
     required this.returnOnCapital,
     required this.tradesPerDay,
+    this.returnStandardDeviation,
+    this.profitConsistency,
+    this.currentStreak,
+    this.bestDayDate,
+    this.worstDayDate,
+    this.bestDayProfit,
+    this.worstDayLoss,
     this.averageHoldingTimeMinutes,
     this.winningTradesCount,
     this.losingTradesCount,

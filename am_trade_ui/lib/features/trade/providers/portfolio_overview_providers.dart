@@ -84,7 +84,8 @@ Future<TradePortfolioViewModel> _loadLivePortfolio(
         // Do not hold the portfolio discovery screen for a slow downstream
         // summary service; the realized card remains usable as a fallback.
         .timeout(const Duration(seconds: 5));
-    if (summary != null) return mergeTradePortfolioWithLiveSummary(card, summary);
+    if (summary != null)
+      return mergeTradePortfolioWithLiveSummary(card, summary);
   } catch (_) {
     // Try the separate holdings read when the summary call fails.
   }
@@ -92,7 +93,8 @@ Future<TradePortfolioViewModel> _loadLivePortfolio(
     try {
       final source = await ref.read(portfolioOverviewDataSourceProvider.future);
       if (!ref.mounted) return card;
-      final overlays = await source.getHoldingDayOverlays(card.id)
+      final overlays = await source
+          .getHoldingDayOverlays(card.id)
           .timeout(const Duration(seconds: 4));
       return healLivePnlFromHoldingOverlays(card, overlays);
     } catch (_) {
@@ -110,6 +112,9 @@ Future<TradePortfolioViewModel> _loadLivePortfolio(
 /// Broker demat books often have [TradePortfolioViewModel.totalTrades] == 0 —
 /// do **not** require trades>0 or we skip Live P&L/1D after value alone heals.
 bool needsPortfolioCardHeal(TradePortfolioViewModel p) {
+  // Closed trade books have no live holdings to heal. Avoid extra summary and
+  // overlay requests for a realized-only card.
+  if (p.hasTradeHistory && !p.hasOpenHoldings) return false;
   if (p.totalValue <= 0) return true;
   if (p.totalGainLoss == 0) return true;
   // A closed-trade 0% is a measurement, not a gap; only a book with no closed
@@ -126,9 +131,11 @@ bool _hasClosedTrades(TradePortfolioViewModel p) =>
 /// Merges a realized TradePortfolioViewModel with an optional live summary.
 ///
 /// **Rules:**
-/// - `totalValue`: positive live value wins; a live **0** must not clobber a
-///    positive trade ledger value when the book still has trades/open positions
-///    (unknown-cost demat books often get a zero am-portfolio overlay).
+/// - For a book with a trade ledger, Trade's open-position count is authoritative.
+///   Portfolio's asset snapshot can contain stale/closed rows and must not make
+///   a fully closed trade book look like current capital.
+/// - For a portfolio-only book, Portfolio's current asset count/value remains
+///   the source of truth.
 /// - `totalGainLoss` / `%`: same positive-prefer rule.
 /// - `netProfitLoss`: ALWAYS kept from trade (realized).
 /// - `winRate`: (winningTrades + gainersCount) / (totalTrades + totalAssets)
@@ -153,10 +160,13 @@ TradePortfolioViewModel mergeTradePortfolioWithLiveSummary(
     overallWinRate = liveSummary.gainersCount! / liveSummary.totalAssets!;
   }
 
-  final hasOpenBook = realized.totalTrades > 0 ||
-      realized.openPositions > 0 ||
-      (liveSummary.totalAssets ?? 0) > 0 ||
-      (liveSummary.totalValue != null && liveSummary.totalValue! > 0);
+  final hasTradeLedger = realized.totalTrades > 0;
+  final hasOpenBook = hasTradeLedger
+      ? realized.openPositions > 0
+      : realized.openPositions > 0 || (liveSummary.totalAssets ?? 0) > 0;
+  final confirmedEmptyBook = hasTradeLedger
+      ? realized.openPositions <= 0
+      : liveSummary.totalAssets == 0;
 
   // Do not let a flat overall 0 mask a non-zero 1D move (mail books often
   // persist totalGainLoss=0 while todayGainLoss is real).
@@ -171,25 +181,33 @@ TradePortfolioViewModel mergeTradePortfolioWithLiveSummary(
 
   final assets = liveSummary.totalAssets;
   return realized.copyWith(
-    totalValue: preferLiveMetric(
-      live: liveSummary.totalValue,
-      realized: realized.totalValue,
-      hasOpenBook: hasOpenBook,
-    ),
-    totalGainLoss: preferLiveMetric(
-      live: liveGain,
-      realized: realized.totalGainLoss,
-      hasOpenBook: hasOpenBook,
-    ),
-    totalGainLossPercentage: preferLiveMetric(
-      live: liveGainPct,
-      realized: realized.totalGainLossPercentage,
-      hasOpenBook: hasOpenBook,
-    ),
+    totalValue: confirmedEmptyBook
+        ? 0
+        : preferLiveMetric(
+            live: liveSummary.totalValue,
+            realized: realized.totalValue,
+            hasOpenBook: hasOpenBook,
+          ),
+    totalGainLoss: confirmedEmptyBook
+        ? 0
+        : preferLiveMetric(
+            live: liveGain,
+            realized: realized.totalGainLoss,
+            hasOpenBook: hasOpenBook,
+          ),
+    totalGainLossPercentage: confirmedEmptyBook
+        ? 0
+        : preferLiveMetric(
+            live: liveGainPct,
+            realized: realized.totalGainLossPercentage,
+            hasOpenBook: hasOpenBook,
+          ),
     winRate: overallWinRate,
-    holdingsCount: (assets != null && assets > 0)
-        ? assets
-        : (realized.holdingsCount > 0 ? realized.holdingsCount : null),
+    holdingsCount: confirmedEmptyBook
+        ? 0
+        : (assets != null && assets > 0)
+            ? assets
+            : (realized.holdingsCount > 0 ? realized.holdingsCount : null),
   );
 }
 

@@ -1137,23 +1137,44 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
       metadata: {'portfolioId': portfolioId, 'deleteTrades': deleteTrades},
     );
 
-    // Broker-agnostic: any portfolioId (Upstox, Groww, Zerodha, Angel, …).
-    // 1) Hard-delete on am-portfolio when the book exists there (sync Mongo+Redis+Kafka).
-    // 2) Always best-effort trade delete so dual-DB books and Paper/trade-only books clear too.
+    final encodedId = Uri.encodeComponent(portfolioId);
+    final isBrokerId = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      caseSensitive: false,
+    ).hasMatch(portfolioId);
+    // The broker endpoint accepts UUIDs. Older imports can use a Trade ID
+    // derived from a label, so send those directly to Trade.
     var deletedOnPortfolio = false;
-    try {
-      final portfolioUri = _buildUri(_baseUrl, '/v1/portfolios/$portfolioId');
-      await _apiClient.delete<void>(
-        portfolioUri,
-        parser: (_) {},
-      );
-      deletedOnPortfolio = true;
-      CommonLogger.info(
-        'Portfolio $portfolioId deleted via am-portfolio API',
-        tag: 'PortfolioRemoteDataSource',
-      );
-    } on ApiException catch (e) {
-      if (e.statusCode != 404) {
+    if (isBrokerId) {
+      try {
+        final portfolioUri = _buildUri(_baseUrl, '/v1/portfolios/$encodedId');
+        await _apiClient.delete<void>(
+          portfolioUri,
+          retry: false,
+          parser: (_) {},
+        );
+        deletedOnPortfolio = true;
+        CommonLogger.info(
+          'Portfolio $portfolioId deleted via am-portfolio API',
+          tag: 'PortfolioRemoteDataSource',
+        );
+      } on ApiException catch (e) {
+        if (e.statusCode != 404) {
+          CommonLogger.error(
+            'Failed to delete portfolio via am-portfolio',
+            tag: 'PortfolioRemoteDataSource',
+            error: e,
+          );
+          if (!_useMockData) {
+            rethrow;
+          }
+          return;
+        }
+        CommonLogger.info(
+          'Portfolio $portfolioId not in am-portfolio (404); trade delete will run',
+          tag: 'PortfolioRemoteDataSource',
+        );
+      } catch (e) {
         CommonLogger.error(
           'Failed to delete portfolio via am-portfolio',
           tag: 'PortfolioRemoteDataSource',
@@ -1164,29 +1185,20 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
         }
         return;
       }
-      CommonLogger.info(
-        'Portfolio $portfolioId not in am-portfolio (404); trade delete will run',
-        tag: 'PortfolioRemoteDataSource',
-      );
-    } catch (e) {
-      CommonLogger.error(
-        'Failed to delete portfolio via am-portfolio',
-        tag: 'PortfolioRemoteDataSource',
-        error: e,
-      );
-      if (!_useMockData) {
-        rethrow;
-      }
-      return;
     }
 
     try {
       final tradeUri = _buildUri(
         _tradeBaseUrl,
-        '/v1/portfolios/$portfolioId?deleteTrades=$deleteTrades',
+        isBrokerId ? '/v1/portfolios/$encodedId/trade-records' : '/v1/portfolios',
       );
       await _apiClient.delete<void>(
         tradeUri,
+        queryParams: {
+          if (!isBrokerId) 'portfolioId': portfolioId,
+          'deleteTrades': deleteTrades.toString(),
+        },
+        retry: false,
         parser: (_) {},
       );
       CommonLogger.info(
@@ -1194,57 +1206,26 @@ class PortfolioRemoteDataSourceImpl implements PortfolioRemoteDataSource {
         '${deletedOnPortfolio ? ' (dual-DB clear)' : ' (trade-only / Paper)'}',
         tag: 'PortfolioRemoteDataSource',
       );
-    } on ApiException catch (e) {
-      // 404 on trade is fine when the book was portfolio-only.
-      if (e.statusCode == 404 && deletedOnPortfolio) {
-        CommonLogger.info(
-          'Portfolio $portfolioId already absent from trade (OK after portfolio delete)',
-          tag: 'PortfolioRemoteDataSource',
-        );
-        return;
-      }
-      if (deletedOnPortfolio) {
-        // Portfolio Mongo already gone; trade clear may still arrive via Kafka.
-        CommonLogger.warning(
-          'Trade delete after portfolio delete failed for $portfolioId '
-          '(status=${e.statusCode}); Kafka DELETE fan-out may still clear trade',
-          tag: 'PortfolioRemoteDataSource',
-          error: e,
-        );
-        return;
-      }
-      CommonLogger.error(
-        'Failed to delete portfolio via trade',
-        tag: 'PortfolioRemoteDataSource',
-        error: e,
-      );
-      if (!_useMockData) {
-        rethrow;
-      }
     } catch (e) {
-      if (deletedOnPortfolio) {
-        CommonLogger.warning(
-          'Trade delete after portfolio delete failed for $portfolioId; '
-          'Kafka DELETE fan-out may still clear trade',
-          tag: 'PortfolioRemoteDataSource',
-          error: e,
-        );
-        return;
-      }
       CommonLogger.error(
         'Failed to delete portfolio via trade',
         tag: 'PortfolioRemoteDataSource',
         error: e,
       );
       if (!_useMockData) {
+        if (deletedOnPortfolio) {
+          throw Exception(
+              'Portfolio was removed, but Trade cleanup failed. $e');
+        }
         rethrow;
       }
     }
 
-    // Trade can treat a downstream Portfolio 404 as an idempotent success.
-    // Check the same list that supplies broker cards before reporting success.
-    if (!deletedOnPortfolio && !_useMockData) {
+    // Verify the Portfolio side if its delete returned 404. Trade cleanup only
+    // confirms its own records, so it cannot establish whether a broker remains.
+    if (isBrokerId && !deletedOnPortfolio && !_useMockData) {
       final uri = _buildUri(_baseUrl, PortfolioEndpoints.list);
+      _apiClient.forgetInFlightGet(uri);
       final stillListed = await _apiClient.get<bool>(
         uri,
         parser: (data) {

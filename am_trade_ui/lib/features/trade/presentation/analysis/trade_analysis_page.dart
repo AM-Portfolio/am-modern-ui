@@ -1,5 +1,7 @@
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -7,9 +9,14 @@ import '../../../../shared/core/ui/components/trade/compact_date_range_picker.da
 import '../../internal/domain/entities/metrics/metrics_filter_request.dart';
 import '../../internal/domain/enums/metric_types.dart';
 import '../../providers/trade_metrics_providers.dart';
+import '../metrics/cubit/trade_metrics_cubit.dart';
+import '../metrics/cubit/trade_metrics_state.dart';
+import 'models/analysis_csv_exporter.dart';
+import 'tabs/overview_analysis_tab.dart';
+import 'tabs/risk_analysis_tab.dart';
 import 'tabs/timing_analysis_tab.dart';
 
-enum _AnalysisTab { timing }
+enum _AnalysisTab { overview, timing, risk }
 
 /// Trade module accent — prefers [ModuleColorProvider], falls back to
 /// [ModuleColors.trade] (brand-synced).
@@ -43,7 +50,7 @@ class TradeAnalysisPage extends ConsumerStatefulWidget {
 }
 
 class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
-  _AnalysisTab _tab = _AnalysisTab.timing;
+  _AnalysisTab _tab = _AnalysisTab.overview;
   late DateTime _startDate;
   late DateTime _endDate;
   bool _usingAllTime = true;
@@ -96,7 +103,10 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
           endDate: _endDate,
           metricTypes: const [
             MetricTypes.performance,
+            MetricTypes.risk,
             MetricTypes.distribution,
+            MetricTypes.strategy,
+            MetricTypes.timing,
           ],
           holdingStyle: _sanitizeHoldingStyle(_holdingStyle),
         ),
@@ -170,19 +180,104 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
     return '${fmt.format(_startDate)} – ${fmt.format(_endDate)}';
   }
 
-  void _showExportUnavailable() {
-    final colors = context.colors;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Metrics export is not available yet. Use Journal → Export CSV for journal data.',
-          style: context.text.body(compact: true).copyWith(
-                color: colors.actionPrimaryFg,
-              ),
+  Future<void> _openExportDialog() async {
+    final cubitAsync = ref.read(tradeMetricsCubitProvider);
+    final cubit = cubitAsync.value;
+    final state = cubit?.state;
+    if (state is! TradeMetricsLoaded) {
+      final colors = context.colors;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Load closed trade metrics first before exporting CSV.',
+            style: context.text.body(compact: true).copyWith(
+                  color: colors.actionPrimaryFg,
+                ),
+          ),
+          backgroundColor: colors.textPrimary,
+          behavior: SnackBarBehavior.floating,
         ),
-        backgroundColor: colors.textPrimary,
-        behavior: SnackBarBehavior.floating,
-      ),
+      );
+      return;
+    }
+
+    final csv = AnalysisCsvExporter.buildSummaryCsv(
+      response: state.metrics,
+      portfolioId: widget.portfolioId,
+      rangeLabel: _dateLabel(context),
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) {
+        final colors = dialogCtx.colors;
+        return AlertDialog(
+          title: const Text('Export Analysis Summary (CSV)'),
+          content: SizedBox(
+            width: 560,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Realized closed-trade metrics for ${widget.portfolioName ?? widget.portfolioId}',
+                  style: dialogCtx.text.caption().copyWith(
+                        color: colors.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                      border: Border.all(color: colors.border),
+                    ),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        csv,
+                        style: dialogCtx.text.caption().copyWith(
+                              fontFamily: 'monospace',
+                              color: colors.textPrimary,
+                            ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text('Close'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: csv));
+                if (!dialogCtx.mounted) return;
+                Navigator.of(dialogCtx).pop();
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Analysis CSV copied to clipboard.',
+                      style: context.text.body(compact: true).copyWith(
+                            color: context.colors.actionPrimaryFg,
+                          ),
+                    ),
+                    backgroundColor: context.colors.textPrimary,
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              label: const Text('Copy CSV'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -211,10 +306,6 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _PortfolioContextLabel(
-                name: widget.portfolioName,
-                id: widget.portfolioId,
-              ),
               if (mobile)
                 _MobileAnalysisChrome(
                   tab: _tab,
@@ -228,43 +319,70 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
                   accent: accent,
                 )
               else
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: AppSpacing.md,
-                  children: [
-                    _AnalysisTabBar(
-                      selected: _tab,
-                      onSelected: (tab) => setState(() => _tab = tab),
-                      filled: false,
-                      accent: accent,
-                    ),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        _HoldingStyleFilter(
-                          selected: _holdingStyle,
-                          onChanged: _onHoldingStyleChanged,
-                          filled: false,
-                          stacked: false,
-                          accent: accent,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        _DateApplyBar(
-                          dateLabel: _dateLabel(context),
-                          usingAllTime: _usingAllTime,
-                          onPickDateRange: () => _pickDateRange(mobile: false),
-                          onResetAllTime: _resetToAllTime,
-                          onApply: _loadMetrics,
-                          onRefresh: _loadMetrics,
-                          onDownload: _showExportUnavailable,
-                          compactIcons: false,
-                          accent: accent,
-                        ),
-                      ],
-                    ),
-                  ],
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Explore performance',
+                              style: context.text.sectionTitle(),
+                            ),
+                          ),
+                          Text(
+                            'Realized trades',
+                            style: context.text.caption().copyWith(
+                                  color: colors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: AppSpacing.md,
+                        children: [
+                          _AnalysisTabBar(
+                            selected: _tab,
+                            onSelected: (tab) => setState(() => _tab = tab),
+                            filled: false,
+                            accent: accent,
+                          ),
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              _HoldingStyleFilter(
+                                selected: _holdingStyle,
+                                onChanged: _onHoldingStyleChanged,
+                                filled: false,
+                                stacked: false,
+                                accent: accent,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              _DateApplyBar(
+                                dateLabel: _dateLabel(context),
+                                usingAllTime: _usingAllTime,
+                                onPickDateRange: () =>
+                                    _pickDateRange(mobile: false),
+                                onResetAllTime: _resetToAllTime,
+                                onApply: _loadMetrics,
+                                onRefresh: _loadMetrics,
+                                onDownload: _openExportDialog,
+                                compactIcons: false,
+                                accent: accent,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               const SizedBox(height: AppSpacing.md),
               Expanded(
@@ -277,11 +395,45 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
                     onRetry: _loadMetrics,
                   ),
                   data: (cubit) {
-                    return TimingAnalysisTab(
-                      cubit: cubit,
-                      onApply: _loadMetrics,
-                      compact: mobile,
-                      accent: accent,
+                    if (_tab == _AnalysisTab.timing) {
+                      return TimingAnalysisTab(
+                        cubit: cubit,
+                        onApply: _loadMetrics,
+                        compact: mobile,
+                        accent: accent,
+                      );
+                    }
+                    return BlocBuilder<TradeMetricsCubit, TradeMetricsState>(
+                      bloc: cubit,
+                      builder: (context, state) {
+                        if (state is TradeMetricsLoading ||
+                            state is TradeMetricsInitial) {
+                          return Center(
+                            child: CircularProgressIndicator(color: accent),
+                          );
+                        }
+                        if (state is TradeMetricsError) {
+                          return AmErrorWidget(
+                            message: state.message,
+                            onRetry: _loadMetrics,
+                          );
+                        }
+                        if (state is! TradeMetricsLoaded) {
+                          return const SizedBox.shrink();
+                        }
+                        if (_tab == _AnalysisTab.overview) {
+                          return OverviewAnalysisTab(
+                            response: state.metrics,
+                            rangeLabel: _dateLabel(context),
+                            onResetFilters: _resetToAllTime,
+                          );
+                        }
+                        return RiskAnalysisTab(
+                          response: state.metrics,
+                          rangeLabel: _dateLabel(context),
+                          onResetFilters: _resetToAllTime,
+                        );
+                      },
                     );
                   },
                 ),
@@ -361,7 +513,7 @@ class _MobileAnalysisChrome extends StatelessWidget {
               child: CustomDropdown<String>(
                 value: styleKey,
                 hint: 'Style',
-                height: 40,
+                height: 44,
                 fontSize: AppTypeScale.md,
                 borderRadius: AppRadii.sm,
                 primaryColor: accent,
@@ -395,7 +547,7 @@ class _MobileAnalysisChrome extends StatelessWidget {
               text: 'Apply',
               type: AppButtonType.primary,
               onPressed: onApply,
-              height: 40,
+              height: 44,
               backgroundColor: accent,
             ),
           ],
@@ -427,7 +579,7 @@ class _DateRangeChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadii.button,
         child: SizedBox(
-          height: 40,
+          height: 44,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             child: Row(
@@ -505,8 +657,8 @@ class _DateApplyBar extends StatelessWidget {
           onTap: onPressed,
           borderRadius: AppRadii.button,
           child: SizedBox(
-            width: 36,
-            height: 36,
+            width: 44,
+            height: 44,
             child: Icon(icon, size: 18, color: colors.textSecondary),
           ),
         ),
@@ -527,21 +679,21 @@ class _DateApplyBar extends StatelessWidget {
           isOutlined: true,
           icon: Icons.calendar_today_outlined,
           onPressed: onPickDateRange,
-          height: 36,
+          height: 44,
         ),
         if (!usingAllTime)
           AppButton(
             text: 'All time',
             type: AppButtonType.text,
             onPressed: onResetAllTime,
-            height: 36,
+            height: 44,
             textColor: accent,
           ),
         AppButton(
           text: 'Apply',
           type: AppButtonType.primary,
           onPressed: onApply,
-          height: 36,
+          height: 44,
           backgroundColor: accent,
         ),
         if (compactIcons) ...[
@@ -564,7 +716,7 @@ class _DateApplyBar extends StatelessWidget {
             type: AppButtonType.secondary,
             isOutlined: true,
             onPressed: onRefresh,
-            height: 36,
+            height: 44,
           ),
           AppButton(
             text: '',
@@ -572,7 +724,7 @@ class _DateApplyBar extends StatelessWidget {
             type: AppButtonType.secondary,
             isOutlined: true,
             onPressed: onDownload,
-            height: 36,
+            height: 44,
           ),
         ],
       ],
@@ -723,41 +875,8 @@ class _AnalysisTabBar extends StatelessWidget {
   }
 
   String _label(_AnalysisTab tab) => switch (tab) {
+        _AnalysisTab.overview => 'Overview',
         _AnalysisTab.timing => 'Timing',
+        _AnalysisTab.risk => 'Risk & Size',
       };
-}
-
-class _PortfolioContextLabel extends StatelessWidget {
-  const _PortfolioContextLabel({required this.name, required this.id});
-
-  final String? name;
-  final String id;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final label = (name == null || name!.trim().isEmpty) ? id : name!.trim();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        children: [
-          Icon(Icons.account_balance_wallet_outlined,
-              size: 16, color: colors.textSecondary),
-          const SizedBox(width: AppSpacing.xs),
-          Text('Analysis for',
-              style: context.text
-                  .label(compact: true)
-                  .copyWith(color: colors.textSecondary)),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.text.label(compact: true).copyWith(
-                    color: colors.textPrimary, fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
-    );
-  }
 }
