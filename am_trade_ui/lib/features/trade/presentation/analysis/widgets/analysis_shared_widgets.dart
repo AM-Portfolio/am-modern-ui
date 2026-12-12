@@ -280,7 +280,7 @@ class RealizedScopePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final accent = ModuleColorProvider.of(context);
     return Wrap(
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.xs,

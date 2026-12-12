@@ -376,6 +376,72 @@ void main() {
     }
   });
 
+  testWidgets('Risk analysis uses the applied theme accent without a module provider',
+      (tester) async {
+    final theme = AppTheme.lightTheme.copyWith(primaryColor: Colors.teal);
+    final response = _sampleResponse();
+    response.distributionMetrics.profitByDuration['Swing (>1d)'] = -14500.5;
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(
+      theme: theme,
+      home: Scaffold(body: RiskAnalysisTab(response: response)),
+    )));
+    await tester.pumpAndSettle();
+    final calmar = tester.widget<Text>(find.text('4.54'));
+    expect(calmar.style?.color, theme.primaryColor);
+    // Loss values and both positive/negative result charts follow the accent too.
+    final drawdown = tester.widget<Text>(find.text('-\u20b95,400.00'));
+    expect(drawdown.style?.color, theme.primaryColor);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+    for (final bar in tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator))) {
+      expect(bar.color, theme.primaryColor);
+    }
+    final profit = tester.widget<Text>(find.text('+\u20b928,000.00'));
+    expect(profit.style?.color, theme.primaryColor);
+    final loss = tester.widget<Text>(find.text('-\u20b914,500.50'));
+    expect(loss.style?.color, theme.primaryColor);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Risk analysis explains metrics and fits desktop and mobile themes',
+      (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final width in [1680.0, 1280.0, 900.0, 390.0]) {
+      tester.view.physicalSize = Size(width, 1000);
+      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+        await tester.pumpWidget(_wrapForTest(
+          RiskAnalysisTab(response: _sampleResponse()),
+          theme: theme,
+        ));
+        await tester.pumpAndSettle();
+        expect(find.text('Estimated daily loss threshold - losses can exceed this'),
+            findsOneWidget);
+        expect(find.text('Return relative to maximum drawdown'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        if (width >= 720) {
+          await tester.ensureVisible(find.text('1L - 2L'));
+          await tester.tap(find.text('1L - 2L'));
+          await tester.pumpAndSettle();
+          expect(find.text('4 trades  /  75% win rate'), findsWidgets);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.text('1L - 2L'));
+          await tester.pumpAndSettle();
+        }
+        if (width >= 720) {
+          final capital = tester.getTopLeft(find.text('Capital Preservation & Tail Risk'));
+          final sizing = tester.getTopLeft(find.text('Performance by Position Size'));
+          final duration = tester.getTopLeft(find.text('Performance by Holding Duration'));
+          // Header icons may differ in width; both cards occupy the left half.
+          expect(sizing.dx, lessThan(width / 2));
+          expect(capital.dx, lessThan(width / 2));
+          expect(sizing.dy, greaterThan(capital.dy));
+          expect(duration.dx, greaterThan(sizing.dx));
+        }
+      }
+    }
+  });
+
   testWidgets('RiskAnalysisTab renders drawdown, ratios, duration & sizing cards cleanly on mobile',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
