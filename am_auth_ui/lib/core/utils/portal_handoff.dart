@@ -3,14 +3,14 @@ import 'package:dio/dio.dart';
 import '../../di/auth_providers.dart';
 import 'same_origin_navigation.dart';
 
-const _qaApiBase = String.fromEnvironment(
-  'QA_API_BASE',
-  defaultValue: '',
-);
-
 const _identityApiBase = String.fromEnvironment(
   'IDENTITY_API_BASE',
   defaultValue: '/identity',
+);
+
+const _qaApiBase = String.fromEnvironment(
+  'QA_API_BASE',
+  defaultValue: '',
 );
 
 bool _looksLikeJwt(String? token) {
@@ -21,13 +21,13 @@ bool _looksLikeJwt(String? token) {
   return token.split('.').length >= 3;
 }
 
-bool _isQaTarget(String target) {
+bool _usesLegacyQaMint(String target) {
   final path = Uri.tryParse(target)?.path ?? '';
   return path == '/qa/ui' || path.startsWith('/qa/ui/');
 }
 
-/// After Modern UI login, mint a one-time handoff (when possible) and open
-/// the target portal (same-origin `/qa/ui`, `/mkt-portal`, or allowed origin).
+/// After centralized login, mint a single-use handoff code and navigate to
+/// the target portal (same-origin prefix or configured portal origin).
 Future<void> handoffToPortalAfterLogin(String target) async {
   String? token;
   String? refreshToken;
@@ -47,8 +47,7 @@ Future<void> handoffToPortalAfterLogin(String target) async {
           receiveTimeout: const Duration(seconds: 15),
         ),
       );
-      if (_isQaTarget(target)) {
-        // Empty QA_API_BASE → same-origin /qa (am-dev Traefik).
+      if (_usesLegacyQaMint(target)) {
         final configured = _qaApiBase.trim().replaceAll(RegExp(r'/$'), '');
         final apiBase = configured.isNotEmpty ? configured : '/qa';
         final resp = await dio.post<Map<String, dynamic>>(
@@ -60,7 +59,8 @@ Future<void> handoffToPortalAfterLogin(String target) async {
           handoff = code;
         }
       } else {
-        final identityBase = _identityApiBase.trim().replaceAll(RegExp(r'/$'), '');
+        final identityBase =
+            _identityApiBase.trim().replaceAll(RegExp(r'/$'), '');
         final resp = await dio.post<Map<String, dynamic>>(
           '$identityBase/auth/handoff/mint',
           options: Options(headers: {'Authorization': 'Bearer $token'}),
@@ -75,7 +75,7 @@ Future<void> handoffToPortalAfterLogin(String target) async {
         }
       }
     } catch (_) {
-      // Fall back to existing behavior if mint is unavailable.
+      // Fall back to existing navigation if mint is unavailable.
     }
   }
 
@@ -85,6 +85,3 @@ Future<void> handoffToPortalAfterLogin(String target) async {
     handoffCode: handoff,
   );
 }
-
-Future<void> handoffToQaPortalAfterLogin(String target) =>
-    handoffToPortalAfterLogin(target);

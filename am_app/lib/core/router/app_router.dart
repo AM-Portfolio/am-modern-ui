@@ -77,8 +77,8 @@ GoRouter createAppRouter({
           final target = AuthRedirect.postLoginLocation(state.uri);
           // /qa/ui is served by the QA ingress, not Flutter go_router.
           // Returning it here 404s ("Page not found: /qa/ui/…") in-app.
-          if (kIsWeb && AuthRedirect.isQaPortalTarget(target)) {
-            await handoffToQaPortalAfterLogin(target);
+          if (kIsWeb && AuthRedirect.isPortalTarget(target)) {
+            await handoffToPortalAfterLogin(target);
             return null;
           }
           return target;

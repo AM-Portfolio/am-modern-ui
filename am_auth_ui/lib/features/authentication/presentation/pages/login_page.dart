@@ -7,7 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/utils/auth_redirect.dart';
-import '../../../../core/utils/qa_portal_handoff.dart';
+import '../../../../core/utils/portal_handoff.dart';
 import '../../../../di/auth_providers.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/auth_state.dart';
@@ -82,8 +82,8 @@ class _LoginPageState extends State<LoginPage> {
                 final target = AuthRedirect.postLoginLocation(
                   widget.routeUri ?? Uri.base,
                 );
-                if (kIsWeb && AuthRedirect.isQaPortalTarget(target)) {
-                  unawaited(handoffToQaPortalAfterLogin(target));
+                if (kIsWeb && AuthRedirect.isPortalTarget(target)) {
+                  unawaited(handoffToPortalAfterLogin(target));
                   return;
                 }
                 context.go(target);

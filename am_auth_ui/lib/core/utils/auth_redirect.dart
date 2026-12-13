@@ -109,8 +109,6 @@ class AuthRedirect {
     return _isPortalPath(uri.path);
   }
 
-  static bool isQaPortalTarget(String target) => isPortalTarget(target);
-
   static bool _isAllowedTargetPath(String path) =>
       path.startsWith('/app') || _isPortalPath(path);
 

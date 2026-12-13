@@ -299,7 +299,7 @@ void main() {
         ),
       );
       expect(target, '/qa/ui/?state=ui-flows&qa_sso=1');
-      expect(AuthRedirect.isQaPortalTarget(target), isTrue);
+      expect(AuthRedirect.isPortalTarget(target), isTrue);
       // Must be handled via window.location (not context.go) — see app_router.
     });
 
@@ -307,7 +307,7 @@ void main() {
       final target = AuthRedirect.postLoginLocation(
         Uri.parse('/login?redirect=%2Fqa%2Fui%2F%3Fqa_sso%3D1'),
       );
-      expect(AuthRedirect.isQaPortalTarget(target), isTrue);
+      expect(AuthRedirect.isPortalTarget(target), isTrue);
       expect(target.startsWith('/qa/ui'), isTrue);
     });
 
