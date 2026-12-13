@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:am_auth_ui/am_auth_ui.dart';
 import 'package:am_common/am_common.dart';
+import 'package:am_design_system/am_design_system.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -103,6 +104,9 @@ Future<void> main() async {
         BlocProvider<AuthCubit>.value(value: authCubit),
         BlocProvider<FeatureFlagCubit>(
           create: (_) => FeatureFlagCubit(),
+        ),
+        BlocProvider<ThemeCubit>(
+          create: (_) => ThemeCubit(ThemeRepository()),
         ),
       ],
       child: MaterialApp.router(
