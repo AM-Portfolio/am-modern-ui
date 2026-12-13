@@ -8,6 +8,11 @@ const _qaApiBase = String.fromEnvironment(
   defaultValue: '',
 );
 
+const _identityApiBase = String.fromEnvironment(
+  'IDENTITY_API_BASE',
+  defaultValue: '/identity',
+);
+
 bool _looksLikeJwt(String? token) {
   if (token == null || token.isEmpty) return false;
   if (token == 'bff_cookie_session' || token.startsWith('web-access-')) {
@@ -16,20 +21,24 @@ bool _looksLikeJwt(String? token) {
   return token.split('.').length >= 3;
 }
 
-/// After Modern UI login, mint a one-time handoff (when possible) and open QA.
-Future<void> handoffToQaPortalAfterLogin(String target) async {
+bool _isQaTarget(String target) {
+  final path = Uri.tryParse(target)?.path ?? '';
+  return path == '/qa/ui' || path.startsWith('/qa/ui/');
+}
+
+/// After Modern UI login, mint a one-time handoff (when possible) and open
+/// the target portal (same-origin `/qa/ui`, `/mkt-portal`, or allowed origin).
+Future<void> handoffToPortalAfterLogin(String target) async {
   String? token;
+  String? refreshToken;
   try {
     token = await AuthProviders.secureStorageService.getAccessToken(
       checkExpiry: false,
     );
+    refreshToken = await AuthProviders.secureStorageService.getRefreshToken();
   } catch (_) {}
 
   String? handoff;
-  // Empty QA_API_BASE → same-origin /qa (am-dev Traefik). Local split ports set
-  // QA_API_BASE explicitly (e.g. http://localhost:8150).
-  final configured = _qaApiBase.trim().replaceAll(RegExp(r'/$'), '');
-  final apiBase = configured.isNotEmpty ? configured : '/qa';
   if (_looksLikeJwt(token)) {
     try {
       final dio = Dio(
@@ -38,16 +47,35 @@ Future<void> handoffToQaPortalAfterLogin(String target) async {
           receiveTimeout: const Duration(seconds: 15),
         ),
       );
-      final resp = await dio.post<Map<String, dynamic>>(
-        '$apiBase/api/v1/auth/central-handoff-mint',
-        data: {'access_token': token},
-      );
-      final code = resp.data?['handoff'];
-      if (code is String && code.isNotEmpty) {
-        handoff = code;
+      if (_isQaTarget(target)) {
+        // Empty QA_API_BASE → same-origin /qa (am-dev Traefik).
+        final configured = _qaApiBase.trim().replaceAll(RegExp(r'/$'), '');
+        final apiBase = configured.isNotEmpty ? configured : '/qa';
+        final resp = await dio.post<Map<String, dynamic>>(
+          '$apiBase/api/v1/auth/central-handoff-mint',
+          data: {'access_token': token},
+        );
+        final code = resp.data?['handoff'];
+        if (code is String && code.isNotEmpty) {
+          handoff = code;
+        }
+      } else {
+        final identityBase = _identityApiBase.trim().replaceAll(RegExp(r'/$'), '');
+        final resp = await dio.post<Map<String, dynamic>>(
+          '$identityBase/auth/handoff/mint',
+          options: Options(headers: {'Authorization': 'Bearer $token'}),
+          data: {
+            if (refreshToken != null && refreshToken.isNotEmpty)
+              'refresh_token': refreshToken,
+          },
+        );
+        final code = resp.data?['handoff'];
+        if (code is String && code.isNotEmpty) {
+          handoff = code;
+        }
       }
     } catch (_) {
-      // Fall back to passing the JWT directly when mint is unavailable.
+      // Fall back to existing behavior if mint is unavailable.
     }
   }
 
@@ -57,3 +85,6 @@ Future<void> handoffToQaPortalAfterLogin(String target) async {
     handoffCode: handoff,
   );
 }
+
+Future<void> handoffToQaPortalAfterLogin(String target) =>
+    handoffToPortalAfterLogin(target);

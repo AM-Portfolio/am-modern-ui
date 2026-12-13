@@ -1,0 +1,16 @@
+name: am-auth-ui
+release: am-auth-ui
+image: ghcr.io/am-portfolio/am-modern-ui/am-auth-ui
+runtime: flutter
+language: flutter
+dockerfile: Dockerfile
+context: ..
+port: 8080
+github:
+  repo: AM-Portfolio/am-modern-ui
+  deploy_workflow: deploy-modern-ui.yml
+  service: am-auth-ui
+  ref: main
+deploy:
+  via: helm
+  rebuild: on-change

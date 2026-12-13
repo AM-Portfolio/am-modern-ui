@@ -1,0 +1,46 @@
+global:
+  image:
+    imagePullSecrets:
+      - name: github-registry-secret
+
+replicaCount: 1
+service:
+  port: 8080
+language: flutter
+
+environment: prod
+
+appConfig:
+  domain: "am.asrax.in"
+  googleWebClientId: ""
+  googleIosClientId: ""
+  googleAndroidClientId: ""
+  growthbook:
+    enabled: false
+    apiHost: "https://growthbook.asrax.in/gbapi"
+    clientKey: ""
+
+configMap:
+  enabled: true
+  mountPath: /usr/share/nginx/html/config.json
+  subPath: config.json
+
+image:
+  repository: am-auth-ui
+  pullPolicy: Always
+  tag: "latest"
+
+ingress:
+  enabled: true
+  className: "traefik"
+
+resources:
+  limits:
+    cpu: 150m
+    memory: 192Mi
+  requests:
+    cpu: 50m
+    memory: 96Mi
+
+vault:
+  enabled: false

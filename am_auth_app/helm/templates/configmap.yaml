@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "universal-chart.fullname" . }}-config
+data:
+  config.json: |
+    {
+      "domain": {{ .Values.appConfig.domain | quote }},
+      "env": {{ .Values.environment | default "dev" | quote }},
+      "google": {
+        "webClientId": {{ .Values.appConfig.googleWebClientId | default "" | quote }},
+        "iosClientId": {{ .Values.appConfig.googleIosClientId | default "" | quote }},
+        "androidClientId": {{ .Values.appConfig.googleAndroidClientId | default "" | quote }}
+      },
+      "growthbook": {
+        "enabled": {{ .Values.appConfig.growthbook.enabled | default false }},
+        "apiHost": {{ .Values.appConfig.growthbook.apiHost | default "https://api.growthbook.asrax.in" | quote }},
+        "clientKey": {{ .Values.appConfig.growthbook.clientKey | default "" | quote }}
+      }
+    }

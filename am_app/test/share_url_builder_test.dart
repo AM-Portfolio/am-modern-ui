@@ -319,6 +319,20 @@ void main() {
       expect(AuthRedirect.sanitize('/admin'), isNull);
     });
 
+    test('allows mkt-portal prefix and configured corp-dev origin targets', () {
+      final mkt = AuthRedirect.postLoginLocation(
+        Uri.parse('/login?redirect=%2Fmkt-portal%2Fdashboard'),
+      );
+      expect(mkt, '/mkt-portal/dashboard');
+      expect(AuthRedirect.isPortalTarget(mkt), isTrue);
+
+      final corp = AuthRedirect.postLoginLocation(
+        Uri.parse('/login?redirect=https%3A%2F%2Fcorp-dev.asrax.in%2Fdocs'),
+      );
+      expect(corp, 'https://corp-dev.asrax.in/docs');
+      expect(AuthRedirect.isPortalTarget(corp), isTrue);
+    });
+
     test('recoverLoginLocation rebuilds login from encoded path', () {
       final recovered = AuthRedirect.recoverLoginLocation(
         Uri.parse('/app/profile%3Fhighlight%3Dsubscription'),

@@ -1,0 +1,42 @@
+environment: dev
+replicaCount: 1
+
+appConfig:
+  domain: "am-dev.asrax.in"
+  googleWebClientId: ""
+  googleIosClientId: ""
+  googleAndroidClientId: ""
+  growthbook:
+    enabled: false
+    apiHost: "https://growthbook.asrax.in/gbapi"
+    clientKey: ""
+
+configMap:
+  enabled: true
+  mountPath: /usr/share/nginx/html/config.json
+  subPath: config.json
+
+port: 8080
+
+resources:
+  limits:
+    cpu: 150m
+    memory: 192Mi
+  requests:
+    cpu: 50m
+    memory: 96Mi
+
+probes:
+  port: 8080
+  startup:
+    path: "/"
+    failureThreshold: 30
+    periodSeconds: 10
+  liveness:
+    path: "/"
+  readiness:
+    path: "/"
+
+ingress:
+  enabled: true
+  className: "traefik"
