@@ -3,11 +3,13 @@ global:
     imagePullSecrets:
       - name: github-registry-secret
 
-replicaCount: 1
+replicaCount: 2
 service:
   port: 8080
+port: 8080
 language: flutter
 
+# Canonical env for config.json: dev | preprod | prod
 environment: prod
 
 appConfig:
@@ -30,17 +32,28 @@ image:
   pullPolicy: Always
   tag: "latest"
 
+probes:
+  port: 8080
+  startup:
+    path: "/"
+    failureThreshold: 30
+    periodSeconds: 10
+  liveness:
+    path: "/"
+  readiness:
+    path: "/"
+
 ingress:
   enabled: true
   className: "traefik"
 
 resources:
   limits:
-    cpu: 150m
-    memory: 192Mi
+    cpu: 200m
+    memory: 256Mi
   requests:
-    cpu: 50m
-    memory: 96Mi
+    cpu: 100m
+    memory: 128Mi
 
 vault:
   enabled: false
