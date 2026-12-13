@@ -98,8 +98,13 @@ Future<void> main() async {
   );
 
   runApp(
-    BlocProvider<AuthCubit>.value(
-      value: authCubit,
+    MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthCubit>.value(value: authCubit),
+        BlocProvider<FeatureFlagCubit>(
+          create: (_) => FeatureFlagCubit(),
+        ),
+      ],
       child: MaterialApp.router(
         title: 'Asrax Sign In',
         theme: ThemeData(useMaterial3: true, brightness: Brightness.light),
