@@ -24,7 +24,7 @@ class AuthRedirect {
 
   static const _allowedPortalPrefixesEnv = String.fromEnvironment(
     'ALLOWED_PORTAL_PREFIXES',
-    defaultValue: '/qa/ui,/mkt-portal',
+    defaultValue: '/qa/ui,/mkt-portal,/corp',
   );
 
   static const _allowedPortalOriginsEnv = String.fromEnvironment(
