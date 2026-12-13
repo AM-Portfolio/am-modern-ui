@@ -80,7 +80,12 @@ Future<void> main() async {
       ),
     ],
     redirect: (context, state) async {
-      final path = state.matchedLocation;
+      var path = state.matchedLocation;
+      if (path.startsWith('/auth-ui/')) {
+        path = path.substring('/auth-ui'.length);
+        final q = state.uri.hasQuery ? '?${state.uri.query}' : '';
+        return '$path$q';
+      }
       if (path == '/' || path.isEmpty) {
         return '/login';
       }
