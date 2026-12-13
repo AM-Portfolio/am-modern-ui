@@ -361,19 +361,23 @@ List<AccountsPortfolioRow> runningBrokersUnionDirectory({
   required List<DematAccountRow> directoryDemat,
 }) {
   final out = List<AccountsPortfolioRow>.from(runningBrokers);
+  String personaKey(String? fmId, String code) =>
+      '${(fmId ?? '').trim()}|$code';
   final covered = <String>{};
   for (final p in runningBrokers) {
     final code = normalizeFirstClassBrokerCode(p.brokerType) ??
         normalizeFirstClassBrokerCode(p.displayName);
-    if (code != null) covered.add(code);
+    if (code != null) covered.add(personaKey(p.familyMemberId, code));
   }
   for (final a in directoryDemat) {
     if ((a.accountType ?? '').toLowerCase() == 'mf') continue;
     final value = a.holdingValue ?? 0;
     if (value <= 0) continue;
     final code = normalizeFirstClassBrokerCode(a.mappedBroker);
-    if (code == null || covered.contains(code)) continue;
-    covered.add(code);
+    if (code == null) continue;
+    final key = personaKey(a.familyMemberId, code);
+    if (covered.contains(key)) continue;
+    covered.add(key);
     out.add(
       AccountsPortfolioRow(
         portfolioId: 'cas-dir-$code-${a.accountNo}',
@@ -386,6 +390,88 @@ List<AccountsPortfolioRow> runningBrokersUnionDirectory({
     );
   }
   return out;
+}
+
+bool _sameSoftPersona(String? a, String? b) =>
+    (a ?? '').trim() == (b ?? '').trim();
+
+/// Whether CAS directory row [account] represents the same account as running
+/// non-CDSL/non-NPS portfolio [book] within the same persona.
+bool directoryMatchesBook(
+  DematAccountRow account,
+  AccountsPortfolioRow book,
+) {
+  if (book.isCdslAggregator || book.isNps || book.dummy == true) return false;
+  if (!_sameSoftPersona(account.familyMemberId, book.familyMemberId)) {
+    return false;
+  }
+  final linkedId = account.portfolioId?.trim();
+  if (linkedId != null && linkedId.isNotEmpty) {
+    return linkedId == (book.portfolioId ?? '').trim();
+  }
+  final isMfDir = (account.accountType ?? '').toLowerCase() == 'mf';
+  if (book.isMutualFundBook) return isMfDir;
+  if (isMfDir) return false;
+
+  final dirBoid = (account.boid ?? account.accountNo).trim();
+  final bookBoid = (book.dematBoid ?? '').trim();
+  if (dirBoid.isNotEmpty && bookBoid.isNotEmpty) {
+    return dirBoid.toLowerCase() == bookBoid.toLowerCase();
+  }
+  final dirCode = normalizeFirstClassBrokerCode(account.mappedBroker);
+  final bookCode = normalizeFirstClassBrokerCode(book.brokerType);
+  if (dirCode != null && bookCode != null && dirCode == bookCode) {
+    return true;
+  }
+  final dirName = (account.dpName ?? '').trim().toLowerCase();
+  final bookName = (book.displayName ?? '').trim().toLowerCase();
+  return dirName.isNotEmpty && bookName.isNotEmpty && dirName == bookName;
+}
+
+/// Returns [directory] copies with zero or null `holdingValue` filled from an
+/// unambiguously matched positive book in the same persona.
+List<DematAccountRow> liftDirectoryAccountValues(
+  List<DematAccountRow> directory,
+  List<AccountsPortfolioRow> books,
+) {
+  if (directory.isEmpty || books.isEmpty) return directory;
+
+  return directory.map((a) {
+    final dirVal = a.holdingValue ?? 0.0;
+    if (dirVal > 0) return a;
+    final matchedBooks = books
+        .where((b) => directoryMatchesBook(a, b) && (b.current ?? 0.0) > 0)
+        .toList();
+    if (matchedBooks.length != 1) return a;
+    final book = matchedBooks.first;
+    final matchingAccounts =
+        directory.where((cand) => directoryMatchesBook(cand, book)).length;
+    if (matchingAccounts != 1) return a;
+    final lifted = book.current ?? 0.0;
+    if (lifted <= dirVal) return a;
+    return DematAccountRow(
+      accountNo: a.accountNo,
+      accountType: a.accountType,
+      status: a.status,
+      email: a.email,
+      mobile: a.mobile,
+      holderName: a.holderName,
+      dpId: a.dpId,
+      clientId: a.clientId,
+      boid: a.boid,
+      dpName: a.dpName,
+      nominee: a.nominee,
+      nomineeRegistered: a.nomineeRegistered,
+      frozenStatus: a.frozenStatus,
+      holdingValue: lifted,
+      mappedBroker: a.mappedBroker,
+      amcName: a.amcName,
+      folio: a.folio,
+      active: a.active,
+      portfolioId: a.portfolioId,
+      familyMemberId: a.familyMemberId,
+    );
+  }).toList();
 }
 
 class DematAccountRow {

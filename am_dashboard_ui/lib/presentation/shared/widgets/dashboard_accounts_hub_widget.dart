@@ -129,10 +129,14 @@ class _DashboardUsersHubWidgetState
           final directoryDemat = demat
               .where((a) => (a.accountType ?? '').toLowerCase() != 'mf')
               .toList();
-          // Prefer CAS directory for Demat/MF lists (full account rows).
-          final mfRows = directoryMf.isNotEmpty ? directoryMf : casMf;
-          final dematOnly =
-              directoryDemat.isNotEmpty ? directoryDemat : casDemat;
+          // Prefer CAS directory for Demat/MF lists (full account rows), lifting
+          // zero/missing directory balances from uniquely matched books.
+          final mfRows = directoryMf.isNotEmpty
+              ? liftDirectoryAccountValues(directoryMf, personaBooks)
+              : casMf;
+          final dematOnly = directoryDemat.isNotEmpty
+              ? liftDirectoryAccountValues(directoryDemat, personaBooks)
+              : casDemat;
           final portfolios = _filteredPortfolios(hub, familyMemberId);
           final isFamily = _primary == _UsersPrimaryTab.family;
           final isOverview = _primary == _UsersPrimaryTab.overview;
@@ -301,6 +305,7 @@ class _DashboardUsersHubWidgetState
           valueLabel: personaNps.totalValue != null
               ? currency.format(personaNps.totalValue)
               : '—',
+          numericValue: personaNps.totalValue,
           weightLabel: _pctOfScope(personaNps.totalValue, scopeTotal),
           letter: 'N',
           tintSeed: 'nps',
@@ -321,6 +326,7 @@ class _DashboardUsersHubWidgetState
           valueLabel: a.holdingValue != null
               ? currency.format(a.holdingValue)
               : '—',
+          numericValue: a.holdingValue,
           weightLabel: _pctOfScope(a.holdingValue, scopeTotal),
           letter: _letterOf(a.dpName ?? a.mappedBroker ?? a.accountNo),
           tintSeed: a.mappedBroker ?? a.dpName ?? a.accountNo,
@@ -342,34 +348,50 @@ class _DashboardUsersHubWidgetState
           valueLabel: a.holdingValue != null
               ? currency.format(a.holdingValue)
               : '—',
+          numericValue: a.holdingValue,
           weightLabel: _pctOfScope(a.holdingValue, scopeTotal),
           letter: _letterOf(a.amcName ?? a.folio ?? 'M'),
           tintSeed: a.amcName ?? a.folio ?? 'mf',
           searchBlob: '${a.folio} ${a.amcName} ${a.mappedBroker} mf mutual',
         ),
       for (final p in portfolios)
-        _MappedItem(
-          kind: _MappedKind.broker,
-          title: p.displayName?.trim().isNotEmpty == true
-              ? p.displayName!.trim()
-              : (p.brokerType ?? p.portfolioId ?? 'Broker'),
-          typeLabel: 'Broker',
-          meta: [
-            if (p.brokerType != null && p.brokerType!.isNotEmpty) p.brokerType!,
-            if (p.dematBoid != null && p.dematBoid!.isNotEmpty)
-              'BOID ${p.dematBoid}',
-          ].join(' · '),
-          status: 'Active',
-          valueLabel: p.current != null ? currency.format(p.current) : '—',
-          weightLabel: _pctOfScope(p.current, scopeTotal),
-          letter: _letterOf(p.displayName ?? p.brokerType ?? 'B'),
-          tintSeed: p.brokerType ?? p.displayName ?? 'broker',
-          searchBlob:
-              '${p.displayName} ${p.brokerType} ${p.dematBoid} ${p.portfolioId} broker',
-          portfolio: p,
-        ),
+        if (!dematOnly.any((a) => directoryMatchesBook(a, p)))
+          _MappedItem(
+            kind: _MappedKind.broker,
+            title: p.displayName?.trim().isNotEmpty == true
+                ? p.displayName!.trim()
+                : (p.brokerType ?? p.portfolioId ?? 'Broker'),
+            typeLabel: 'Broker',
+            meta: [
+              if (p.brokerType != null && p.brokerType!.isNotEmpty) p.brokerType!,
+              if (p.dematBoid != null && p.dematBoid!.isNotEmpty)
+                'BOID ${p.dematBoid}',
+            ].join(' · '),
+            status: 'Active',
+            valueLabel: p.current != null ? currency.format(p.current) : '—',
+            numericValue: p.current,
+            weightLabel: _pctOfScope(p.current, scopeTotal),
+            letter: _letterOf(p.displayName ?? p.brokerType ?? 'B'),
+            tintSeed: p.brokerType ?? p.displayName ?? 'broker',
+            searchBlob:
+                '${p.displayName} ${p.brokerType} ${p.dematBoid} ${p.portfolioId} broker',
+            portfolio: p,
+          ),
     ];
-    return items;
+    // Show funded accounts first (descending value) with stable tie-breaking so
+    // zero-balance demats do not hide active holdings above the fold.
+    double? finiteOrNull(double? v) => (v != null && v.isFinite) ? v : null;
+    final indexed = items.asMap().entries.toList()
+      ..sort((a, b) {
+        final av = finiteOrNull(a.value.numericValue);
+        final bv = finiteOrNull(b.value.numericValue);
+        if (av == null && bv == null) return a.key.compareTo(b.key);
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        final cmp = bv.compareTo(av);
+        return cmp != 0 ? cmp : a.key.compareTo(b.key);
+      });
+    return [for (final e in indexed) e.value];
   }
 
   String _letterOf(String raw) {
@@ -1012,6 +1034,7 @@ class _MappedItem {
     required this.letter,
     required this.tintSeed,
     required this.searchBlob,
+    this.numericValue,
     this.weightLabel,
     this.portfolio,
   });
@@ -1022,6 +1045,7 @@ class _MappedItem {
   final String meta;
   final String status;
   final String valueLabel;
+  final double? numericValue;
   final String? weightLabel;
   final String letter;
   final String tintSeed;

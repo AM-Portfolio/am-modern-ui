@@ -733,12 +733,47 @@ Future<RecentActivityResponse> recentActivity(
 }) async {
   final repository = await ref.watch(dashboardRepositoryProvider.future);
   try {
-    return await repository.getRecentActivity(
+    final response = await repository.getRecentActivity(
       userId,
       page: page,
       size: size,
       sortBy: sortBy,
     );
+    if (ref.mounted) {
+      final pendingNavSymbols = <String>{};
+      final schemeIsin = RegExp(r'^INF[A-Z0-9]{9}$');
+      for (final item in response.items) {
+        final symbol = item.symbol;
+        if (item.currentPrice == null &&
+            symbol != null &&
+            schemeIsin.hasMatch(symbol)) {
+          pendingNavSymbols.add(symbol);
+        }
+      }
+      if (pendingNavSymbols.isNotEmpty) {
+        final subscription = repository
+            .watchActivity()
+            .where((items) => items.any(
+                  (item) => item.currentPrice != null &&
+                      pendingNavSymbols.contains(item.symbol),
+                ))
+            .take(1)
+            .listen(
+              (_) {
+                if (ref.mounted) ref.invalidateSelf();
+              },
+              onError: (Object error, StackTrace stack) {
+                AppLogger.warning(
+                  'Recent Activity price refresh unavailable',
+                  error: error,
+                );
+              },
+            );
+        ref.onDispose(() => unawaited(subscription.cancel()));
+        _attachDashboardStreaming(ref, userId);
+      }
+    }
+    return response;
   } catch (e) {
     AppLogger.warning('Failed to get recent activity from analysis service', error: e);
     return const RecentActivityResponse(items: [], totalItems: 0, totalPages: 0);

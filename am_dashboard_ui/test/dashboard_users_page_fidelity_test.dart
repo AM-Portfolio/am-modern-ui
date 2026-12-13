@@ -305,4 +305,59 @@ void main() {
     expect(find.byTooltip('Edit'), findsWidgets);
     expect(find.byTooltip('Delete'), findsWidgets);
   });
+
+  testWidgets('Overview sorts funded accounts above zero-balance demat rows',
+      (tester) async {
+    const hubZerosFirst = AccountsHub(
+      identity: AccountsIdentity(name: 'You'),
+      stats: AccountsStats(
+        householdTotalValue: 2500000,
+        primaryTotalValue: 2500000,
+      ),
+      dematAccounts: [
+        DematAccountRow(
+          accountNo: '12010900',
+          accountType: 'demat',
+          dpName: 'MOTILAL OSWAL ZERO',
+          boid: '12010900',
+          holdingValue: 0,
+          status: 'Active',
+        ),
+        DematAccountRow(
+          accountNo: '12083400',
+          accountType: 'demat',
+          dpName: 'RAISE SECURITIES DHAN',
+          boid: '12083400',
+          mappedBroker: 'DHAN',
+          holdingValue: 2500000,
+          status: 'Active',
+        ),
+      ],
+    );
+
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(1400, 1000)),
+        child: ProviderScope(
+          overrides: [
+            accountsHubProvider('u2').overrideWith((ref) async => hubZerosFirst),
+          ],
+          child: MaterialApp(
+            theme: _theme(),
+            home: const Scaffold(body: DashboardUsersPage(userId: 'u2')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dhanY = tester.getTopLeft(find.text('RAISE SECURITIES DHAN')).dy;
+    final motilalY = tester.getTopLeft(find.text('MOTILAL OSWAL ZERO')).dy;
+    expect(dhanY, lessThan(motilalY));
+  });
 }
