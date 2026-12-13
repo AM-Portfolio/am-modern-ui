@@ -23,11 +23,12 @@ WORKDIR /app/am_auth_app
 RUN flutter pub get
 
 COPY am_auth_app/ .
-RUN flutter build web --release --no-wasm-dry-run --no-web-resources-cdn --no-tree-shake-icons
+RUN flutter build web --release --base-href /auth-ui/ --no-wasm-dry-run --no-web-resources-cdn --no-tree-shake-icons
 
 FROM nginx:alpine
 
-COPY --from=build-env /app/am_auth_app/build/web /usr/share/nginx/html
+COPY --from=build-env /app/am_auth_app/build/web /usr/share/nginx/html/auth-ui
+COPY --from=build-env /app/am_auth_app/build/web/index.html /usr/share/nginx/html/index.html
 COPY am_auth_app/nginx-docker.conf /etc/nginx/nginx-docker.conf
 COPY am_auth_app/nginx.profiles/ /etc/nginx/profiles/
 COPY am_auth_app/docker-entrypoint.sh /docker-entrypoint.sh
