@@ -9,6 +9,7 @@ WORKDIR /app
 COPY am_common/ ./am_common/
 COPY am_design_system/ ./am_design_system/
 COPY am_library/ ./am_library/
+COPY am_analysis/ ./am_analysis/
 COPY am_auth_ui/ ./am_auth_ui/
 
 RUN for d in am_common am_design_system am_auth_ui; do \
