@@ -2,11 +2,31 @@ import 'dart:async';
 
 import 'package:am_auth_ui/am_auth_ui.dart';
 import 'package:am_common/am_common.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
+
+Future<void> _loadPortalRedirectsFromConfig() async {
+  if (!kIsWeb) return;
+  try {
+    final resp = await Dio().get<Map<String, dynamic>>('/config.json');
+    final data = resp.data;
+    if (data == null) return;
+    final prefixes = (data['allowedPortalPrefixes'] as List?)
+        ?.whereType<String>()
+        .toList();
+    final origins = (data['allowedPortalOrigins'] as List?)
+        ?.whereType<String>()
+        .toList();
+    AuthRedirect.configureRuntime(
+      portalPrefixes: prefixes,
+      portalOrigins: origins,
+    );
+  } catch (_) {}
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +35,7 @@ Future<void> main() async {
   }
 
   await ConfigService.initialize();
+  await _loadPortalRedirectsFromConfig();
   final authCubit = AuthProviders.createAuthCubit();
   unawaited(authCubit.checkAuthStatus());
 

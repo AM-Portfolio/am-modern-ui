@@ -16,5 +16,7 @@ data:
         "enabled": {{ .Values.appConfig.growthbook.enabled | default false }},
         "apiHost": {{ .Values.appConfig.growthbook.apiHost | default "https://api.growthbook.asrax.in" | quote }},
         "clientKey": {{ .Values.appConfig.growthbook.clientKey | default "" | quote }}
-      }
+      },
+      "allowedPortalPrefixes": {{ .Values.appConfig.allowedPortalPrefixes | default (list "/qa/ui" "/mkt-portal" "/corp") | toJson }},
+      "allowedPortalOrigins": {{ .Values.appConfig.allowedPortalOrigins | default (list) | toJson }}
     }

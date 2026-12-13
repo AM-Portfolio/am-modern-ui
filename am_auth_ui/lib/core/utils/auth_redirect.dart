@@ -32,17 +32,43 @@ class AuthRedirect {
     defaultValue: 'https://corp-dev.asrax.in,https://corp.asrax.in',
   );
 
-  static List<String> get _allowedPortalPrefixes => _allowedPortalPrefixesEnv
-      .split(',')
-      .map((s) => s.trim().replaceAll(RegExp(r'/$'), ''))
-      .where((s) => s.isNotEmpty)
-      .toList();
+  static List<String>? _runtimePortalPrefixes;
+  static Set<String>? _runtimePortalOrigins;
 
-  static Set<String> get _allowedPortalOrigins => _allowedPortalOriginsEnv
-      .split(',')
-      .map((s) => s.trim().toLowerCase().replaceAll(RegExp(r'/$'), ''))
-      .where((s) => s.isNotEmpty)
-      .toSet();
+  /// Configure allowed portal prefixes/origins at runtime (e.g. from /config.json).
+  static void configureRuntime({
+    List<String>? portalPrefixes,
+    List<String>? portalOrigins,
+  }) {
+    if (portalPrefixes != null) {
+      _runtimePortalPrefixes = portalPrefixes
+          .map((s) => s.trim().replaceAll(RegExp(r'/$'), ''))
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    if (portalOrigins != null) {
+      _runtimePortalOrigins = portalOrigins
+          .map((s) => s.trim().toLowerCase().replaceAll(RegExp(r'/$'), ''))
+          .where((s) => s.isNotEmpty)
+          .toSet();
+    }
+  }
+
+  static List<String> get _allowedPortalPrefixes =>
+      _runtimePortalPrefixes ??
+      _allowedPortalPrefixesEnv
+          .split(',')
+          .map((s) => s.trim().replaceAll(RegExp(r'/$'), ''))
+          .where((s) => s.isNotEmpty)
+          .toList();
+
+  static Set<String> get _allowedPortalOrigins =>
+      _runtimePortalOrigins ??
+      _allowedPortalOriginsEnv
+          .split(',')
+          .map((s) => s.trim().toLowerCase().replaceAll(RegExp(r'/$'), ''))
+          .where((s) => s.isNotEmpty)
+          .toSet();
 
   static String _originOf(Uri uri) {
     final portPart = uri.hasPort ? ':${uri.port}' : '';
@@ -52,7 +78,9 @@ class AuthRedirect {
   static bool isAllowedPortalOrigin(Uri uri) =>
       uri.hasScheme &&
       (uri.scheme == 'https' || uri.scheme == 'http') &&
-      _allowedPortalOrigins.contains(_originOf(uri));
+      (_allowedPortalOrigins.contains(_originOf(uri)) ||
+          (uri.scheme == 'https' &&
+              uri.host.toLowerCase().endsWith('.asrax.in')));
 
   /// Validates and normalizes a redirect target from the login `redirect` param.
   ///
