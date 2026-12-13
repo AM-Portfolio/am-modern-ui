@@ -39,8 +39,12 @@ Future<void> main() async {
   final authCubit = AuthProviders.createAuthCubit();
   unawaited(authCubit.checkAuthStatus());
 
+  final initialLoc = kIsWeb
+      ? '${Uri.base.path.isEmpty ? '/login' : Uri.base.path}${Uri.base.hasQuery ? '?${Uri.base.query}' : ''}'
+      : '/login';
+
   final router = GoRouter(
-    initialLocation: '/login',
+    initialLocation: initialLoc,
     overridePlatformDefaultLocation: kIsWeb,
     routes: [
       GoRoute(
