@@ -24,6 +24,7 @@ void main() {
     test('returns null when inputs missing', () {
       expect(formatAvgPriceAtQty(null, 5), isNull);
       expect(formatAvgPriceAtQty(100, null), isNull);
+      expect(formatAvgPriceAtQty(0, 5), isNull);
     });
   });
 
@@ -51,6 +52,21 @@ void main() {
         quantity: 5,
       );
       expect(resolveTotalInvested(item), closeTo(28331.3, 0.01));
+    });
+
+    test('treats zero cost as unknown and displays market value', () {
+      final item = ActivityItem(
+        id: '1',
+        type: 'HOLDING',
+        title: 'FUND',
+        timestamp: _ts,
+        quantity: 5,
+        avgBuyingPrice: 0,
+        investmentValue: 0,
+        currentValue: 11055.21,
+      );
+      expect(resolveTotalInvested(item), isNull);
+      expect(formatActivityValue(item), contains('11,055.21'));
     });
   });
 
@@ -180,6 +196,8 @@ void main() {
         dayChange: -4.66,
         dayChangePercent: -0.06,
         status: 'LOSS',
+        currentValue: 11055.21,
+        investmentValue: 0,
       );
 
       await tester.pumpWidget(
@@ -194,6 +212,9 @@ void main() {
       expect(find.text('-0.06% today'), findsOneWidget);
       expect(find.textContaining('Today'), findsOneWidget);
       expect(find.text('LOSS'), findsOneWidget);
+      expect(find.text('Value'), findsOneWidget);
+      expect(find.textContaining('11,055.21'), findsOneWidget);
+      expect(find.text('Invested'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
