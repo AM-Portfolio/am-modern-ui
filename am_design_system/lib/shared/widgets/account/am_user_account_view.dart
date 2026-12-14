@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'developer_connect_section.dart';
+
 /// User identity summary rendered by [AmUserAccountView].
 class AmUserAccountProfile {
   const AmUserAccountProfile({
@@ -42,21 +44,29 @@ class AmUserAccountView extends StatefulWidget {
     this.profile,
     this.loadProfile,
     this.onThemeChanged,
+    this.themeMode = ThemeMode.system,
     this.onSignOut,
     this.showScaffold = false,
     this.trailingActions = const [],
     this.extraSections = const [],
     this.initialSectionId,
+    this.mcpUrl,
   });
 
   final AmUserAccountProfile? profile;
   final Future<AmUserAccountProfile> Function()? loadProfile;
   final ValueChanged<ThemeMode>? onThemeChanged;
+
+  /// Theme currently applied by the host app.
+  final ThemeMode themeMode;
   final VoidCallback? onSignOut;
   final bool showScaffold;
   final List<Widget> trailingActions;
   final List<AmAccountSection> extraSections;
   final String? initialSectionId;
+
+  /// MCP server address shown under Developer; null where there is none.
+  final String? mcpUrl;
 
   @override
   State<AmUserAccountView> createState() => _AmUserAccountViewState();
@@ -121,7 +131,10 @@ class _AmUserAccountViewState extends State<AmUserAccountView> {
         label: 'Theme',
         icon: Icons.palette_outlined,
         selectedIcon: Icons.palette,
-        builder: (_) => _ThemeTab(onThemeChanged: widget.onThemeChanged),
+        builder: (_) => _ThemeTab(
+          themeMode: widget.themeMode,
+          onThemeChanged: widget.onThemeChanged,
+        ),
       ),
       AmAccountSection(
         id: 'security',
@@ -132,14 +145,11 @@ class _AmUserAccountViewState extends State<AmUserAccountView> {
       ),
       AmAccountSection(
         id: 'apps',
-        label: 'Apps & MCP',
+        label: 'Developer',
         icon: Icons.extension_outlined,
         selectedIcon: Icons.extension,
-        builder: (_) => const _InfoTab(
-          icon: Icons.hub_outlined,
-          title: 'Connected Apps & MCP Connectors',
-          subtitle:
-              'Expose your account as a custom MCP server connector for LLMs (Claude, ChatGPT, Cursor) and manage API tokens.',
+        builder: (_) => SingleChildScrollView(
+          child: DeveloperConnectSection(mcpUrl: widget.mcpUrl),
         ),
       ),
       AmAccountSection(
@@ -307,8 +317,9 @@ class _ProfileTab extends StatelessWidget {
 }
 
 class _ThemeTab extends StatefulWidget {
-  const _ThemeTab({this.onThemeChanged});
+  const _ThemeTab({required this.themeMode, this.onThemeChanged});
 
+  final ThemeMode themeMode;
   final ValueChanged<ThemeMode>? onThemeChanged;
 
   @override
@@ -316,7 +327,7 @@ class _ThemeTab extends StatefulWidget {
 }
 
 class _ThemeTabState extends State<_ThemeTab> {
-  ThemeMode _mode = ThemeMode.system;
+  late ThemeMode _mode = widget.themeMode;
 
   @override
   Widget build(BuildContext context) {

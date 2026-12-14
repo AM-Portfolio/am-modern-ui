@@ -1,4 +1,6 @@
 import 'package:am_auth_ui/am_auth_ui.dart';
+import 'package:am_common/core/config/env_domains.dart';
+import 'package:am_common/features/notifications/presentation/notification_bell.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -73,12 +75,22 @@ class AccountShell extends StatelessWidget {
 
         return AmUserAccountView(
           showScaffold: true,
+          mcpUrl: EnvDomains.mcpUrl,
           profile: AmUserAccountProfile(
             userId: state.user.id,
             email: state.user.email,
           ),
           onSignOut: () => context.read<AuthCubit>().logout(),
+          themeMode: context.watch<ThemeCubit>().state.themeMode,
+          onThemeChanged: (mode) => context.read<ThemeCubit>().setTheme(
+                switch (mode) {
+                  ThemeMode.system => AppThemeMode.system,
+                  ThemeMode.light => AppThemeMode.light,
+                  ThemeMode.dark => AppThemeMode.dark,
+                },
+              ),
           trailingActions: [
+            NotificationBell(userId: state.user.id),
             if (_safeRedirect != null)
               TextButton.icon(
                 onPressed: _backToPortal,

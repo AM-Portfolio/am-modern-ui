@@ -786,6 +786,15 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
           ],
         ),
 
+        const SizedBox(height: AppSpacing.xl),
+        _buildSectionHeader(context, 'Developer', isDark),
+        const SizedBox(height: AppSpacing.md),
+        _buildGlassSection(
+          context,
+          isDark,
+          children: [DeveloperConnectSection(mcpUrl: EnvDomains.mcpUrl)],
+        ),
+
         // Preferences: available across mobile web, mobile native, and desktop.
         const SizedBox(height: AppSpacing.xl),
         _buildSectionHeader(context, 'Preferences', isDark),
