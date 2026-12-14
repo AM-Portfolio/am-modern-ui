@@ -12,18 +12,32 @@ String formatActivityDate(DateTime timestamp) {
 
 /// Average buy price @ quantity — no currency symbol.
 String? formatAvgPriceAtQty(double? avgPrice, double? quantity) {
-  if (avgPrice == null || quantity == null) return null;
+  if (avgPrice == null || avgPrice <= 0 || quantity == null || quantity <= 0) {
+    return null;
+  }
   final priceFmt = NumberFormat('#,##0.00', 'en_IN');
   final qtyFmt = NumberFormat('#,##0', 'en_IN');
   return '${priceFmt.format(avgPrice)} @ ${qtyFmt.format(quantity)}';
 }
 
 double? resolveTotalInvested(ActivityItem item) {
-  if (item.investmentValue != null) return item.investmentValue;
-  if (item.avgBuyingPrice != null && item.quantity != null) {
+  if (item.investmentValue != null && item.investmentValue! > 0) {
+    return item.investmentValue;
+  }
+  if (item.avgBuyingPrice != null && item.avgBuyingPrice! > 0 &&
+      item.quantity != null && item.quantity! > 0) {
     return item.avgBuyingPrice! * item.quantity!;
   }
   return null;
+}
+
+/// The mobile card's Value matches the desktop Amount column.
+String formatActivityValue(ActivityItem item) {
+  final currentValue = item.currentValue;
+  if (currentValue != null && currentValue > 0) {
+    return formatCurrencyInr(currentValue);
+  }
+  return formatCurrencyInr(resolveTotalInvested(item));
 }
 
 ActivityStatus resolveStatus(ActivityItem item) {
@@ -32,7 +46,7 @@ ActivityStatus resolveStatus(ActivityItem item) {
   if (raw == 'LOSS') return ActivityStatus.loss;
   if (raw == 'NEUTRAL') return ActivityStatus.neutral;
 
-  final pct = item.profitLossPercent;
+  final pct = activityChangePercent(item);
   if (pct == null) return ActivityStatus.neutral;
   if (pct > 0) return ActivityStatus.win;
   if (pct < 0) return ActivityStatus.loss;
@@ -58,6 +72,25 @@ String formatReturnPercent(double? pct) {
   if (pct == null) return '—';
   final sign = pct > 0 ? '+' : '';
   return '$sign${pct.toStringAsFixed(2)}%';
+}
+
+double? activityChangePercent(ActivityItem item) =>
+    item.profitLossPercent ?? item.dayChangePercent;
+
+String formatActivityPercent(ActivityItem item) {
+  final pct = activityChangePercent(item);
+  if (pct == null) return '—';
+  final value = formatReturnPercent(pct);
+  return item.profitLossPercent == null ? '$value today' : value;
+}
+
+String formatActivityPnlLine(ActivityItem item) {
+  if (item.profitLoss != null) return formatPnlLine(item.profitLoss);
+  if (item.dayChange != null) {
+    final fmt = NumberFormat.currency(symbol: '₹', decimalDigits: 2, locale: 'en_IN');
+    return 'Today ${fmt.format(item.dayChange)}';
+  }
+  return formatPnlLine(null);
 }
 
 String formatCurrencyInr(double? value) {

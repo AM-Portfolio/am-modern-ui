@@ -256,6 +256,7 @@ class DashboardRepository {
     int page = 0,
     int size = 10,
     String sortBy = 'TIMESTAMP',
+    String? status,
   }) async {
     try {
       return await _apiClient.get(
@@ -264,6 +265,7 @@ class DashboardRepository {
           'page': page.toString(),
           'size': size.toString(),
           'sortBy': sortBy,
+            if (status != null) 'status': status,
         },
         parser: (data) => _parseRecentActivity(data),
       );

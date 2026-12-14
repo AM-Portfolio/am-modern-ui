@@ -8,6 +8,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Win and Loss use separate server-filtered requests', () async {
+    final repository = _ActivityRepository();
+    final container = ProviderContainer(
+      overrides: [
+        dashboardRepositoryProvider.overrideWith((ref) async => repository),
+        dashboardStreamingSessionProvider(
+          'fixture',
+        ).overrideWith((ref) async {}),
+      ],
+    );
+    addTearDown(repository.updates.close);
+    addTearDown(container.dispose);
+
+    final wins = await container.read(
+      recentActivityProvider('fixture', status: 'WIN').future,
+    );
+    final losses = await container.read(
+      recentActivityProvider('fixture', status: 'LOSS').future,
+    );
+    expect(repository.statuses, ['WIN', 'LOSS']);
+    expect(wins.items.single.status, 'WIN');
+    expect(losses.items.single.status, 'LOSS');
+  });
+
   test('new NAV refreshes the same Recent Activity page', () async {
     final repository = _ActivityRepository();
     final container = ProviderContainer(
@@ -57,6 +81,7 @@ ActivityItem _row(String symbol, double? price) => ActivityItem(
 class _ActivityRepository implements DashboardRepository {
   final updates = StreamController<List<ActivityItem>>.broadcast();
   final requests = <(int, int)>[];
+  final statuses = <String?>[];
   double? price;
 
   @override
@@ -65,8 +90,17 @@ class _ActivityRepository implements DashboardRepository {
     int page = 0,
     int size = 10,
     String sortBy = 'TIMESTAMP',
+    String? status,
   }) async {
     requests.add((page, size));
+    statuses.add(status);
+    if (status != null) {
+      return RecentActivityResponse(
+        items: [_row('FILTERED', 100).copyWith(status: status)],
+        totalItems: 1,
+        totalPages: 1,
+      );
+    }
     return RecentActivityResponse(items: [_row('INF123456789', price)]);
   }
 
