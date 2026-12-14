@@ -23,6 +23,8 @@ abstract class ActivityItem with _$ActivityItem {
     double? currentValue,
     double? profitLoss,
     double? profitLossPercent,
+    double? dayChange,
+    double? dayChangePercent,
     String? status, // WIN, LOSS, NEUTRAL
   }) = _ActivityItem;
 
