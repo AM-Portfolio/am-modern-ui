@@ -32,7 +32,7 @@ ActivityStatus resolveStatus(ActivityItem item) {
   if (raw == 'LOSS') return ActivityStatus.loss;
   if (raw == 'NEUTRAL') return ActivityStatus.neutral;
 
-  final pct = item.profitLossPercent;
+  final pct = activityChangePercent(item);
   if (pct == null) return ActivityStatus.neutral;
   if (pct > 0) return ActivityStatus.win;
   if (pct < 0) return ActivityStatus.loss;
@@ -58,6 +58,25 @@ String formatReturnPercent(double? pct) {
   if (pct == null) return '—';
   final sign = pct > 0 ? '+' : '';
   return '$sign${pct.toStringAsFixed(2)}%';
+}
+
+double? activityChangePercent(ActivityItem item) =>
+    item.profitLossPercent ?? item.dayChangePercent;
+
+String formatActivityPercent(ActivityItem item) {
+  final pct = activityChangePercent(item);
+  if (pct == null) return '—';
+  final value = formatReturnPercent(pct);
+  return item.profitLossPercent == null ? '$value today' : value;
+}
+
+String formatActivityPnlLine(ActivityItem item) {
+  if (item.profitLoss != null) return formatPnlLine(item.profitLoss);
+  if (item.dayChange != null) {
+    final fmt = NumberFormat.currency(symbol: '₹', decimalDigits: 2, locale: 'en_IN');
+    return 'Today ${fmt.format(item.dayChange)}';
+  }
+  return formatPnlLine(null);
 }
 
 String formatCurrencyInr(double? value) {

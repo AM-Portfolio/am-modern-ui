@@ -124,22 +124,22 @@ class RecentActivityMobileCard extends StatelessWidget {
                 color: colors.divider.withValues(alpha: 0.5),
               ),
               SizedBox(
-                width: 72,
+                width: 92,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      formatReturnPercent(item.profitLossPercent),
+                      formatActivityPercent(item),
                       style: context.text.label().copyWith(
                             fontWeight: FontWeight.w700,
                             color: accent,
                           ),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: AppSpacing.xxs),
                     Text(
-                      formatPnlLine(item.profitLoss),
+                      formatActivityPnlLine(item),
                       style: context.text.caption().copyWith(
                             color: onSurfaceVariant,
                             fontSize: AppTypeScale.xs,
