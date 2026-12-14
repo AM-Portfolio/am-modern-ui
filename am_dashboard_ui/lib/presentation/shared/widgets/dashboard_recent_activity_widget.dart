@@ -2,6 +2,7 @@ import 'package:am_dashboard_ui/domain/models/activity_item.dart';
 import 'package:am_dashboard_ui/domain/models/recent_activity_response.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/shared/widgets/activity_status_filter.dart';
+import 'package:am_dashboard_ui/presentation/shared/widgets/recent_activity_formatters.dart';
 import 'package:am_dashboard_ui/presentation/shared/widgets/recent_activity_mobile_section.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
@@ -372,7 +373,7 @@ class _DashboardRecentActivityWidgetState
                       : context.colors.actionPrimaryBg.withValues(alpha: 0.05),
                   emptyMessage: _activeFilter == ActivityStatusFilter.all
                       ? 'No recent activity'
-                      : 'No ${_activeFilter.name} positions with known P&L',
+                      : 'No ${_activeFilter.name} positions with available change',
                   columns: [
                     SortableColumn<ActivityItem>(
                       title: 'Symbol',
@@ -425,18 +426,18 @@ class _DashboardRecentActivityWidgetState
                       ),
                     ),
                     SortableColumn<ActivityItem>(
-                      title: 'P&L %',
+                      title: 'Change %',
                       flex: 2,
                       textAlign: TextAlign.end,
-                      sortBy: (item) => item.profitLossPercent ?? 0,
+                      sortBy: (item) => activityChangePercent(item) ?? 0,
                       builder: (item) {
-                        final pct = item.profitLossPercent;
+                        final pct = activityChangePercent(item);
                         if (pct == null) {
                           return const Text('—', textAlign: TextAlign.right);
                         }
                         final positive = pct >= 0;
                         return Text(
-                          '${positive ? '+' : ''}${pct.toStringAsFixed(2)}%',
+                          formatActivityPercent(item),
                           textAlign: TextAlign.right,
                           style: rowStyle.copyWith(
                             fontWeight: FontWeight.w600,
