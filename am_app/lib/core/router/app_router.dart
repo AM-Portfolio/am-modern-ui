@@ -690,6 +690,10 @@ GoRouter createAppRouter({
             redirect: (context, state) => AppRoutes.profile,
           ),
           GoRoute(
+            path: '/account',
+            redirect: (context, state) => AppRoutes.profile,
+          ),
+          GoRoute(
             path: AppRoutes.profile,
             builder: (context, state) {
               final highlightSubscription =
