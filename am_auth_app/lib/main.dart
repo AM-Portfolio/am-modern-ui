@@ -10,6 +10,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 
+import 'account/account_shell.dart';
+import 'oauth/oauth_consent_page.dart';
+
 Future<void> _loadPortalRedirectsFromConfig() async {
   if (!kIsWeb) return;
   try {
@@ -76,6 +79,24 @@ Future<void> main() async {
         builder: (context, state) => VerifyEmailPage(
           token: state.uri.queryParameters['token'],
           code: state.uri.queryParameters['c'],
+        ),
+      ),
+      GoRoute(
+        path: '/account',
+        builder: (context, state) => AccountShell(
+          redirectUrl: state.uri.queryParameters['redirect'],
+        ),
+      ),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => AccountShell(
+          redirectUrl: state.uri.queryParameters['redirect'],
+        ),
+      ),
+      GoRoute(
+        path: '/oauth/consent',
+        builder: (context, state) => OAuthConsentPage(
+          consentToken: state.uri.queryParameters['consent_token'],
         ),
       ),
     ],

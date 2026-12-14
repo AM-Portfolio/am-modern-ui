@@ -78,6 +78,7 @@ class AuthRedirect {
   static bool isAllowedPortalOrigin(Uri uri) =>
       uri.hasScheme &&
       (uri.scheme == 'https' || uri.scheme == 'http') &&
+      !uri.path.startsWith('/app') &&
       (_allowedPortalOrigins.contains(_originOf(uri)) ||
           (uri.scheme == 'https' &&
               uri.host.toLowerCase().endsWith('.asrax.in')));
@@ -138,7 +139,12 @@ class AuthRedirect {
   }
 
   static bool _isAllowedTargetPath(String path) =>
-      path.startsWith('/app') || _isPortalPath(path);
+      path.startsWith('/app') ||
+      path == '/account' ||
+      path.startsWith('/account/') ||
+      path == '/profile' ||
+      path.startsWith('/profile/') ||
+      _isPortalPath(path);
 
   static bool _isPortalPath(String path) {
     for (final prefix in _allowedPortalPrefixes) {

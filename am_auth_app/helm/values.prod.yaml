@@ -59,3 +59,11 @@ ingress:
           pathType: Prefix
         - path: /verify-email
           pathType: Prefix
+        - path: /auth-ui
+          pathType: Prefix
+        - path: /oauth/consent
+          pathType: Prefix
+        - path: /account
+          pathType: Prefix
+        - path: /profile
+          pathType: Prefix

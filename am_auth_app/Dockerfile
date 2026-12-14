@@ -23,7 +23,7 @@ WORKDIR /app/am_auth_app
 RUN flutter pub get
 
 COPY am_auth_app/ .
-RUN flutter build web --release --base-href /auth-ui/ --no-wasm-dry-run --no-web-resources-cdn --no-tree-shake-icons
+RUN flutter build web --release --base-href /auth-ui/ --pwa-strategy=none --no-wasm-dry-run --no-web-resources-cdn --no-tree-shake-icons
 
 FROM nginx:alpine
 
