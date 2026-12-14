@@ -9,6 +9,7 @@ import '../models/auth_tokens_model.dart';
 import '../models/user_model.dart';
 import '../models/web_otp_models.dart';
 import 'auth_data_source.dart';
+import 'error_summary.dart';
 
 /// Real API implementation of authentication data source for am-identity service
 class IdentityAuthRemoteDataSource implements AuthDataSource {
@@ -116,7 +117,7 @@ class IdentityAuthRemoteDataSource implements AuthDataSource {
           }
           return msg;
         }
-        return detail.first.toString();
+        return errorSummary(data);
       } else if (detail is Map) {
         return detail['error_description']?.toString() ??
             detail['message']?.toString() ??
@@ -197,7 +198,7 @@ class IdentityAuthRemoteDataSource implements AuthDataSource {
         );
       }
     } on DioException catch (e) {
-      AppLogger.error('Identity Login API Error: ${e.response?.data}');
+      AppLogger.error('Identity Login API Error (${e.response?.statusCode}): ${errorSummary(e.response?.data)}');
       if (e.type == DioExceptionType.connectionError ||
           e.type == DioExceptionType.connectionTimeout) {
         throw NetworkException(AuthConstants.networkError);
@@ -256,7 +257,7 @@ class IdentityAuthRemoteDataSource implements AuthDataSource {
         );
       }
     } on DioException catch (e) {
-      AppLogger.error('Identity Google Login API Error: ${e.response?.data}');
+      AppLogger.error('Identity Google Login API Error (${e.response?.statusCode}): ${errorSummary(e.response?.data)}');
       if (e.type == DioExceptionType.connectionError ||
           e.type == DioExceptionType.connectionTimeout) {
         throw NetworkException(AuthConstants.networkError);
@@ -368,7 +369,7 @@ class IdentityAuthRemoteDataSource implements AuthDataSource {
         );
       }
     } on DioException catch (e) {
-      AppLogger.error('Identity Registration API Error: ${e.response?.data}');
+      AppLogger.error('Identity Registration API Error (${e.response?.statusCode}): ${errorSummary(e.response?.data)}');
       if (e.type == DioExceptionType.connectionError ||
           e.type == DioExceptionType.connectionTimeout) {
         throw NetworkException(AuthConstants.networkError);
@@ -464,7 +465,7 @@ class IdentityAuthRemoteDataSource implements AuthDataSource {
       );
     } on DioException catch (e) {
       AppLogger.error(
-          'Identity Verify Email Confirm Error: ${e.response?.data}');
+          'Identity Verify Email Confirm Error: ${errorSummary(e.response?.data)}');
       if (e.type == DioExceptionType.connectionError ||
           e.type == DioExceptionType.connectionTimeout) {
         throw NetworkException(AuthConstants.networkError);
@@ -557,7 +558,7 @@ class IdentityAuthRemoteDataSource implements AuthDataSource {
         );
       }
     } on DioException catch (e) {
-      AppLogger.error('Identity $action API Error: ${e.response?.data}');
+      AppLogger.error('Identity $action API Error (${e.response?.statusCode}): ${errorSummary(e.response?.data)}');
       if (e.type == DioExceptionType.connectionError ||
           e.type == DioExceptionType.connectionTimeout) {
         throw NetworkException(AuthConstants.networkError);
@@ -595,7 +596,7 @@ class IdentityAuthRemoteDataSource implements AuthDataSource {
       }
     } on DioException catch (e) {
       AppLogger.error(
-          'Identity Request account deletion API Error: ${e.response?.data}');
+          'Identity Request account deletion API Error (${e.response?.statusCode}): ${errorSummary(e.response?.data)}');
       if (e.type == DioExceptionType.connectionError ||
           e.type == DioExceptionType.connectionTimeout) {
         throw NetworkException(AuthConstants.networkError);
@@ -605,7 +606,7 @@ class IdentityAuthRemoteDataSource implements AuthDataSource {
       if (body is Map) {
         final detail = body['detail'];
         if (detail != null) {
-          errorMessage = detail.toString();
+          errorMessage = errorSummary(body);
         }
       }
       throw ServerException(

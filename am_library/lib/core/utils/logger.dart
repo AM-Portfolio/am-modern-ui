@@ -68,8 +68,9 @@ class AppLogger {
 
   static void apiRequest(String method, String url, {String? tag, Map<String, dynamic>? headers, dynamic body}) {
     am_ui.CommonLogger.info('API Req: $method $url', tag: tag ?? 'API');
-    if (headers != null) am_ui.CommonLogger.debug('Headers: $headers', tag: tag ?? 'API');
-    if (body != null) am_ui.CommonLogger.debug('Body: $body', tag: tag ?? 'API');
+    // Names only: values carry the access token and whatever the user typed.
+    if (headers != null) am_ui.CommonLogger.debug('Header names: ${headers.keys.toList()}', tag: tag ?? 'API');
+    if (body is Map) am_ui.CommonLogger.debug('Body fields: ${body.keys.toList()}', tag: tag ?? 'API');
   }
 
   static void apiResponse(String method, String url, int statusCode, {String? tag, dynamic body, int? duration}) {

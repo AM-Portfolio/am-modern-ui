@@ -233,9 +233,6 @@ class AuthRepositoryImpl implements AuthRepository {
       CommonLogger.info(
         '🟢 [GOOGLE OAUTH] Step 5: ID token obtained (length: ${idToken.length})',
       );
-      CommonLogger.debug(
-        '🟢 [GOOGLE OAUTH] ID Token preview: ${idToken.substring(0, 50)}...',
-      );
 
       // Step 3: Exchange ID token with backend for JWT
       CommonLogger.info(
