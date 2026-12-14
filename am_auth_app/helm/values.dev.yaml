@@ -14,7 +14,7 @@ appConfig:
 
 configMap:
   enabled: true
-  mountPath: /usr/share/nginx/html/config.json
+  mountPath: /usr/share/nginx/html/auth-ui/config.json
   subPath: config.json
 
 port: 8080
@@ -56,6 +56,8 @@ ingress:
         - path: /reset-password
           pathType: Prefix
         - path: /verify-email
+          pathType: Prefix
+        - path: /auth-ui
           pathType: Prefix
         - path: /oauth/consent
           pathType: Prefix

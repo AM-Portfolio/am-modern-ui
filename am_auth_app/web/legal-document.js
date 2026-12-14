@@ -118,6 +118,7 @@
         var appMode = readAppThemeMode();
         if (!appMode || appMode === 'system') {
           applyTheme(systemTheme());
+          syncInternalLinks();
         }
       }
     });
@@ -129,6 +130,7 @@
     ) {
       if (!new URLSearchParams(window.location.search).get('theme')) {
         applyTheme(resolveTheme());
+        syncInternalLinks();
       }
     }
   });

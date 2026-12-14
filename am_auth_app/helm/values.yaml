@@ -24,7 +24,7 @@ appConfig:
 
 configMap:
   enabled: true
-  mountPath: /usr/share/nginx/html/config.json
+  mountPath: /usr/share/nginx/html/auth-ui/config.json
   subPath: config.json
 
 image:

@@ -7,24 +7,33 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 
 import 'account/account_shell.dart';
 import 'oauth/oauth_consent_page.dart';
 
+/// Where this app's own `config*.json` is served. The pod shares its host with
+/// am_app, which owns `/config.json`, so the Docker build passes `/auth-ui/`.
+const _configBase = String.fromEnvironment(
+  'CONFIG_BASE_PATH',
+  defaultValue: '/',
+);
+
 Future<void> _loadPortalRedirectsFromConfig() async {
   if (!kIsWeb) return;
   try {
-    final resp = await Dio().get<Map<String, dynamic>>('/config.json');
+    const timeout = Duration(seconds: 3);
+    final resp = await Dio(
+      BaseOptions(connectTimeout: timeout, receiveTimeout: timeout),
+    ).get<Map<String, dynamic>>('${_configBase}config.json');
     final data = resp.data;
     if (data == null) return;
-    final prefixes = (data['allowedPortalPrefixes'] as List?)
-        ?.whereType<String>()
-        .toList();
-    final origins = (data['allowedPortalOrigins'] as List?)
-        ?.whereType<String>()
-        .toList();
+    final prefixes =
+        (data['allowedPortalPrefixes'] as List?)?.whereType<String>().toList();
+    final origins =
+        (data['allowedPortalOrigins'] as List?)?.whereType<String>().toList();
     AuthRedirect.configureRuntime(
       portalPrefixes: prefixes,
       portalOrigins: origins,
@@ -38,7 +47,7 @@ Future<void> main() async {
     usePathUrlStrategy();
   }
 
-  await ConfigService.initialize();
+  await ConfigService.initialize(assetBase: _configBase);
   await _loadPortalRedirectsFromConfig();
   final authCubit = AuthProviders.createAuthCubit();
   unawaited(authCubit.checkAuthStatus());
@@ -107,10 +116,16 @@ Future<void> main() async {
         final q = state.uri.hasQuery ? '?${state.uri.query}' : '';
         return '$path$q';
       }
-      if (path == '/' || path.isEmpty) {
-        return '/login';
+      if (path == '/' || path == '/auth-ui' || path.isEmpty) {
+        final q = state.uri.hasQuery ? '?${state.uri.query}' : '';
+        return '/login$q';
       }
       final authState = authCubit.state;
+      // `/app...` belongs to am_app; LoginPage may `context.go` there.
+      if (kIsWeb && authState is Authenticated && path.startsWith('/app')) {
+        navigateToSameOrigin(state.uri.toString());
+        return null;
+      }
       if (authState is Authenticated && path == '/login') {
         final target = AuthRedirect.postLoginLocation(state.uri);
         if (kIsWeb && AuthRedirect.isPortalTarget(target)) {
@@ -129,22 +144,28 @@ Future<void> main() async {
   );
 
   runApp(
-    MultiBlocProvider(
-      providers: [
-        BlocProvider<AuthCubit>.value(value: authCubit),
-        BlocProvider<FeatureFlagCubit>(
-          create: (_) => FeatureFlagCubit(),
+    ProviderScope(
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthCubit>.value(value: authCubit),
+          BlocProvider<FeatureFlagCubit>(
+            create: (_) => FeatureFlagCubit(),
+          ),
+          BlocProvider<ThemeCubit>(
+            create: (_) => ThemeCubit(ThemeRepository()),
+          ),
+        ],
+        child: BlocBuilder<ThemeCubit, ThemeState>(
+          builder: (context, themeState) => MaterialApp.router(
+            title: 'Asrax Sign In',
+            theme: ThemeData(useMaterial3: true, brightness: Brightness.light),
+            darkTheme:
+                ThemeData(useMaterial3: true, brightness: Brightness.dark),
+            themeMode: themeState.themeMode,
+            routerConfig: router,
+            debugShowCheckedModeBanner: false,
+          ),
         ),
-        BlocProvider<ThemeCubit>(
-          create: (_) => ThemeCubit(ThemeRepository()),
-        ),
-      ],
-      child: MaterialApp.router(
-        title: 'Asrax Sign In',
-        theme: ThemeData(useMaterial3: true, brightness: Brightness.light),
-        darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark),
-        routerConfig: router,
-        debugShowCheckedModeBanner: false,
       ),
     ),
   );

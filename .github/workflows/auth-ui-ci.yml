@@ -9,6 +9,8 @@ on:
       - "am_common/**"
       - "am_design_system/**"
       - "am_library/**"
+      - "am_analysis/**"
+      - "am_market/**"
       - ".github/workflows/auth-ui-ci.yml"
   pull_request:
     branches: ["main", "develop"]
@@ -18,6 +20,8 @@ on:
       - "am_common/**"
       - "am_design_system/**"
       - "am_library/**"
+      - "am_analysis/**"
+      - "am_market/**"
       - ".github/workflows/auth-ui-ci.yml"
   workflow_dispatch:
 

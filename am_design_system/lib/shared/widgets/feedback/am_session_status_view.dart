@@ -111,7 +111,9 @@ class _AmSessionStatusViewState extends State<AmSessionStatusView>
     final logoH = widget.logoHeight;
     final ringSize = math.max(logoW, logoH) + 56;
 
-    return ColoredBox(
+    // Material, not ColoredBox: callers stack this outside any Material, where
+    // Text falls back to a double yellow underline.
+    return Material(
       color: isDark ? _darkBg : _lightBg,
       child: Stack(
         fit: StackFit.expand,

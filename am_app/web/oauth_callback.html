@@ -30,7 +30,8 @@
                 // Send the parameters back to the main window
                 if (window.opener) {
                     window.opener.postMessage({
-                        'type': 'google-signin-success',
+                        'type': params['id_token'] ? 'google-signin-success' : 'google-signin-error',
+                        'error': params['error'],
                         'id_token': params['id_token'],
                         'access_token': params['access_token']
                     }, window.location.origin);

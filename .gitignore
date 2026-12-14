@@ -76,6 +76,7 @@ logs/
 
 # Machine-specific UI config (copy from config.local.json and edit ports)
 am_app/web/config.local.json
+am_auth_app/web/config.local.json
 
 # Environment and Secret configurations
 .env
