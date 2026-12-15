@@ -52,6 +52,43 @@ BasketCatalogSearchAdapter _catalogWithGold() {
 }
 
 void main() {
+  testWidgets('market security results expose a watchlist action',
+      (tester) async {
+    final engine = UnifiedSearchEngine(
+      debounce: Duration.zero,
+      securities: _FakeSecurities(
+        (_) async => const [
+          SecuritiesHit(symbol: 'RELIANCE', name: 'Reliance Industries'),
+        ],
+      ),
+      etfBasket: _FakeEtf((_) async => const []),
+    );
+    final navKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navKey,
+        home: const Scaffold(body: SizedBox()),
+      ),
+    );
+
+    final emissions = <UnifiedSearchSnapshot>[];
+    engine.query(
+      rawQuery: 'reliance',
+      context: SearchContext.market,
+      navContext: navKey.currentContext!,
+      seedActions: const [],
+      onResult: emissions.add,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+
+    final result = emissions
+        .expand((snapshot) => snapshot.items)
+        .firstWhere((item) => item.title == 'RELIANCE');
+    expect(result.trailingBuilder, isNotNull);
+  });
+
   testWidgets('stale results never overwrite a newer query', (tester) async {
     final slow = Completer<List<SecuritiesHit>>();
     final fast = Completer<List<SecuritiesHit>>();
@@ -123,7 +160,8 @@ void main() {
     engine.dispose();
   });
 
-  testWidgets('empty baskets context includes create-basket action', (tester) async {
+  testWidgets('empty baskets context includes create-basket action',
+      (tester) async {
     final catalog = _catalogWithGold();
     final engine = UnifiedSearchEngine(
       debounce: Duration.zero,
@@ -221,7 +259,8 @@ void main() {
     engine.dispose();
   });
 
-  testWidgets('baskets query surfaces Gold theme before Market', (tester) async {
+  testWidgets('baskets query surfaces Gold theme before Market',
+      (tester) async {
     final engine = UnifiedSearchEngine(
       debounce: Duration.zero,
       securities: _FakeSecurities(
@@ -449,7 +488,8 @@ void main() {
     engine.dispose();
   });
 
-  testWidgets('dashboard omni search includes portfolio holdings', (tester) async {
+  testWidgets('dashboard omni search includes portfolio holdings',
+      (tester) async {
     final engine = UnifiedSearchEngine(
       debounce: Duration.zero,
       securities: _FakeSecurities((_) async => const []),
@@ -576,7 +616,8 @@ void main() {
     engine.dispose();
   });
 
-  testWidgets('equity insider omni search includes portfolio holdings', (tester) async {
+  testWidgets('equity insider omni search includes portfolio holdings',
+      (tester) async {
     final engine = UnifiedSearchEngine(
       debounce: Duration.zero,
       securities: _FakeSecurities(
