@@ -20,6 +20,8 @@ class PaperOrderMobileCard extends StatelessWidget {
     this.enableSwipe = false,
     this.onCancel,
     this.onEdit,
+    this.actionsExpanded = false,
+    this.onToggleActions,
   });
 
   final String side;
@@ -40,6 +42,8 @@ class PaperOrderMobileCard extends StatelessWidget {
   final bool enableSwipe;
   final VoidCallback? onCancel;
   final VoidCallback? onEdit;
+  final bool actionsExpanded;
+  final VoidCallback? onToggleActions;
 
   Color _sideColor(BuildContext context) {
     final colors = context.colors;
@@ -60,7 +64,7 @@ class PaperOrderMobileCard extends StatelessWidget {
     final card = Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap,
+        onTap: onToggleActions ?? onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
@@ -159,7 +163,50 @@ class PaperOrderMobileCard extends StatelessWidget {
         ),
       ),
     );
-    if (!enableSwipe) return card;
+    // Tap expansion and swipe now share the same two-sided action surface.
+    // This keeps the web and mobile order actions visually consistent.
+    Widget content = card;
+    if (actionsExpanded && (onCancel != null || onEdit != null)) {
+      content = IntrinsicHeight(
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (onCancel != null)
+                  Expanded(
+                    child: _ActionSurface(
+                      color: colors.statusError,
+                      icon: Icons.close,
+                      label: 'Cancel',
+                      onTap: () => _confirmCancel(context),
+                    ),
+                  ),
+                if (onEdit != null)
+                  Expanded(
+                    child: _ActionSurface(
+                      color: colors.marketPositiveIndicator,
+                      icon: Icons.edit,
+                      label: 'Edit',
+                      onTap: onEdit!,
+                    ),
+                  ),
+              ],
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              margin: EdgeInsets.symmetric(
+                horizontal: (onCancel != null && onEdit != null) ? 84 : 0,
+              ),
+              child: card,
+            ),
+          ],
+        ),
+      );
+    }
+    if (!enableSwipe) return content;
     return Dismissible(
       key: ValueKey(orderId),
       direction: DismissDirection.horizontal,
@@ -195,7 +242,68 @@ class PaperOrderMobileCard extends StatelessWidget {
         onEdit?.call();
         return false;
       },
-      child: card,
+      child: content,
+    );
+  }
+
+  Future<void> _confirmCancel(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel order?'),
+        content: Text('$symbol · $orderType'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cancel order'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) onCancel?.call();
+  }
+}
+
+class _ActionSurface extends StatelessWidget {
+  const _ActionSurface({
+    required this.color,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Color color;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color,
+      child: InkWell(
+        onTap: onTap,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: Colors.white),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
