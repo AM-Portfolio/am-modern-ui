@@ -98,12 +98,15 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           }
         }
         if (match != null) {
+          // Capture the promoted value before entering the post-frame callback;
+          // Dart cannot retain promotion of a mutable nullable local in a closure.
+          final matchedOrder = match;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            if (match!.isWorking) {
-              setState(() => _expandedOrderId = match.orderId);
+            if (matchedOrder.isWorking) {
+              setState(() => _expandedOrderId = matchedOrder.orderId);
             } else {
-              _showActionsSheet(context, state, match);
+              _showActionsSheet(context, state, matchedOrder);
             }
           });
         }
