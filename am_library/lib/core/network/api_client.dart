@@ -61,7 +61,7 @@ class ApiClient {
     final secureStorage = SecureStorageService();
     final token = await secureStorage.getAccessToken();
     AppLogger.debug(
-      '🔐 Auth Token Check: "${token ?? 'null'}"',
+      '🔐 Auth token present: ${token != null}',
       tag: 'ApiClient',
     );
     return token;
@@ -198,6 +198,14 @@ class ApiClient {
               .toString();
           if (errorData['detail'] is Map) {
             message = errorData['detail'].toString();
+          }
+          // A validation list repeats what was sent (`input`); keep only why.
+          final detail = errorData['detail'];
+          if (detail is List) {
+            message = detail
+                .whereType<Map>()
+                .map((e) => '${(e['loc'] as List?)?.join('.') ?? '?'}: ${e['msg'] ?? 'invalid'}')
+                .join('; ');
           }
           // Surface field-level validation (e.g. createdBy @NotBlank) in the UI.
           final errors = errorData['errors'];

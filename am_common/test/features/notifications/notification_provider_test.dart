@@ -1,15 +1,27 @@
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:am_common/features/notifications/data/notification_api.dart';
 import 'package:am_common/features/notifications/domain/notification_entity.dart';
 import 'package:am_common/features/notifications/providers/notification_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class _NoServer implements NotificationApi {
+  @override
+  Future<List<NotificationEntity>> list() async => [];
+  @override
+  Future<void> markRead(String id) async {}
+  @override
+  Future<void> markAllRead() async {}
+}
 
 void main() {
   group('NotificationProvider', () {
     late ProviderContainer container;
 
     setUp(() {
-      container = ProviderContainer();
+      container = ProviderContainer(
+        overrides: [notificationApiProvider.overrideWithValue(_NoServer())],
+      );
     });
 
     tearDown(() {

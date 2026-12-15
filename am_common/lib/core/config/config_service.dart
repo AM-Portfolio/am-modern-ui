@@ -126,8 +126,13 @@ class ConfigService {
     return _config!;
   }
 
-  static Future<void> initialize() async {
+  /// URL path the `config*.json` files are served under (web). Apps sharing a
+  /// host with another app pass their own prefix, e.g. `/auth-ui/`.
+  static String _assetBase = '/';
+
+  static Future<void> initialize({String assetBase = '/'}) async {
     if (_config != null) return;
+    _assetBase = assetBase;
 
     BootTrace.instance.mark('config_start');
     final merged = await _loadMergedConfig();
@@ -286,7 +291,9 @@ class ConfigService {
   static Future<Map<String, dynamic>?> _fetchJson(String path) async {
     final fetchSw = Stopwatch()..start();
     try {
-      final uri = Uri.base.resolve(path).replace(
+      final uri = Uri.base
+          .resolve('$_assetBase${path.substring(1)}')
+          .replace(
         queryParameters: {
           'cb': DateTime.now().millisecondsSinceEpoch.toString(),
         },

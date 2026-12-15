@@ -1,0 +1,15 @@
+{
+  "_comment": "Cluster production gateway (am.asrax.in). Clients from GitHub secrets / local override.",
+  "domain": "am.asrax.in",
+  "services": {},
+  "google": {
+    "webClientId": "",
+    "iosClientId": "",
+    "androidClientId": ""
+  },
+  "growthbook": {
+    "enabled": true,
+    "apiHost": "https://growthbook.asrax.in/gbapi",
+    "clientKey": "sdk-8WmIFrhYLelAXr8"
+  }
+}

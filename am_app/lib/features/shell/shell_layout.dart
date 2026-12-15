@@ -42,6 +42,10 @@ mixin ShellLayout
                   highlightSearch: _highlightSearchHint,
                   searchHighlightColor: _moduleAccentFor(_activeNavItem),
                   addActions: _globalAddActions(context),
+                  notificationAction: common.NotificationBell(
+                    userId: authState.user.id,
+                    onOpen: (url) => context.go(url),
+                  ),
                   onThemeToggle: () {
                     try {
                       final cubit = context.read<ThemeCubit>();

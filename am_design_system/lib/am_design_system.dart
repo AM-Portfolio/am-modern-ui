@@ -42,6 +42,8 @@ export 'core/utils/browser_zoom.dart';
 export 'core/utils/browser_zoom_platform.dart';
 export 'shared/widgets/zoom/browser_zoom_host.dart';
 export 'shared/widgets/zoom/app_zoom_scroll_guard.dart';
+export 'shared/widgets/account/am_user_account_view.dart';
+export 'shared/widgets/account/developer_connect_section.dart';
 
 // Constants & API Endpoints
 export 'core/constants/app_constants.dart';

@@ -1,0 +1,67 @@
+# Dev Environment — am-auth-ui
+environment: dev
+replicaCount: 1
+
+appConfig:
+  domain: "am-dev.asrax.in"
+  googleWebClientId: ""
+  googleIosClientId: ""
+  googleAndroidClientId: ""
+  growthbook:
+    enabled: false
+    apiHost: "https://growthbook.asrax.in/gbapi"
+    clientKey: ""
+
+configMap:
+  enabled: true
+  mountPath: /usr/share/nginx/html/auth-ui/config.json
+  subPath: config.json
+
+port: 8080
+
+resources:
+  limits:
+    cpu: 150m
+    memory: 192Mi
+  requests:
+    cpu: 50m
+    memory: 96Mi
+
+probes:
+  port: 8080
+  startup:
+    path: "/"
+    failureThreshold: 30
+    periodSeconds: 10
+  liveness:
+    path: "/"
+  readiness:
+    path: "/"
+
+ingress:
+  enabled: true
+  className: "traefik"
+  annotations:
+    kubernetes.io/ingress.class: "traefik"
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+  hosts:
+    - host: am-dev.asrax.in
+      paths:
+        - path: /login
+          pathType: Prefix
+        - path: /register
+          pathType: Prefix
+        - path: /forgot-password
+          pathType: Prefix
+        - path: /reset-password
+          pathType: Prefix
+        - path: /verify-email
+          pathType: Prefix
+        - path: /auth-ui
+          pathType: Prefix
+        - path: /oauth/consent
+          pathType: Prefix
+        - path: /account
+          pathType: Prefix
+        - path: /profile
+          pathType: Prefix

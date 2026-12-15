@@ -8,6 +8,7 @@ import '../models/auth_result_model.dart';
 import '../models/auth_tokens_model.dart';
 import '../models/user_model.dart';
 import 'auth_data_source.dart';
+import 'error_summary.dart';
 
 /// Real API implementation of authentication data source
 class AuthRemoteDataSource implements AuthDataSource {
@@ -26,8 +27,6 @@ class AuthRemoteDataSource implements AuthDataSource {
       );
 
       if (response.statusCode == 200) {
-        // Log the response for debugging
-        print('Login API Response: ${response.data}');
         final data = response.data;
 
         // robust ID parsing
@@ -64,7 +63,7 @@ class AuthRemoteDataSource implements AuthDataSource {
       }
     } on DioException catch (e) {
       // More detailed error handling
-      print('Login API Error: ${e.response?.data}');
+      print('Login API Error: ${errorSummary(e.response?.data)}');
       print('Status Code: ${e.response?.statusCode}');
 
       if (e.type == DioExceptionType.connectionError ||
@@ -83,7 +82,7 @@ class AuthRemoteDataSource implements AuthDataSource {
                          detail['error']?.toString() ?? 
                          errorMessage;
         } else if (detail != null) {
-          errorMessage = detail.toString();
+          errorMessage = errorSummary(data);
         } else {
           errorMessage = data['message']?.toString() ?? 
                          data['error']?.toString() ?? 
@@ -134,7 +133,6 @@ class AuthRemoteDataSource implements AuthDataSource {
       );
 
       AppLogger.info('🔵 [BACKEND] Response Status: ${response.statusCode}');
-      AppLogger.debug('🔵 [BACKEND] Response Data: ${response.data}');
 
       if (response.statusCode == 200) {
         AppLogger.info('🔵 [BACKEND] ✅ Success! Parsing response...');
@@ -176,13 +174,13 @@ class AuthRemoteDataSource implements AuthDataSource {
       print('🔴 [BACKEND] DioException occurred');
       print('🔴 [BACKEND] Type: ${e.type}');
       print('🔴 [BACKEND] Message: ${e.message}');
-      print('🔴 [BACKEND] Response: ${e.response?.data}');
+      print('🔴 [BACKEND] Response: ${errorSummary(e.response?.data)}');
       print('🔴 [BACKEND] Status Code: ${e.response?.statusCode}');
       
       AppLogger.error('🔴 [BACKEND] DioException occurred');
       AppLogger.error('🔴 [BACKEND] Type: ${e.type}');
       AppLogger.error('🔴 [BACKEND] Message: ${e.message}');
-      AppLogger.error('🔴 [BACKEND] Response: ${e.response?.data}');
+      AppLogger.error('🔴 [BACKEND] Response: ${errorSummary(e.response?.data)}');
       AppLogger.error('🔴 [BACKEND] Status Code: ${e.response?.statusCode}');
 
       if (e.type == DioExceptionType.connectionError ||
@@ -201,7 +199,7 @@ class AuthRemoteDataSource implements AuthDataSource {
                          detail['error']?.toString() ?? 
                          errorMessage;
         } else if (detail != null) {
-          errorMessage = detail.toString();
+          errorMessage = errorSummary(data);
         } else {
           errorMessage = data['message']?.toString() ?? 
                          data['error']?.toString() ?? 
@@ -366,7 +364,7 @@ class AuthRemoteDataSource implements AuthDataSource {
       );
       if (e.response != null) {
         AppLogger.error(
-          'Response Data: ${e.response?.data}',
+          'Response Data: ${errorSummary(e.response?.data)}',
           tag: 'AuthRemoteDataSource',
         );
         AppLogger.error(
@@ -391,7 +389,7 @@ class AuthRemoteDataSource implements AuthDataSource {
                          detail['error']?.toString() ?? 
                          errorMessage;
         } else if (detail != null) {
-          errorMessage = detail.toString();
+          errorMessage = errorSummary(data);
         } else {
           errorMessage = data['message']?.toString() ?? 
                          data['error']?.toString() ?? 

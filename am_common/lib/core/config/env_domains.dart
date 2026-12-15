@@ -45,6 +45,18 @@ class EnvDomains {
       ConfigService.override('auth') ??
       ConfigService.override('identity') ??
       '$apiBase/identity';
+  /// The MCP server AI tools connect to, or null where there is none.
+  static String? get mcpUrl => ConfigService.override('mcp') ?? mcpUrlFor(_domain);
+
+  /// `am.asrax.in` -> `mcp.asrax.in`, `am-dev.asrax.in` -> `mcp-dev.asrax.in`.
+  static String? mcpUrlFor(String domain) =>
+      RegExp(r'^am[.-].*asrax\.in$').hasMatch(domain)
+          ? 'https://mcp${domain.substring(2)}/mcp'
+          : null;
+
+  // am-notification serves /notifications at the host root.
+  static String get notification =>
+      ConfigService.override('notification') ?? apiBase;
   static String get users =>
       ConfigService.override('users') ?? '$apiBase/users';
   static String get portfolio =>
