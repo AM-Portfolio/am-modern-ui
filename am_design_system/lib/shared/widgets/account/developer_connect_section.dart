@@ -112,42 +112,193 @@ class _DeveloperConnectSectionState extends State<DeveloperConnectSection> {
   @override
   Widget build(BuildContext context) {
     final url = widget.mcpUrl;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final accent = Theme.of(context).colorScheme.primary;
+    final openClient = url != null ? _open : null;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _header(
+            context,
+            title: 'Connect your AI tools',
+            subtitle: url == null
+                ? 'Connecting AI tools is not available here yet.'
+                : 'A tool signs in as you and asks for your approval first.',
+          ),
+          if (url != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                final cols = w >= 680 ? 3 : (w >= 420 ? 2 : 1);
+                final rows = <Widget>[];
+                for (var i = 0; i < _clients.length; i += cols) {
+                  if (i > 0) rows.add(const SizedBox(height: AppSpacing.sm));
+                  final rowClients = _clients.sublist(
+                    i,
+                    (i + cols).clamp(0, _clients.length),
+                  );
+                  rows.add(
+                    Row(
+                      children: [
+                        for (var c = 0; c < cols; c++) ...[
+                          if (c > 0) const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: c < rowClients.length
+                                ? _toolCard(context, rowClients[c], accent)
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: rows,
+                );
+              },
+            ),
+            if (openClient != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              _setup(context, openClient, url),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _header(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+  }) {
+    return Row(
       children: [
-        _row(
-          context,
-          leading: Icon(Icons.hub_outlined, size: 20, color: context.colors.textPrimary),
-          title: 'Connect your AI tools',
-          subtitle: url == null
-              ? 'Connecting AI tools is not available here yet.'
-              : 'A tool signs in as you and asks for your approval first.',
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: context.colors.textPrimary.withValues(alpha: 0.06),
+            borderRadius: AppRadii.input,
+          ),
+          child: Icon(
+            Icons.code_rounded,
+            size: 20,
+            color: context.colors.textPrimary,
+          ),
         ),
-        if (url != null)
-          for (final client in _clients) ...[
-            _divider(context),
-            Semantics(
-              key: ValueKey('mcp-client-${client.name}'),
-              container: true,
-              button: true,
-              expanded: client == _open,
-              child: _row(
-                context,
-                leading: _logo(client),
-                title: client.name,
-                subtitle: client.method,
-                trailing: client == _open
-                    ? Icons.expand_less_rounded
-                    : Icons.chevron_right_rounded,
-                onTap: () => setState(() {
-                  _open = client == _open ? null : client;
-                  _copied = false;
-                }),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: context.text
+                    .sectionTitle(compact: true)
+                    .copyWith(color: context.colors.textPrimary),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: context.text
+                    .bodyMuted()
+                    .copyWith(color: context.colors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _toolCard(BuildContext context, _Client client, Color accent) {
+    final isOpen = client == _open;
+    return Semantics(
+      key: ValueKey('mcp-client-${client.name}'),
+      container: true,
+      button: true,
+      expanded: isOpen,
+      child: Material(
+        color: context.colors.textPrimary.withValues(alpha: isOpen ? 0.06 : 0.03),
+        borderRadius: AppRadii.input,
+        child: InkWell(
+          borderRadius: AppRadii.input,
+          onTap: () => setState(() {
+            _open = isOpen ? null : client;
+            _copied = false;
+          }),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm + 4,
+              vertical: AppSpacing.sm + 2,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: AppRadii.input,
+              border: Border.all(
+                color: isOpen
+                    ? accent.withValues(alpha: 0.5)
+                    : context.colors.border.withValues(alpha: 0.08),
               ),
             ),
-            if (client == _open) _setup(context, client, url),
-          ],
-      ],
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: context.colors.surface.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: _logo(client),
+                ),
+                const SizedBox(width: AppSpacing.sm + 2),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        client.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text
+                            .sectionTitle(compact: true)
+                            .copyWith(color: context.colors.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        client.method,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text
+                            .bodyMuted()
+                            .copyWith(
+                              fontSize: 12,
+                              color: context.colors.textSecondary,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  isOpen
+                      ? Icons.expand_less_rounded
+                      : Icons.chevron_right_rounded,
+                  size: 20,
+                  color: isOpen ? accent : context.colors.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -166,73 +317,11 @@ class _DeveloperConnectSectionState extends State<DeveloperConnectSection> {
         : ClipRRect(borderRadius: BorderRadius.circular(4), child: image);
   }
 
-  // Same measures as the rows of the profile page, so the section blends in.
-  Widget _row(
-    BuildContext context, {
-    required Widget leading,
-    required String title,
-    required String subtitle,
-    IconData? trailing,
-    VoidCallback? onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: context.colors.surface.withValues(alpha: 0.1),
-                  borderRadius: AppRadii.input,
-                ),
-                child: leading,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: context.text
-                          .sectionTitle(compact: true)
-                          .copyWith(color: context.colors.textPrimary),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      subtitle,
-                      style: context.text
-                          .bodyMuted()
-                          .copyWith(color: context.colors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              if (trailing != null)
-                Icon(trailing, size: 20, color: context.colors.divider),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _divider(BuildContext context) => Divider(
-        height: 1,
-        thickness: 1,
-        indent: 60,
-        color: context.colors.divider,
-      );
-
   Widget _setup(BuildContext context, _Client client, String url) {
     final muted = context.text.bodyMuted().copyWith(color: context.colors.textSecondary);
     final snippet = client.snippet(url);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(68, 0, AppSpacing.md, AppSpacing.md),
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

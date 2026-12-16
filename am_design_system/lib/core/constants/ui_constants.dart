@@ -77,7 +77,8 @@ class PlatformConstants {
   /// Matches [GlobalBottomNavigation]: chrome 58 + bottom pad 12 + safe inset.
   static double globalBottomNavReserve(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    if (width >= UIConstants.mobileBreakpoint) return 0;
-    return 70.0 + MediaQuery.paddingOf(context).bottom;
+    // AppShell and PortfolioScreen show the floating bottom nav for width <= 1100.
+    if (width > 1100.0) return 0;
+    return 76.0 + MediaQuery.paddingOf(context).bottom;
   }
 }
