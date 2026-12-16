@@ -303,13 +303,17 @@ class _PortfolioHoldingsWidgetState
           valueListenable: GlobalBottomNavVisibility.factor,
           builder: (context, navFactor, _) {
             final reserve = PlatformConstants.globalBottomNavReserve(context);
+            final safeBottom = MediaQuery.paddingOf(context).bottom;
             final t = navFactor.clamp(0.0, 1.0);
-            final bottomInset = 4.0 + (reserve * t);
+            final bottomInset = 12.0 + safeBottom + (reserve * t);
             return Padding(
               padding: EdgeInsets.only(bottom: bottomInset),
-              child: Transform.translate(
-                offset: Offset(0, 12.0 * (1.0 - t)),
-                child: PortfolioDisplayController(
+              child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (_) {
+                    GlobalBottomNavVisibility.suppressChromeTapReveal = true;
+                  },
+                  child: PortfolioDisplayController(
                   selectedChangeType: _changeType,
                   selectedDisplayFormat: _displayFormat,
                   selectedSortBy: _sortBy,
@@ -336,6 +340,11 @@ class _PortfolioHoldingsWidgetState
                   onSortByChanged: (HoldingsSortBy sortBy) {
                     setState(() {
                       _sortBy = sortBy;
+                      if (sortBy == HoldingsSortBy.gainLossPercent) {
+                        _displayFormat = HoldingsDisplayFormat.percentage;
+                      } else if (sortBy == HoldingsSortBy.gainLoss) {
+                        _displayFormat = HoldingsDisplayFormat.value;
+                      }
                     });
                     CommonLogger.debug(
                       'Sort by updated to: $sortBy',
