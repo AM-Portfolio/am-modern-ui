@@ -8,6 +8,7 @@ import '../../../../core/theme/app_type_scale.dart';
 import '../../../../core/theme/color_extensions.dart';
 import '../../inputs/app_segmented_control.dart';
 import '../../inputs/custom_dropdown.dart';
+import '../loaders/holdings_skeleton_loader.dart';
 import 'advanced_holding_row.dart';
 import 'advanced_holdings_cards.dart';
 import 'advanced_holdings_table.dart';
@@ -143,6 +144,10 @@ class _AdvancedHoldingsTemplateState extends State<AdvancedHoldingsTemplate>
         _applySort(_sortColumnIndex!, _sortAscending);
       }
       _reconcileSectorIndustrySelection();
+      final totalPages = (_sortedHoldings.length / widget.itemsPerPage).ceil();
+      if (_currentPage >= totalPages) {
+        _currentPage = totalPages > 0 ? totalPages - 1 : 0;
+      }
     }
     if (widget.initialSearchQuery != oldWidget.initialSearchQuery) {
       _searchQuery = widget.initialSearchQuery;
@@ -362,7 +367,10 @@ class _AdvancedHoldingsTemplateState extends State<AdvancedHoldingsTemplate>
   @override
   Widget build(BuildContext context) {
     if (widget.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: HoldingsSkeletonLoader(isCardView: _viewMode == 0),
+      );
     }
     if (widget.errorMessage != null) {
       return _buildErrorState();

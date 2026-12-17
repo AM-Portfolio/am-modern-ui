@@ -33,7 +33,7 @@ String everything(WidgetTester tester) => '${shownText(tester)}\n'
     '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').join('\n')}';
 
 void main() {
-  testWidgets('lists the tools as closed rows, like the rest of the page', (tester) async {
+  testWidgets('lists the tools as a 3-column desktop grid', (tester) async {
     await show(tester, const DeveloperConnectSection(mcpUrl: url));
     for (final name in names) {
       expect(tool(name), findsOneWidget);
@@ -41,9 +41,17 @@ void main() {
           find.descendant(of: tool(name), matching: find.byType(Icon)));
       expect(icons.map((i) => i.size), everyElement(20), reason: name);
       expect(tester.getSize(tool(name)).height, inInclusiveRange(44, 80), reason: name);
-      expect(tester.getSize(tool(name)).width, 900, reason: name);
+      expect(tester.getSize(tool(name)).width, inInclusiveRange(200, 320), reason: name);
     }
     expect(find.byType(SelectableText), findsNothing);
+  });
+
+  testWidgets('adapts to 2 columns on tablet widths without overflow', (tester) async {
+    await show(tester, const DeveloperConnectSection(mcpUrl: url), size: const Size(520, 700));
+    for (final name in names) {
+      expect(tester.getSize(tool(name)).width, inInclusiveRange(200, 260), reason: name);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('each tool shows its own logo at the size of the page icons', (tester) async {

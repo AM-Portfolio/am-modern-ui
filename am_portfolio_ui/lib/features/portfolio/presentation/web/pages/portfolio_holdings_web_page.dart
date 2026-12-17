@@ -35,6 +35,15 @@ class _PortfolioHoldingsWebPageState
   String? _assetClassFilter;
   bool _npsDefaultApplied = false;
 
+  @override
+  void didUpdateWidget(covariant PortfolioHoldingsWebPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.portfolioId != oldWidget.portfolioId) {
+      _assetClassFilter = null;
+      _npsDefaultApplied = false;
+    }
+  }
+
   static bool _looksLikeNpsPortfolio(String? name, String? id) {
     final n = (name ?? '').toLowerCase();
     if (n.contains('nps')) return true;
