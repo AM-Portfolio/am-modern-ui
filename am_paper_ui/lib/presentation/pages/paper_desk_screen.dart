@@ -161,6 +161,62 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
         contract: _optionContract(selection),
       );
 
+  PaperOrderContract? _futureContract(Map<String, dynamic> contract) {
+    final key = (contract['instrument_key'] ?? contract['instrumentKey'])
+        ?.toString()
+        .trim();
+    final underlying = (_fnoUnderlying ?? '').trim();
+    final expiryValue = contract['expiry_ms'] ?? contract['expiry'];
+    String? expiry;
+    if (expiryValue is num && expiryValue > 0) {
+      expiry = DateTime.fromMillisecondsSinceEpoch(
+        expiryValue.toInt(),
+        isUtc: true,
+      ).toIso8601String().substring(0, 10);
+    } else if (expiryValue != null) {
+      expiry = expiryValue.toString().trim();
+    }
+    final lotRaw = contract['lot_size'] ?? contract['lotSize'];
+    final lotSize = lotRaw is num ? lotRaw.toInt() : int.tryParse('$lotRaw');
+    if (key == null ||
+        key.isEmpty ||
+        underlying.isEmpty ||
+        expiry == null ||
+        expiry.isEmpty ||
+        lotSize == null ||
+        lotSize < 1) {
+      return null;
+    }
+    return PaperOrderContract.future(
+      instrumentKey: key,
+      underlying: underlying,
+      expiry: expiry,
+      lotSize: lotSize,
+    );
+  }
+
+  void _futureBuy(Map<String, dynamic> contract) {
+    final orderContract = _futureContract(contract);
+    if (orderContract == null) return;
+    _buySell(
+      orderContract.instrumentKey!,
+      'BUY',
+      quantity: '${orderContract.lotSize}',
+      contract: orderContract,
+    );
+  }
+
+  void _futureSell(Map<String, dynamic> contract) {
+    final orderContract = _futureContract(contract);
+    if (orderContract == null) return;
+    _buySell(
+      orderContract.instrumentKey!,
+      'SELL',
+      quantity: '${orderContract.lotSize}',
+      contract: orderContract,
+    );
+  }
+
   void _reorderOrder(OmsOrder order) {
     _buySell(order.symbol, order.side, quantity: order.quantity);
   }
@@ -340,6 +396,8 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                 initialSymbol: _fnoUnderlying,
                 onFnoBuy: _fnoBuy,
                 onFnoSell: _fnoSell,
+                onFutureBuy: _futureBuy,
+                onFutureSell: _futureSell,
               );
       case _MidTab.orders:
         return PaperOrdersPane(onReorder: _reorderOrder);
