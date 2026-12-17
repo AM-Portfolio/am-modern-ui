@@ -22,6 +22,8 @@ class FoPage extends ConsumerStatefulWidget {
     this.initialSymbol,
     this.embed = false,
     this.embedSection = FoEmbedSection.optionChain,
+    this.onFnoBuy,
+    this.onFnoSell,
   });
 
   /// When set (e.g. chart terminal), selects this F&O underlier on open.
@@ -32,6 +34,8 @@ class FoPage extends ConsumerStatefulWidget {
 
   /// Chart bottom: which of the three main F&O sections to show.
   final FoEmbedSection embedSection;
+  final ValueChanged<FnoOrderSelection>? onFnoBuy;
+  final ValueChanged<FnoOrderSelection>? onFnoSell;
 
   @override
   ConsumerState<FoPage> createState() => FoPageState();
@@ -293,6 +297,8 @@ class FoPageState extends ConsumerState<FoPage>
           child: OptionChainView(
             key: _optionChainKey,
             showExpiryInToolbar: !isMobile,
+            onBuy: widget.onFnoBuy,
+            onSell: widget.onFnoSell,
           ),
         );
     }
@@ -301,7 +307,10 @@ class FoPageState extends ConsumerState<FoPage>
   /// Chart bottom embed — no symbol tile; body only for the selected main tag.
   Widget _buildEmbedDetailView() {
     final child = switch (widget.embedSection) {
-      FoEmbedSection.optionChain => const OptionChainView(),
+      FoEmbedSection.optionChain => OptionChainView(
+          onBuy: widget.onFnoBuy,
+          onSell: widget.onFnoSell,
+        ),
       FoEmbedSection.futures => const FuturesView(),
       FoEmbedSection.margin => const MarginCalculatorView(),
     };
