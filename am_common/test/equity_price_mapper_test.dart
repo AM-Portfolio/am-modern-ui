@@ -71,4 +71,37 @@ void main() {
     expect(quote.change, -147.45);
     expect(quote.changePercent, closeTo(-0.61, 0.01));
   });
+
+  test('quoteChangeFromEquityPriceJson maps optional derivative fields', () {
+    final quote = quoteChangeFromEquityPriceJson({
+      'instrumentKey': 'NSE_FO|12345',
+      'segment': 'NSE_FO',
+      'expiry': '2026-12-31',
+      'strike': 26000,
+      'optionType': 'CE',
+      'lastPrice': 125.5,
+      'oi': 4200,
+      'vtt': 900,
+      'atp': 124.8,
+      'tbq': 1000,
+      'tsq': 1200,
+      'marketDepth': {'buy': <dynamic>[], 'sell': <dynamic>[]},
+      'greeks': {'delta': 0.42},
+      'quoteTimestamp': '2026-12-18T10:00:00Z',
+      'live': true,
+      'source': 'UPSTOX',
+    });
+
+    expect(quote.instrumentKey, 'NSE_FO|12345');
+    expect(quote.segment, 'NSE_FO');
+    expect(quote.expiry, '2026-12-31');
+    expect(quote.strike, 26000);
+    expect(quote.optionType, 'CE');
+    expect(quote.oi, 4200);
+    expect(quote.volume, 900);
+    expect(quote.averagePrice, 124.8);
+    expect(quote.marketDepth, isNotNull);
+    expect(quote.greeks?['delta'], 0.42);
+    expect(quote.live, isTrue);
+  });
 }
