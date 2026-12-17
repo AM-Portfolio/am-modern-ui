@@ -281,6 +281,7 @@ class _TagsPickerSheetState extends State<_TagsPickerSheet> {
               child: AppButton(
                 text: 'Done',
                 backgroundColor: widget.accentColor,
+                textColor: context.colors.actionPrimaryFg,
                 onPressed: () => Navigator.of(context).pop(),
                 height: 44,
               ),

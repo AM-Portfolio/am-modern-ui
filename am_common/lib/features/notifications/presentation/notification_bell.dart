@@ -1,27 +1,75 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../am_common.dart'; // Assuming export exists, or import relative
+import 'dart:async';
 import '../providers/notification_provider.dart';
 import '../domain/notification_entity.dart';
 import 'package:intl/intl.dart';
 
-class NotificationBell extends ConsumerWidget {
+class NotificationBell extends ConsumerStatefulWidget {
+  /// The signed-in user; a change clears the previous user's items.
+  final String userId;
+
+  /// Opens a notification's in-app link.
+  final void Function(String url)? onOpen;
   final Color? iconColor;
   final double iconSize;
 
   const NotificationBell({
-    Key? key,
+    super.key,
+    required this.userId,
+    this.onOpen,
     this.iconColor,
     this.iconSize = 24.0,
-  }) : super(key: key);
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends ConsumerState<NotificationBell> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_start);
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) => _refresh());
+  }
+
+  @override
+  void didUpdateWidget(NotificationBell old) {
+    super.didUpdateWidget(old);
+    if (old.userId != widget.userId) Future.microtask(_start);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _start() {
+    if (!mounted) return;
+    ref.read(notificationProvider.notifier).useSession(widget.userId);
+  }
+
+  void _refresh() {
+    ref.read(notificationProvider.notifier).fetchNotifications();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(notificationProvider);
     final unreadCount = state.unreadCount;
+    final iconColor = widget.iconColor;
+    final iconSize = widget.iconSize;
 
     return PopupMenuButton<String>(
+      tooltip: 'Notifications',
+      constraints: const BoxConstraints(minWidth: 320, maxWidth: 360),
+      style: const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(44, 44))),
+      onOpened: _refresh,
       icon: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -62,13 +110,15 @@ class NotificationBell extends ConsumerWidget {
       itemBuilder: (context) {
         if (state.notifications.isEmpty) {
           return [
-            const PopupMenuItem(
+            PopupMenuItem(
               enabled: false,
               child: SizedBox(
                 width: 300,
                 height: 100,
                 child: Center(
-                  child: Text('No notifications'),
+                  child: Text(state.error == null
+                      ? 'No notifications'
+                      : 'Could not load notifications'),
                 ),
               ),
             ),
@@ -83,11 +133,14 @@ class NotificationBell extends ConsumerWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Notifications',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                    Expanded(
+                      child: Text(
+                        'Notifications',
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
                     ),
                     if (unreadCount > 0)
                       TextButton(
@@ -108,22 +161,17 @@ class NotificationBell extends ConsumerWidget {
                 onTap: () {
                    ref.read(notificationProvider.notifier).markAsRead(notification.id);
                    
-                   // Handle navigation if actionUrl is present
-                   if (notification.actionUrl != null) {
-                     // Use WidgetsBinding to navigate after the popup closes
+                   // In-app paths only; a payload must not send the user elsewhere.
+                   final url = notification.actionUrl;
+                   if (url != null && url.startsWith('/') && !url.startsWith('//')) {
                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                       Navigator.of(context).pushNamed(notification.actionUrl!);
+                       widget.onOpen?.call(url);
                      });
                    }
                 },
                 child: _NotificationItem(notification: notification),
               );
             }).toList(),
-            if (state.notifications.length > 5)
-              const PopupMenuItem(
-                value: 'view_all',
-                child: Center(child: Text('View All')),
-              ),
           ];
         }
       },

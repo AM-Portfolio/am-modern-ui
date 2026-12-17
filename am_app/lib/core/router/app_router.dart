@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../features/shell/app_shell.dart';
 import '../../features/shell/global_add_action_request.dart';
 import 'app_routes.dart';
@@ -76,8 +77,8 @@ GoRouter createAppRouter({
           final target = AuthRedirect.postLoginLocation(state.uri);
           // /qa/ui is served by the QA ingress, not Flutter go_router.
           // Returning it here 404s ("Page not found: /qa/ui/…") in-app.
-          if (kIsWeb && AuthRedirect.isQaPortalTarget(target)) {
-            await handoffToQaPortalAfterLogin(target);
+          if (kIsWeb && AuthRedirect.isPortalTarget(target)) {
+            await handoffToPortalAfterLogin(target);
             return null;
           }
           return target;
@@ -192,8 +193,9 @@ GoRouter createAppRouter({
                     }
                     context.go(AuthRedirect.recoverLoginLocation(state.uri));
                   },
-                  child:
-                      Text(isAuthenticated ? 'Go to dashboard' : 'Go to login'),
+                  child: Text(
+                    isAuthenticated ? 'Go to dashboard' : 'Go to login',
+                  ),
                 ),
               ],
             ),
@@ -277,7 +279,17 @@ GoRouter createAppRouter({
         ),
       ),
       ShellRoute(
-        builder: (context, state, child) => AppShell(child: child),
+        builder: (context, state, child) {
+          final authState = context.watch<AuthCubit>().state;
+          final userId =
+              authState is Authenticated && authState.user.id.isNotEmpty
+                  ? authState.user.id
+                  : 'anonymous';
+          return dashboard.DashboardPortfolioRefreshBinder(
+            userId: userId,
+            child: AppShell(child: child),
+          );
+        },
         routes: [
           GoRoute(
             path: AppRoutes.dashboard,
@@ -318,14 +330,11 @@ GoRouter createAppRouter({
             path: AppRoutes.users,
             builder: (context, state) {
               final userId = _userId(context);
-              return dashboard.DashboardPortfolioRefreshBinder(
+              return dashboard.DashboardUsersPage(
                 userId: userId,
-                child: dashboard.DashboardUsersPage(
-                  userId: userId,
-                  onOpenDocIntel: () =>
-                      context.go(AppRoutes.docIntelPath('mailbox')),
-                  onBack: () => context.go(AppRoutes.dashboard),
-                ),
+                onOpenDocIntel: () =>
+                    context.go(AppRoutes.docIntelPath('mailbox')),
+                onBack: () => context.go(AppRoutes.dashboard),
               );
             },
           ),
@@ -369,12 +378,12 @@ GoRouter createAppRouter({
               return buildPortfolioRoute(
                 portfolioId: portfolioId,
                 tab: tab,
-                onTabChanged: (slug) => context.go(
-                  AppRoutes.portfolioPath(portfolioId, slug),
-                ),
+                onTabChanged: (slug) =>
+                    context.go(AppRoutes.portfolioPath(portfolioId, slug)),
                 onPortfolioChanged: (id, name) {
                   _patchPortfolioSession(context, id, name);
-                  final currentTab = ShareUrlBuilder.portfolioTabFromLocation(
+                  final currentTab =
+                      ShareUrlBuilder.portfolioTabFromLocation(
                         GoRouterState.of(context).matchedLocation,
                       ) ??
                       tab;
@@ -505,8 +514,8 @@ GoRouter createAppRouter({
                 tab: tab,
                 onTabChanged: (slug) {
                   if (slug == 'portfolios' && activePortfolioId.isEmpty) {
-                    final currentLoc =
-                        GoRouterState.of(context).matchedLocation;
+                    final currentLoc = GoRouterState.of(context)
+                        .matchedLocation;
                     if (currentLoc != AppRoutes.tradeDiscovery) {
                       context.go(AppRoutes.tradeDiscovery);
                     }
@@ -521,7 +530,8 @@ GoRouter createAppRouter({
                 onPortfolioChanged: (id, name) {
                   activePortfolioId = id;
                   _patchPortfolioSession(context, id, name);
-                  final currentTab = ShareUrlBuilder.tradeTabFromLocation(
+                  final currentTab =
+                      ShareUrlBuilder.tradeTabFromLocation(
                         GoRouterState.of(context).matchedLocation,
                       ) ??
                       tab;
@@ -607,8 +617,10 @@ GoRouter createAppRouter({
                       displayName = local
                           .split(RegExp(r'\s+'))
                           .where((p) => p.isNotEmpty)
-                          .map((p) =>
-                              '${p[0].toUpperCase()}${p.substring(1).toLowerCase()}')
+                          .map(
+                            (p) =>
+                                '${p[0].toUpperCase()}${p.substring(1).toLowerCase()}',
+                          )
                           .join(' ');
                     }
                   }
@@ -667,13 +679,18 @@ GoRouter createAppRouter({
             path: '${AppRoutes.docIntel}/:tab/:path(.*)',
             redirect: (context, state) {
               final tab = state.pathParameters['tab'] ?? 'doc-processor';
-              final resolved =
-                  AppRoutes.isDocIntelTab(tab) ? tab : 'doc-processor';
+              final resolved = AppRoutes.isDocIntelTab(tab)
+                  ? tab
+                  : 'doc-processor';
               return AppRoutes.docIntelPath(resolved);
             },
           ),
           GoRoute(
             path: AppRoutes.preferences,
+            redirect: (context, state) => AppRoutes.profile,
+          ),
+          GoRoute(
+            path: '/account',
             redirect: (context, state) => AppRoutes.profile,
           ),
           GoRoute(
@@ -703,8 +720,9 @@ GoRouter createAppRouter({
                   onOpenSupport: openSupport,
                   onOpenActiveSessions: () =>
                       context.go(AppRoutes.activeSessions),
-                  onOpenScanWebLogin:
-                      kIsWeb ? null : () => context.go(AppRoutes.scanWebLogin),
+                  onOpenScanWebLogin: kIsWeb
+                      ? null
+                      : () => context.go(AppRoutes.scanWebLogin),
                 );
               }
               return buildProfileRoute(
@@ -718,8 +736,52 @@ GoRouter createAppRouter({
                 onOpenSupport: openSupport,
                 onOpenActiveSessions: () =>
                     context.go(AppRoutes.activeSessions),
-                onOpenScanWebLogin:
-                    kIsWeb ? null : () => context.go(AppRoutes.scanWebLogin),
+                onOpenScanWebLogin: kIsWeb
+                    ? null
+                    : () => context.go(AppRoutes.scanWebLogin),
+              );
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.support,
+            builder: (context, state) => buildSupportHubRoute(
+              onClose: () => context.go(AppRoutes.profile),
+              onCreateIssue: () => context.go(AppRoutes.supportNew),
+              onSelectIssue: (id) => context.go(AppRoutes.supportIssue(id)),
+              onClearSelection: () => context.go(AppRoutes.support),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.supportNew,
+            builder: (context, state) {
+              final q = state.uri.queryParameters;
+              return buildSupportIssueRoute(
+                issueId: null,
+                onClose: () => context.go(AppRoutes.support),
+                initialModule: q['module'],
+                initialTitle: q['title'],
+                initialPresetId: q['presetId'],
+              );
+            },
+          ),
+          GoRoute(
+            path: '${AppRoutes.support}/:issueId',
+            builder: (context, state) {
+              final id = state.pathParameters['issueId'];
+              if (id == null || id.isEmpty || id == 'new') {
+                return buildSupportIssueRoute(
+                  issueId: null,
+                  onClose: () => context.go(AppRoutes.support),
+                );
+              }
+              // Wide: hub + embedded detail. Narrow: hub shows full detail.
+              return buildSupportHubRoute(
+                selectedIssueId: id,
+                onClose: () => context.go(AppRoutes.profile),
+                onCreateIssue: () => context.go(AppRoutes.supportNew),
+                onSelectIssue: (nextId) =>
+                    context.go(AppRoutes.supportIssue(nextId)),
+                onClearSelection: () => context.go(AppRoutes.support),
               );
             },
           ),

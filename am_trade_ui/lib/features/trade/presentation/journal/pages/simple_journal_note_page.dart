@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../../internal/domain/entities/journal_entry.dart';
@@ -86,15 +87,14 @@ class _SimpleJournalNotePageState extends State<SimpleJournalNotePage> {
       appBar: AppBar(
         title: Text(isMissed ? 'Missed Trade' : 'Daily Note'),
         actions: [
-          FilledButton(
+          AppButton(
+            text: 'Save',
+            isLoading: _saving,
+            height: 36,
+            backgroundColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+            textColor: context.colors.actionPrimaryFg,
             onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Save'),
           ),
           const SizedBox(width: 12),
         ],

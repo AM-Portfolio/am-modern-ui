@@ -54,7 +54,17 @@ class TradeDistributionMetrics {
   final Map<String, double> riskRewardBySession;
 
   final Map<String, int> tradeCountByAssetClass;
+  final Map<String, double> profitByAssetClass;
+  final Map<String, double> winRateByAssetClass;
   final Map<String, int> tradeCountByStrategy;
+  final Map<String, double> profitByStrategy;
+  final Map<String, double> winRateByStrategy;
+  final Map<String, int> tradesByDuration;
+  final Map<String, double> profitByDuration;
+  final Map<String, double> winRateByDuration;
+  final Map<String, int> tradesByPositionSize;
+  final Map<String, double> profitByPositionSize;
+  final Map<String, double> winRateByPositionSize;
 
   final int skippedMissingEntryCount;
   final int openOrMissingPnlCount;
@@ -107,7 +117,17 @@ class TradeDistributionMetrics {
     this.avgHoldMinutesBySession = const {},
     this.riskRewardBySession = const {},
     required this.tradeCountByAssetClass,
+    this.profitByAssetClass = const {},
+    this.winRateByAssetClass = const {},
     required this.tradeCountByStrategy,
+    this.profitByStrategy = const {},
+    this.winRateByStrategy = const {},
+    this.tradesByDuration = const {},
+    this.profitByDuration = const {},
+    this.winRateByDuration = const {},
+    this.tradesByPositionSize = const {},
+    this.profitByPositionSize = const {},
+    this.winRateByPositionSize = const {},
     this.skippedMissingEntryCount = 0,
     this.openOrMissingPnlCount = 0,
     this.badTimestampCount = 0,

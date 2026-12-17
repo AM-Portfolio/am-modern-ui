@@ -8,12 +8,14 @@ import 'package:am_library/am_library.dart';
 import '../internal/data/datasources/trade_remote_data_source.dart';
 import '../internal/data/repositories/trade_repository_impl.dart';
 import '../internal/domain/entities/trade_calendar.dart';
+import '../internal/domain/entities/trade_controller_entities.dart';
 import '../internal/domain/entities/trade_holding.dart';
 import '../internal/domain/entities/trade_portfolio.dart';
 import '../internal/domain/entities/trade_summary.dart';
 import '../internal/domain/repositories/trade_repository.dart';
 import 'package:get_it/get_it.dart';
 import 'package:am_common/core/di/network_providers.dart';
+import '../internal/domain/entities/trade_valuation.dart';
 import '../internal/domain/usecases/get_calendar_latest_activity.dart';
 import '../internal/domain/usecases/get_trade_calendar.dart';
 import '../internal/domain/usecases/get_trade_calendar_by_date_range.dart';
@@ -182,6 +184,33 @@ final tradeCalendarProvider =
   return result;
 });
 
+/// Clock used to bound cached holding valuation age (overridable in tests).
+final tradeValuationClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+const Duration _valuationCacheTtl = Duration(minutes: 5);
+
+class _CachedValuation {
+  const _CachedValuation({
+    required this.valuation,
+    required this.cachedAt,
+    this.servedStale = false,
+  });
+
+  final TradeValuation valuation;
+  final DateTime cachedAt;
+  final bool servedStale;
+
+  _CachedValuation asStale() => servedStale
+      ? this
+      : _CachedValuation(
+          valuation: valuation,
+          cachedAt: cachedAt,
+          servedStale: true,
+        );
+}
+
 /// Provider for watching trade holdings (stream) - returns view models.
 /// Emits saved Trade rows immediately, then updates open positions with Trade valuations.
 final tradeHoldingsStreamProvider = StreamProvider.autoDispose
@@ -189,6 +218,7 @@ final tradeHoldingsStreamProvider = StreamProvider.autoDispose
   if (portfolioId.isEmpty) return;
   final useCase = await ref.watch(_getTradeHoldingsProvider.future);
   final repository = await ref.watch(tradeRepositoryProvider.future);
+  final clock = ref.watch(tradeValuationClockProvider);
 
   // The household selector uses the stable sentinel "all". Build one
   // holdings collection from every visible trade portfolio so the Holdings
@@ -216,23 +246,77 @@ final tradeHoldingsStreamProvider = StreamProvider.autoDispose
         numberOfElements: content.length,
         empty: content.isEmpty,
       )),
+      clock: clock,
     );
     return;
   }
 
   if (!ref.mounted) return;
-  yield* _holdingsWithValuations(ref, repository, useCase.watch(portfolioId));
+  yield* _holdingsWithValuations(
+    ref,
+    repository,
+    useCase.watch(portfolioId),
+    clock: clock,
+  );
 });
 
 Stream<TradeHoldingsViewModel> _holdingsWithValuations(
   Ref ref,
   TradeRepository repository,
-  Stream<TradeHoldings> holdings,
-) {
+  Stream<TradeHoldings> holdings, {
+  required DateTime Function() clock,
+}) {
   final views = StreamController<TradeHoldingsViewModel>();
+  final cachedValuations = <String, _CachedValuation>{};
   TradeHoldings? latest;
   TradeHoldings? pending;
   var updating = false;
+  var lastRefreshFailed = false;
+
+  TradeHoldingsViewModel buildViewModel(TradeHoldings snapshot) {
+    final now = clock();
+    cachedValuations.removeWhere(
+      (_, entry) => now.difference(entry.cachedAt) > _valuationCacheTtl,
+    );
+
+    if (cachedValuations.isEmpty) {
+      return TradeHoldingsViewModel.fromEntity(snapshot);
+    }
+
+    var anyStale = false;
+    DateTime? earliestTimestamp;
+    DateTime? latestTimestamp;
+    final hydrated = <TradeDetails>[
+      for (final trade in snapshot.content)
+        () {
+          final entry = cachedValuations[trade.tradeId];
+          if (entry == null) return trade;
+          final ts = entry.valuation.quoteTimestamp;
+          final isRowStale = entry.valuation.priceStale ||
+              entry.servedStale ||
+              lastRefreshFailed ||
+              ts == null;
+          if (isRowStale) {
+            anyStale = true;
+          }
+          if (ts != null) {
+            if (earliestTimestamp == null || ts.isBefore(earliestTimestamp!)) {
+              earliestTimestamp = ts;
+            }
+            if (latestTimestamp == null || ts.isAfter(latestTimestamp!)) {
+              latestTimestamp = ts;
+            }
+          }
+          return entry.valuation.applyTo(trade);
+        }(),
+    ];
+
+    return TradeHoldingsViewModel.fromEntity(
+      snapshot.copyWith(content: hydrated),
+      hasStaleValuations: anyStale,
+      valuationAsOf: anyStale ? earliestTimestamp : latestTimestamp,
+    );
+  }
 
   Future<void> refreshValuations() async {
     if (updating || views.isClosed) return;
@@ -242,15 +326,44 @@ Stream<TradeHoldingsViewModel> _holdingsWithValuations(
         final snapshot = pending!;
         pending = null;
         final valuations = await repository.getOpenTradeValuations(snapshot.content);
-        if (views.isClosed || !identical(latest, snapshot) || valuations.isEmpty) continue;
-        views.add(TradeHoldingsViewModel.fromEntity(snapshot.copyWith(content: [
-          for (final trade in snapshot.content)
-            valuations[trade.tradeId]?.applyTo(trade) ?? trade,
-        ])));
+        if (views.isClosed) continue;
+        final fetchedAt = clock();
+        if (valuations.isEmpty) {
+          if (cachedValuations.isNotEmpty) {
+            lastRefreshFailed = true;
+            cachedValuations.updateAll((_, entry) => entry.asStale());
+            if (identical(latest, snapshot)) {
+              views.add(buildViewModel(snapshot));
+            }
+          }
+          continue;
+        }
+        lastRefreshFailed = false;
+        for (final trade in snapshot.content) {
+          final fresh = valuations[trade.tradeId];
+          if (fresh != null) {
+            cachedValuations[trade.tradeId] = _CachedValuation(
+              valuation: fresh,
+              cachedAt: fetchedAt,
+              servedStale: fresh.priceStale,
+            );
+          } else {
+            final existing = cachedValuations[trade.tradeId];
+            if (existing != null) {
+              cachedValuations[trade.tradeId] = existing.asStale();
+            }
+          }
+        }
+        if (!identical(latest, snapshot)) continue;
+        views.add(buildViewModel(snapshot));
       }
     } catch (error) {
+      lastRefreshFailed = true;
       AppLogger.warning('Could not update holdings valuations: ${error.runtimeType}',
           tag: 'TradeHoldings');
+      if (!views.isClosed && latest != null) {
+        views.add(buildViewModel(latest!));
+      }
     } finally {
       updating = false;
     }
@@ -259,7 +372,7 @@ Stream<TradeHoldingsViewModel> _holdingsWithValuations(
   Timer? refreshTimer;
   final subscription = holdings.listen((snapshot) {
     latest = snapshot;
-    views.add(TradeHoldingsViewModel.fromEntity(snapshot));
+    views.add(buildViewModel(snapshot));
     pending = snapshot;
     unawaited(refreshValuations());
     refreshTimer ??= Timer.periodic(const Duration(seconds: 45), (_) {

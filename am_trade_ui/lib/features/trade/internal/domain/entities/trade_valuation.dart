@@ -8,6 +8,8 @@ class TradeValuation {
     this.todayProfitLoss,
     this.todayProfitLossPercentage,
     this.unrealizedBasis,
+    this.quoteTimestamp,
+    this.priceStale = false,
   });
 
   final double currentPrice;
@@ -16,6 +18,8 @@ class TradeValuation {
   final double? todayProfitLoss;
   final double? todayProfitLossPercentage;
   final String? unrealizedBasis;
+  final DateTime? quoteTimestamp;
+  final bool priceStale;
 
   TradeDetails applyTo(TradeDetails trade) => trade.copyWith(
         currentPrice: currentPrice,

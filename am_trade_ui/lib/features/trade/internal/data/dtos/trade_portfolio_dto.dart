@@ -38,13 +38,19 @@ class TradePortfolioDto {
       modifiedJson['netProfitLoss'] ??= metrics['netProfitLoss'];
       modifiedJson['netProfitLossPercentage'] ??=
           metrics['netProfitLossPercentage'];
-      modifiedJson['winRate'] ??= metrics['winRate'];
+      // Trade portfolio metrics return percent points. The card uses a ratio.
+      final winRatePercent = metrics['winRate'];
+      if (winRatePercent is num) {
+        // Nested metrics are authoritative and use percent points; always
+        // normalize them even if a caller flattened winRate onto the root.
+        modifiedJson['winRate'] = winRatePercent / 100;
+      }
       modifiedJson['winningTrades'] ??= metrics['winningTrades'];
       modifiedJson['losingTrades'] ??= metrics['losingTrades'];
       modifiedJson['openPositions'] ??= metrics['openPositions'];
 
       modifiedJson['totalValue'] ??=
-          json['currentCapital'] ?? metrics['totalValue'];
+          metrics['totalValue'] ?? json['currentCapital'];
       // Do NOT seed Live P&L from realized netProfitLoss — that made open-only
       // mail books look like Live ₹0 before am-portfolio / holdings heal runs.
       modifiedJson['totalGainLoss'] ??=

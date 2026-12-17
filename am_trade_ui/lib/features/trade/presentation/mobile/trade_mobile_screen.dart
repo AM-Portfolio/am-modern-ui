@@ -11,6 +11,7 @@ import '../../trade_calendar_providers.dart';
 import '../components/templates/trade_portfolio_discovery_template.dart';
 import '../cubit/trade_controller_cubit.dart';
 import '../models/trade_portfolio_view_model.dart';
+import '../../internal/data/portfolio_book_merge.dart';
 import '../paper/paper_portfolio.dart';
 import '../paper/paper_wallet_banner.dart';
 import '../../providers/oms_providers.dart';
@@ -196,17 +197,19 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
     );
   }
 
-  void _onPortfolioSelected(String portfolioId, String portfolioName) {
+  void _onPortfolioSelected(String portfolioId, String portfolioName,
+      {bool autoSelect = false}) {
     setState(() {
       _currentPortfolioId = portfolioId;
       _currentPortfolioName = portfolioName;
       // Automatically switch to holdings view when portfolio is selected
-      _selectedView = MobileTradeViewType.holdings;
+      if (!autoSelect) _selectedView = MobileTradeViewType.holdings;
     });
 
     // Notify parent for cross-layout sync
     widget.onPortfolioChanged?.call(portfolioId, portfolioName);
-    widget.onTabChanged?.call(MobileTradeViewType.holdings.index);
+    if (!autoSelect)
+      widget.onTabChanged?.call(MobileTradeViewType.holdings.index);
 
     AppLogger.info(
       'Portfolio selected: $portfolioName ($portfolioId)',
@@ -221,10 +224,22 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final portfolios =
+        ref.watch(tradePortfoliosStreamProvider).asData?.value ?? const [];
+    if (portfolios.isNotEmpty &&
+        isDemoBookName(_currentPortfolioName) &&
+        portfolios.every((book) => book.id != _currentPortfolioId)) {
+      final replacement = portfolios.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && isDemoBookName(_currentPortfolioName)) {
+          _onPortfolioSelected(replacement.id, replacement.name,
+              autoSelect: true);
+        }
+      });
+    }
     final isAddTrade = _selectedView == MobileTradeViewType.addTrade;
     final onSurface = context.colors.textPrimary;
-    final accent =
-        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return UnifiedSidebarScaffold(
       module: ModuleType.trade,
@@ -283,7 +298,11 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                   onTap: () => _onViewChanged(MobileTradeViewType.analysis),
                 ),
             ],
-      body: isAddTrade
+      body: isAddTrade ||
+              _selectedView == MobileTradeViewType.journal ||
+              (_selectedView == MobileTradeViewType.analysis &&
+                  _currentPortfolioId != null &&
+                  _currentPortfolioId != 'all')
           ? _buildMainContent(context)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -297,23 +316,36 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
 
   /// Household left of portfolio — visible on mobile (sidebar picker is desktop-only).
   Widget _buildMobileFamilyPortfolioBar() {
+    return _buildMobileFamilyPortfolioBarContent(padded: true);
+  }
+
+  Widget _buildMobileFamilyPortfolioBarContent({required bool padded}) {
     final portfoliosAsync = ref.watch(enrichedTradePortfoliosProvider);
     return portfoliosAsync.when(
       data: (source) {
         final omsCubit = ref.watch(omsCubitProvider).asData?.value;
         final paper = omsCubit?.state.paperWallet;
         final merged = mergePaperWallet(source, paper);
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-          child: _buildFamilyAwareMobilePicker(merged),
+        final picker = _buildFamilyAwareMobilePicker(
+          merged,
+          showFamilyControl: padded,
         );
+        return padded
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                child: picker,
+              )
+            : picker;
       },
       loading: () => const SizedBox.shrink(),
       error: (_, __) => const SizedBox.shrink(),
     );
   }
 
-  Widget _buildFamilyAwareMobilePicker(List<TradePortfolioViewModel> source) {
+  Widget _buildFamilyAwareMobilePicker(
+    List<TradePortfolioViewModel> source, {
+    bool showFamilyControl = true,
+  }) {
     final hub = ref.watch(accountsHubProvider).asData?.value;
     final familyByPortfolioId = <String, String?>{
       for (final portfolio in hub?.portfolios ?? const [])
@@ -352,7 +384,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
         : 'You';
 
     return FamilyAwarePortfolioPicker<TradePortfolioViewModel>(
-      showFamilyFilter: showFamily,
+      showFamilyFilter: showFamily && showFamilyControl,
       familyFilterKey: filterKey,
       primaryLabel: primaryLabel,
       members: members,
@@ -454,6 +486,8 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
           portfolioId: _currentPortfolioId,
           embedded: true,
           initialTab: widget.initialJournalTab,
+          mobilePortfolioPicker:
+              _buildMobileFamilyPortfolioBarContent(padded: false),
         );
 
       case MobileTradeViewType.analysis:
@@ -464,6 +498,8 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
           portfolioId: _currentPortfolioId!,
           portfolioName: _currentPortfolioName,
           embedded: true,
+          mobilePortfolioPicker:
+              _buildMobileFamilyPortfolioBarContent(padded: false),
         );
 
       case MobileTradeViewType.addTrade:
@@ -649,18 +685,21 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                             ],
                           ),
                           actions: [
-                            TextButton(
+                            AppButton(
+                              text: 'Cancel',
+                              type: AppButtonType.text,
+                              textColor: colors.textSecondary,
+                              height: 40,
                               onPressed: () => Navigator.of(ctx).pop(false),
-                              child: const Text('Cancel'),
                             ),
-                            FilledButton.icon(
+                            AppButton(
+                              text: 'Delete',
+                              icon: Icons.delete_rounded,
+                              type: AppButtonType.primary,
+                              backgroundColor: colors.statusError,
+                              textColor: colors.actionPrimaryFg,
+                              height: 40,
                               onPressed: () => Navigator.of(ctx).pop(true),
-                              icon: const Icon(Icons.delete_rounded, size: 18),
-                              label: const Text('Delete'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: colors.statusError,
-                                foregroundColor: colors.actionPrimaryFg,
-                              ),
                             ),
                           ],
                         ),
@@ -680,6 +719,12 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
                         final repository =
                             ref.read(tradeRepositoryProvider).value;
                         repository?.removeCachedPortfolio(portfolio.id);
+                        // Trade deletion is completed locally before the portfolio
+                        // service consumes its Kafka delete event. Re-fetch after that
+                        // propagation window to avoid restoring a stale source card.
+                        Future<void>.delayed(const Duration(seconds: 2), () {
+                          if (mounted) handleRefresh();
+                        });
                         if (_currentPortfolioId == portfolio.id) {
                           setState(() {
                             _currentPortfolioId = null;
@@ -759,8 +804,7 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
   /// Build prompt to select a portfolio
   Widget _buildSelectPortfolioPrompt(MobileTradeViewType viewType) {
     final colors = context.colors;
-    final accent =
-        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -801,16 +845,15 @@ class _TradeMobileScreenState extends ConsumerState<TradeMobileScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.xl),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.account_balance_wallet),
-              label: const Text('Browse Portfolios'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: accent,
-                foregroundColor: colors.actionPrimaryFg,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.sm + AppSpacing.xs,
-                ),
+            AppButton(
+              text: 'Browse Portfolios',
+              icon: Icons.account_balance_wallet_outlined,
+              type: AppButtonType.primary,
+              backgroundColor: accent,
+              textColor: colors.actionPrimaryFg,
+              height: 42,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
               ),
               onPressed: () {
                 setState(() {

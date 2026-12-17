@@ -145,29 +145,30 @@ class TemplateCategoryFilter extends StatelessWidget {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return ActionChip(
       avatar: Icon(
         icon,
         size: 16,
         color: isSelected
-            ? Theme.of(context).colorScheme.onPrimary
-            : ModuleColors.trade,
+            ? context.colors.actionPrimaryFg
+            : accent,
       ),
       label: Text(
         label,
         style: TextStyle(
           color: isSelected
-              ? Theme.of(context).colorScheme.onPrimary
-              : Theme.of(context).colorScheme.onSurface,
+              ? context.colors.actionPrimaryFg
+              : context.colors.textPrimary,
           fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
         ),
       ),
       backgroundColor:
-          isSelected ? ModuleColors.trade : Theme.of(context).colorScheme.surface,
+          isSelected ? accent : context.colors.cardSurface,
       side: BorderSide(
         color: isSelected
             ? Colors.transparent
-            : Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+            : context.colors.border.withValues(alpha: 0.4),
       ),
       onPressed: onTap,
     );
@@ -182,11 +183,12 @@ class TemplateCategoryFilter extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
         color: isSelected
-            ? ModuleColors.trade.withValues(alpha: 0.10)
+            ? accent.withValues(alpha: 0.10)
             : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
@@ -199,7 +201,7 @@ class TemplateCategoryFilter extends StatelessWidget {
                 Icon(
                   icon,
                   size: 18,
-                  color: isSelected ? ModuleColors.trade : colors.textSecondary,
+                  color: isSelected ? accent : colors.textSecondary,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -209,7 +211,7 @@ class TemplateCategoryFilter extends StatelessWidget {
                           fontWeight:
                               isSelected ? FontWeight.w600 : FontWeight.w500,
                           color: isSelected
-                              ? ModuleColors.trade
+                              ? accent
                               : colors.textPrimary,
                         ),
                     overflow: TextOverflow.ellipsis,
@@ -221,7 +223,7 @@ class TemplateCategoryFilter extends StatelessWidget {
                         fontWeight:
                             isSelected ? FontWeight.w600 : FontWeight.w500,
                         color: isSelected
-                            ? ModuleColors.trade
+                            ? accent
                             : colors.textSecondary,
                       ),
                 ),
@@ -230,7 +232,7 @@ class TemplateCategoryFilter extends StatelessWidget {
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
-                    color: ModuleColors.trade,
+                    color: accent,
                   ),
                 ],
               ],

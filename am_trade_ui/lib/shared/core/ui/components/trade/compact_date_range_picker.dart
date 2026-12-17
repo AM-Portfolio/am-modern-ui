@@ -803,23 +803,18 @@ class _TradeCompactDateRangePickerDialogState
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: colors.textSecondary,
             onPressed: () => Navigator.of(context).pop(),
-            style: TextButton.styleFrom(
-              foregroundColor: colors.textSecondary,
-              shape: RoundedRectangleBorder(borderRadius: AppRadii.button),
-            ),
-            child: const Text('Cancel'),
           ),
           const SizedBox(width: AppSpacing.sm),
-          ElevatedButton(
+          AppButton(
+            text: 'Apply',
+            backgroundColor: accent,
+            textColor: onAccent,
             onPressed: _startDate != null ? _applySelection : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: accent,
-              foregroundColor: onAccent,
-              shape: RoundedRectangleBorder(borderRadius: AppRadii.button),
-            ),
-            child: const Text('Apply'),
           ),
         ],
       ),

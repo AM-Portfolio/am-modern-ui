@@ -545,16 +545,17 @@ class TradeJournalWorkflowPageState
         title: const Text('Delete journal?'),
         content: Text('“$title” will be removed.'),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: ctx.colors.textSecondary,
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppButton(
+            text: 'Delete',
+            backgroundColor: ctx.statusError,
+            textColor: ctx.colors.actionPrimaryFg,
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.statusError,
-            ),
-            child: const Text('Delete'),
           ),
         ],
       ),
@@ -612,7 +613,7 @@ class TradeJournalWorkflowPageState
 
   Widget _stepBadge(BuildContext context, int stepIndex, {required bool active}) {
     final colors = context.colors;
-    final accent = ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     const size = 28.0;
     return Container(
       width: size,
@@ -878,6 +879,7 @@ class TradeJournalWorkflowPageState
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     Widget buildRow(EdgeInsets padding) {
+      final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
       return Padding(
         padding: padding,
         child: Row(
@@ -886,7 +888,7 @@ class TradeJournalWorkflowPageState
               text: 'Close',
               type: AppButtonType.secondary,
               isOutlined: true,
-              textColor: ModuleColors.trade,
+              textColor: accent,
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               onPressed: () async {
@@ -908,12 +910,12 @@ class TradeJournalWorkflowPageState
               },
             ),
             if (!_readOnly && !_isNew && !_entry.id.startsWith('temp-'))
-              TextButton(
+              AppButton(
+                text: 'Delete',
+                type: AppButtonType.text,
+                height: 40,
+                textColor: colors.statusError,
                 onPressed: _saving ? null : _confirmDelete,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.statusError,
-                ),
-                child: const Text('Delete'),
               ),
             const Spacer(),
             if (_readOnly) ...[
@@ -937,7 +939,7 @@ class TradeJournalWorkflowPageState
                 text: 'Save Draft',
                 type: AppButtonType.secondary,
                 isOutlined: true,
-                textColor: ModuleColors.trade,
+                textColor: accent,
                 onPressed: _saving ? null : () => _save(complete: false),
                 height: 40,
                 padding:
@@ -947,7 +949,8 @@ class TradeJournalWorkflowPageState
               AppButton(
                 text: 'Save',
                 icon: Icons.check_rounded,
-                backgroundColor: ModuleColors.trade,
+                backgroundColor: accent,
+                textColor: colors.actionPrimaryFg,
                 isLoading: _saving,
                 onPressed: _saving ? null : () => _save(complete: true),
                 height: 40,

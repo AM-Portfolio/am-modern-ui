@@ -126,8 +126,13 @@ class ConfigService {
     return _config!;
   }
 
-  static Future<void> initialize() async {
+  /// URL path the `config*.json` files are served under (web). Apps sharing a
+  /// host with another app pass their own prefix, e.g. `/auth-ui/`.
+  static String _assetBase = '/';
+
+  static Future<void> initialize({String assetBase = '/'}) async {
     if (_config != null) return;
+    _assetBase = assetBase;
 
     BootTrace.instance.mark('config_start');
     final merged = await _loadMergedConfig();
@@ -286,7 +291,9 @@ class ConfigService {
   static Future<Map<String, dynamic>?> _fetchJson(String path) async {
     final fetchSw = Stopwatch()..start();
     try {
-      final uri = Uri.base.resolve(path).replace(
+      final uri = Uri.base
+          .resolve('$_assetBase${path.substring(1)}')
+          .replace(
         queryParameters: {
           'cb': DateTime.now().millisecondsSinceEpoch.toString(),
         },
@@ -355,7 +362,13 @@ class ConfigService {
     final portfolioUrl = _services['portfolio'] ?? '$api/portfolio';
     final marketUrl = _services['market'] ?? '$api/market';
     final tradesUrl = _services['trade'] ?? _services['trades'] ?? '$api/trade';
-    final omsUrl = _services['oms'] ?? api;
+    // OMS has its own ingress routes at the host root (`/v1/wallets` and
+    // `/v1/orders`). Do not reuse the Java trade gateway prefix here:
+    // `/trade/v1/wallets` is routed to the Java service, which has no OMS
+    // wallet controller and responds with a 500 static-resource error.
+    // Deployments with a separate OMS host can still provide `services.oms`.
+    final omsUrl = _services['oms'] ??
+        '$api';
     final analysisUrl = _services['analysis'] ?? '$api/analysis';
     final newsUrl = _services['news'] ?? '$api/news';
     final gmailUrl = _services['gmail'] ?? '$api/gmail';

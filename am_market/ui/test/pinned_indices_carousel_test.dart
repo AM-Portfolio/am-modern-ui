@@ -99,4 +99,24 @@ void main() {
     expect(scroll.position.pixels, greaterThan(0));
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('mobile strip advances automatically when motion is enabled',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final provider = _MarketProvider();
+    addTearDown(provider.dispose);
+
+    await tester.pumpWidget(
+        _dashboard(provider, reduceMotion: false, onSelect: (_) {}));
+    // Advance in frame-sized steps because the ticker intentionally ignores
+    // long gaps (for example when a tab is backgrounded).
+    for (var i = 0; i < 180; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(scroll.position.pixels, greaterThan(0));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

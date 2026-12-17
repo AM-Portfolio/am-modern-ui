@@ -187,6 +187,7 @@ class UnifiedSidebarScaffold extends StatefulWidget {
 
 class _UnifiedSidebarScaffoldState extends State<UnifiedSidebarScaffold>
     with TickerProviderStateMixin {
+  final GlobalKey _mobileSelectedTabKey = GlobalKey();
   late AnimationController _animationController;
   late Animation<double> _widthAnimation;
   late AnimationController _mobileTabsController;
@@ -378,7 +379,6 @@ class _UnifiedSidebarScaffoldState extends State<UnifiedSidebarScaffold>
     // User requested up to 6 elements to be percentage based, so fillTrack up to 6
     final fillTrack = items.length <= 6;
     final selectedIndex = items.indexWhere((item) => item.isSelected);
-    final selectedKey = GlobalKey();
     // Taller track so label sits above icon (not cramped side-by-side).
     const trackHeight = 58.0;
     const segmentHeight = 50.0;
@@ -389,7 +389,7 @@ class _UnifiedSidebarScaffoldState extends State<UnifiedSidebarScaffold>
         selectedIndex != _lastEnsuredMobileTabIndex) {
       _lastEnsuredMobileTabIndex = selectedIndex;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final selectedContext = selectedKey.currentContext;
+        final selectedContext = _mobileSelectedTabKey.currentContext;
         if (selectedContext != null && mounted) {
           Scrollable.ensureVisible(
             selectedContext,
@@ -516,7 +516,7 @@ class _UnifiedSidebarScaffoldState extends State<UnifiedSidebarScaffold>
                 Expanded(
                   child: buildSegment(
                     items[i],
-                    key: i == selectedIndex ? selectedKey : null,
+                    key: i == selectedIndex ? _mobileSelectedTabKey : null,
                   ),
                 ),
               if (trailing != null) trailing,
@@ -534,7 +534,7 @@ class _UnifiedSidebarScaffoldState extends State<UnifiedSidebarScaffold>
                   separatorBuilder: (_, __) => const SizedBox(width: 2),
                   itemBuilder: (context, index) => buildSegment(
                     items[index],
-                    key: index == selectedIndex ? selectedKey : null,
+                    key: index == selectedIndex ? _mobileSelectedTabKey : null,
                   ),
                 ),
               ),

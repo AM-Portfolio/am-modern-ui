@@ -96,9 +96,15 @@ class _DashboardUsersHubWidgetState
             ),
           ],
         ),
-        data: (hub) {
-          final personaDemat =
-              _filteredDematByFamily(hub.dematAccounts, familyMemberId);
+        data: (rawHub) {
+          return ListenableBuilder(
+            listenable: PortfolioDataRefresh.instance,
+            builder: (context, _) {
+              final hub = rawHub.withoutDeletedFamilyMembers(
+                PortfolioDataRefresh.instance.deletedFamilyMemberIds,
+              );
+              final personaDemat =
+                  _filteredDematByFamily(hub.dematAccounts, familyMemberId);
           final personaBooks = hub.portfolios
               .where((p) => _matchesPersona(p.familyMemberId, familyMemberId))
               .toList();
@@ -123,10 +129,14 @@ class _DashboardUsersHubWidgetState
           final directoryDemat = demat
               .where((a) => (a.accountType ?? '').toLowerCase() != 'mf')
               .toList();
-          // Prefer CAS directory for Demat/MF lists (full account rows).
-          final mfRows = directoryMf.isNotEmpty ? directoryMf : casMf;
-          final dematOnly =
-              directoryDemat.isNotEmpty ? directoryDemat : casDemat;
+          // Prefer CAS directory for Demat/MF lists (full account rows), lifting
+          // zero/missing directory balances from uniquely matched books.
+          final mfRows = directoryMf.isNotEmpty
+              ? liftDirectoryAccountValues(directoryMf, personaBooks)
+              : casMf;
+          final dematOnly = directoryDemat.isNotEmpty
+              ? liftDirectoryAccountValues(directoryDemat, personaBooks)
+              : casDemat;
           final portfolios = _filteredPortfolios(hub, familyMemberId);
           final isFamily = _primary == _UsersPrimaryTab.family;
           final isOverview = _primary == _UsersPrimaryTab.overview;
@@ -170,8 +180,6 @@ class _DashboardUsersHubWidgetState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _CompactHeader(
-                identity: hub.identity,
-                nps: personaNps,
                 onOpenUsers: widget.onOpenUsers,
                 tabs: _CompactFilterRow(
                   selected: _primary,
@@ -268,6 +276,8 @@ class _DashboardUsersHubWidgetState
               ],
             ],
           );
+            },
+          );
         },
       ),
     );
@@ -295,6 +305,7 @@ class _DashboardUsersHubWidgetState
           valueLabel: personaNps.totalValue != null
               ? currency.format(personaNps.totalValue)
               : '—',
+          numericValue: personaNps.totalValue,
           weightLabel: _pctOfScope(personaNps.totalValue, scopeTotal),
           letter: 'N',
           tintSeed: 'nps',
@@ -315,6 +326,7 @@ class _DashboardUsersHubWidgetState
           valueLabel: a.holdingValue != null
               ? currency.format(a.holdingValue)
               : '—',
+          numericValue: a.holdingValue,
           weightLabel: _pctOfScope(a.holdingValue, scopeTotal),
           letter: _letterOf(a.dpName ?? a.mappedBroker ?? a.accountNo),
           tintSeed: a.mappedBroker ?? a.dpName ?? a.accountNo,
@@ -336,34 +348,50 @@ class _DashboardUsersHubWidgetState
           valueLabel: a.holdingValue != null
               ? currency.format(a.holdingValue)
               : '—',
+          numericValue: a.holdingValue,
           weightLabel: _pctOfScope(a.holdingValue, scopeTotal),
           letter: _letterOf(a.amcName ?? a.folio ?? 'M'),
           tintSeed: a.amcName ?? a.folio ?? 'mf',
           searchBlob: '${a.folio} ${a.amcName} ${a.mappedBroker} mf mutual',
         ),
       for (final p in portfolios)
-        _MappedItem(
-          kind: _MappedKind.broker,
-          title: p.displayName?.trim().isNotEmpty == true
-              ? p.displayName!.trim()
-              : (p.brokerType ?? p.portfolioId ?? 'Broker'),
-          typeLabel: 'Broker',
-          meta: [
-            if (p.brokerType != null && p.brokerType!.isNotEmpty) p.brokerType!,
-            if (p.dematBoid != null && p.dematBoid!.isNotEmpty)
-              'BOID ${p.dematBoid}',
-          ].join(' · '),
-          status: 'Active',
-          valueLabel: p.current != null ? currency.format(p.current) : '—',
-          weightLabel: _pctOfScope(p.current, scopeTotal),
-          letter: _letterOf(p.displayName ?? p.brokerType ?? 'B'),
-          tintSeed: p.brokerType ?? p.displayName ?? 'broker',
-          searchBlob:
-              '${p.displayName} ${p.brokerType} ${p.dematBoid} ${p.portfolioId} broker',
-          portfolio: p,
-        ),
+        if (!dematOnly.any((a) => directoryMatchesBook(a, p)))
+          _MappedItem(
+            kind: _MappedKind.broker,
+            title: p.displayName?.trim().isNotEmpty == true
+                ? p.displayName!.trim()
+                : (p.brokerType ?? p.portfolioId ?? 'Broker'),
+            typeLabel: 'Broker',
+            meta: [
+              if (p.brokerType != null && p.brokerType!.isNotEmpty) p.brokerType!,
+              if (p.dematBoid != null && p.dematBoid!.isNotEmpty)
+                'BOID ${p.dematBoid}',
+            ].join(' · '),
+            status: 'Active',
+            valueLabel: p.current != null ? currency.format(p.current) : '—',
+            numericValue: p.current,
+            weightLabel: _pctOfScope(p.current, scopeTotal),
+            letter: _letterOf(p.displayName ?? p.brokerType ?? 'B'),
+            tintSeed: p.brokerType ?? p.displayName ?? 'broker',
+            searchBlob:
+                '${p.displayName} ${p.brokerType} ${p.dematBoid} ${p.portfolioId} broker',
+            portfolio: p,
+          ),
     ];
-    return items;
+    // Show funded accounts first (descending value) with stable tie-breaking so
+    // zero-balance demats do not hide active holdings above the fold.
+    double? finiteOrNull(double? v) => (v != null && v.isFinite) ? v : null;
+    final indexed = items.asMap().entries.toList()
+      ..sort((a, b) {
+        final av = finiteOrNull(a.value.numericValue);
+        final bv = finiteOrNull(b.value.numericValue);
+        if (av == null && bv == null) return a.key.compareTo(b.key);
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        final cmp = bv.compareTo(av);
+        return cmp != 0 ? cmp : a.key.compareTo(b.key);
+      });
+    return [for (final e in indexed) e.value];
   }
 
   String _letterOf(String raw) {
@@ -697,93 +725,62 @@ class _CompactHeader extends StatelessWidget {
   const _CompactHeader({
     required this.onOpenUsers,
     required this.tabs,
-    this.identity,
-    this.nps,
   });
 
-  final AccountsIdentity? identity;
-  final NpsMetaRow? nps;
   final VoidCallback? onOpenUsers;
   final Widget tabs;
 
   @override
   Widget build(BuildContext context) {
-    final rawName = identity?.name ?? nps?.subscriberName;
-    final name = () {
-      final n = rawName?.trim() ?? '';
-      if (n.isEmpty) return '—';
-      if (!n.contains(' ') && n.length <= 12) return n.toUpperCase();
-      return n;
-    }();
     final accent = ModuleColors.dashboard;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: context.statusSuccess,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            InkWell(
-              onTap: onOpenUsers,
-              borderRadius: BorderRadius.circular(AppRadii.xs),
-              child: Text(
-                DashboardWidgetId.accountsHub.label.toUpperCase(),
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  letterSpacing: 0.6,
-                  color: accent,
-                ),
-              ),
-            ),
-            const Spacer(),
-            if (onOpenUsers != null)
-              IconButton(
-                tooltip: 'Open Users',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                onPressed: onOpenUsers,
-                icon: Icon(Icons.open_in_new_rounded, size: 16, color: accent),
-              ),
-          ],
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: context.statusSuccess,
+            shape: BoxShape.circle,
+          ),
         ),
-        const SizedBox(height: 4),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.text.body().copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                    ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: tabs,
+        const SizedBox(width: 7),
+        InkWell(
+          onTap: onOpenUsers,
+          borderRadius: BorderRadius.circular(AppRadii.xs),
+          child: Text(
+            'User Hub',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.body().copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
                 ),
-              ),
-            ),
-          ],
+          ),
         ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: tabs,
+            ),
+          ),
+        ),
+        if (onOpenUsers != null) ...[
+          const SizedBox(width: 6),
+          IconButton(
+            tooltip: 'Open Users',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: onOpenUsers,
+            icon: Icon(Icons.open_in_new_rounded, size: 16, color: accent),
+          ),
+        ],
       ],
     );
   }
@@ -1037,6 +1034,7 @@ class _MappedItem {
     required this.letter,
     required this.tintSeed,
     required this.searchBlob,
+    this.numericValue,
     this.weightLabel,
     this.portfolio,
   });
@@ -1047,6 +1045,7 @@ class _MappedItem {
   final String meta;
   final String status;
   final String valueLabel;
+  final double? numericValue;
   final String? weightLabel;
   final String letter;
   final String tintSeed;
@@ -1096,31 +1095,15 @@ class _MappedAccountCard extends StatelessWidget {
   final _MappedItem item;
   final VoidCallback onTap;
 
-  Color _tint(BuildContext context) {
-    final seed = item.tintSeed.toUpperCase();
-    if (seed.contains('GROWW')) return context.colors.statusSuccess;
-    if (seed.contains('ZERODHA')) return context.colors.statusError;
-    if (seed.contains('ANGEL')) return ModuleColors.dashboard;
-    if (item.kind == _MappedKind.nps) return ModuleColors.dashboard;
-    final hash = seed.codeUnits.fold<int>(0, (a, b) => a + b);
-    final palette = [
-      context.colors.statusSuccess,
-      context.colors.statusError,
-      ModuleColors.dashboard,
-      context.colors.statusWarning,
-    ];
-    return palette[hash % palette.length];
-  }
-
   @override
   Widget build(BuildContext context) {
     final accent = ModuleColors.dashboard;
-    final tint = _tint(context);
+    final tint = accent;
     final muted = context.colors.textSecondary;
     final active = item.status.toLowerCase().contains('active');
 
     return Material(
-      color: Theme.of(context).colorScheme.surface,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AppRadii.sm),
       child: InkWell(
         onTap: onTap,
@@ -1132,13 +1115,6 @@ class _MappedAccountCard extends StatelessWidget {
             border: Border.all(
               color: context.colors.border.withValues(alpha: 0.4),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: tint.withValues(alpha: 0.14),
-                blurRadius: 12,
-                offset: const Offset(6, 8),
-              ),
-            ],
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -1148,14 +1124,11 @@ class _MappedAccountCard extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: tint.withValues(alpha: 0.2),
+                  color: tint.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: tint.withValues(alpha: 0.25),
-                      blurRadius: 8,
-                    ),
-                  ],
+                  border: Border.all(
+                    color: tint.withValues(alpha: 0.22),
+                  ),
                 ),
                 child: Text(
                   item.letter,

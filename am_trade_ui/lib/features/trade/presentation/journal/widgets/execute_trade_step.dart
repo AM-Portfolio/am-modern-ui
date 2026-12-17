@@ -304,21 +304,28 @@ class ExecuteTradeStepState extends ConsumerState<ExecuteTradeStep> {
           ),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: ctx.colors.textSecondary,
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
           ),
           if (portfolioId != null && portfolioId!.isNotEmpty)
-            TextButton(
+            AppButton(
+              text: 'Refresh',
+              type: AppButtonType.text,
+              textColor: ModuleColorProvider.maybeOf(ctx) ?? ModuleColors.trade,
               onPressed: () {
                 Navigator.pop(ctx);
                 _loadPortfolioTrades();
               },
-              child: const Text('Refresh'),
             ),
-          FilledButton(
+          AppButton(
+            text: 'Link',
+            backgroundColor:
+                ModuleColorProvider.maybeOf(ctx) ?? ModuleColors.trade,
+            textColor: ctx.colors.actionPrimaryFg,
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Link'),
           ),
         ],
       ),
@@ -396,13 +403,16 @@ class ExecuteTradeStepState extends ConsumerState<ExecuteTradeStep> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: ModuleColors.trade.withValues(alpha: 0.18),
+                        color: (ModuleColorProvider.maybeOf(context) ??
+                                ModuleColors.trade)
+                            .withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         (entry.tradeDirection ?? 'LONG').toUpperCase(),
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: ModuleColors.trade,
+                          color: ModuleColorProvider.maybeOf(context) ??
+                              ModuleColors.trade,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -427,7 +437,12 @@ class ExecuteTradeStepState extends ConsumerState<ExecuteTradeStep> {
             ),
             child: Row(
               children: [
-                Icon(Icons.link, color: ModuleColors.trade, size: 18),
+                Icon(
+                  Icons.link,
+                  color:
+                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -442,18 +457,14 @@ class ExecuteTradeStepState extends ConsumerState<ExecuteTradeStep> {
                     ),
                   ),
                 ),
-                TextButton(
+                AppButton(
+                  text: entry.tradeId == null ? 'Link' : 'Change',
+                  type: AppButtonType.text,
+                  height: 30,
+                  textColor:
+                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   onPressed: () => _showLinkDialog(context),
-                  style: TextButton.styleFrom(
-                    foregroundColor: ModuleColors.trade,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    entry.tradeId == null ? 'Link' : 'Change',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
                 ),
               ],
             ),

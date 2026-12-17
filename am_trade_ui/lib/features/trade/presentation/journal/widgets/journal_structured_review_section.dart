@@ -169,17 +169,16 @@ class _MiniReviewRowTile extends StatelessWidget {
                 ),
               ),
               if (row.onOpenFullReview != null)
-                TextButton(
-                  onPressed: row.onOpenFullReview,
-                  style: TextButton.styleFrom(
-                    foregroundColor: ModuleColorProvider.maybeOf(context) ??
-                        ModuleColors.trade,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    visualDensity: VisualDensity.compact,
+                AppButton(
+                  text: 'Open full review',
+                  type: AppButtonType.text,
+                  height: 32,
+                  textColor:
+                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
                   ),
-                  child: const Text('Open full review'),
+                  onPressed: row.onOpenFullReview,
                 ),
             ],
           ),

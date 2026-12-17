@@ -172,7 +172,8 @@ class _AddFolderDialogState extends State<AddFolderDialog> {
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: isSelected
-                                  ? ModuleColors.trade
+                                  ? (ModuleColorProvider.maybeOf(context) ??
+                                      ModuleColors.trade)
                                   : Colors.transparent,
                               width: 3,
                             ),
@@ -248,22 +249,21 @@ class _AddFolderDialogState extends State<AddFolderDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextButton(
+                  AppButton(
+                    text: 'Cancel',
+                    type: AppButtonType.text,
+                    height: 40,
+                    textColor: colors.textSecondary,
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 12),
-                  FilledButton.icon(
+                  AppButton(
+                    text: 'Create Folder',
+                    icon: Icons.add,
+                    height: 40,
+                    backgroundColor: _selectedColor,
+                    textColor: colors.actionPrimaryFg,
                     onPressed: _handleCreate,
-                    icon: const Icon(Icons.add, size: 20),
-                    label: const Text('Create Folder'),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                      backgroundColor: _selectedColor,
-                    ),
                   ),
                 ],
               ).animate().fadeIn(delay: 200.ms),

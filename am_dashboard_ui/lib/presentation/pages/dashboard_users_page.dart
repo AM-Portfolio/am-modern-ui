@@ -91,51 +91,6 @@ class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
     );
   }
 
-  List<DematAccountRow> _liftDirectoryValues(
-    List<DematAccountRow> directory,
-    List<AccountsPortfolioRow> books,
-  ) {
-    return directory.map((a) {
-      final dirVal = a.holdingValue ?? 0.0;
-      double bookVal = 0.0;
-      final boid = (a.boid ?? a.accountNo ?? '').trim();
-      final name = (a.dpName ?? '').trim().toLowerCase();
-      for (final b in books) {
-        final bb = (b.dematBoid ?? '').trim();
-        final bn = (b.displayName ?? '').trim().toLowerCase();
-        final matchBoid = boid.isNotEmpty && bb.isNotEmpty && boid == bb;
-        final matchName = name.isNotEmpty && bn.isNotEmpty && name == bn;
-        if (!matchBoid && !matchName) continue;
-        final cur = b.current ?? 0.0;
-        if (cur > bookVal) bookVal = cur;
-      }
-      final lifted = dirVal > bookVal ? dirVal : bookVal;
-      if (lifted == dirVal) return a;
-      return DematAccountRow(
-        accountNo: a.accountNo,
-        accountType: a.accountType,
-        status: a.status,
-        email: a.email,
-        mobile: a.mobile,
-        holderName: a.holderName,
-        dpId: a.dpId,
-        clientId: a.clientId,
-        boid: a.boid,
-        dpName: a.dpName,
-        nominee: a.nominee,
-        nomineeRegistered: a.nomineeRegistered,
-        frozenStatus: a.frozenStatus,
-        holdingValue: lifted,
-        mappedBroker: a.mappedBroker,
-        amcName: a.amcName,
-        folio: a.folio,
-        active: a.active,
-        portfolioId: a.portfolioId,
-        familyMemberId: a.familyMemberId,
-      );
-    }).toList();
-  }
-
   bool _matchesPersona(String? rowFamilyId) {
     if (_familyMemberId == FavoritePersonaStore.kAll) return true;
     final primary = rowFamilyId == null || rowFamilyId.trim().isEmpty;
@@ -179,7 +134,36 @@ class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
     );
   }
 
-  Widget _body(BuildContext context, AccountsHub hub) {
+  Widget _body(BuildContext context, AccountsHub rawHub) {
+    return ListenableBuilder(
+      listenable: PortfolioDataRefresh.instance,
+      builder: (context, _) {
+        final deletingIds = PortfolioDataRefresh.instance.deletedFamilyMemberIds;
+        final hub = deletingIds.isEmpty
+            ? rawHub
+            : AccountsHub(
+                identity: rawHub.identity,
+                stats: rawHub.stats,
+                portfolios: rawHub.portfolios
+                    .where((p) => !deletingIds.contains(p.familyMemberId?.trim()))
+                    .toList(),
+                dematAccounts: rawHub.dematAccounts
+                    .where((a) => !deletingIds.contains(a.familyMemberId?.trim()))
+                    .toList(),
+                nps: rawHub.nps,
+                npsAccounts: rawHub.npsAccounts
+                    .where((n) => !deletingIds.contains(n.familyMemberId?.trim()))
+                    .toList(),
+                familyMembers: rawHub.familyMembers
+                    .where((m) => !deletingIds.contains(m.id?.trim()))
+                    .toList(),
+              );
+        return _buildBodyContent(context, hub);
+      },
+    );
+  }
+
+  Widget _buildBodyContent(BuildContext context, AccountsHub hub) {
     final name = hub.identity?.name ?? hub.nps?.subscriberName;
     final pran = hub.identity?.pran ?? hub.nps?.pran;
     final hasLinked = (hub.portfolios.isNotEmpty) ||
@@ -206,10 +190,10 @@ class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
     // CAS_DEMAT books only fill in when the directory is empty for that persona.
     // Row value = max(directory, matched book) so empty books do not understate.
     final demat = directoryDemat.isNotEmpty
-        ? _liftDirectoryValues(directoryDemat, dematBooks)
+        ? liftDirectoryAccountValues(directoryDemat, personaBooks)
         : dematBooks.map(_bookAsAccount).toList();
     final mf = directoryMf.isNotEmpty
-        ? _liftDirectoryValues(directoryMf, mfBooks)
+        ? liftDirectoryAccountValues(directoryMf, personaBooks)
         : mfBooks.map(_bookAsAccount).toList();
     // Broker tab: live books union valued first-class CAS directory rows.
     final runningBrokers = runningBrokersUnionDirectory(
@@ -286,7 +270,8 @@ class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
       _UsersPageTab.nps => 'nps',
       _UsersPageTab.family => 'family',
     };
-    final rows = filterAdvancedAccountRowsByTab(rows: allRows, tab: tabKey);
+    final rawRows = filterAdvancedAccountRowsByTab(rows: allRows, tab: tabKey);
+    final rows = tabKey == 'family' ? rawRows : _sortRowsByValueDesc(rawRows);
     final selectedXirr = _selectedXirrPct(hub);
     final activeAccountCount = valuedAccountCountForPersona(
       hub: hub,
@@ -720,23 +705,26 @@ class _DashboardUsersPageState extends ConsumerState<DashboardUsersPage> {
       ),
     );
     if (ok != true || !context.mounted) return;
+    final refresh = PortfolioDataRefresh.instance;
+    refresh.markFamilyMemberDeleting(id);
+    if (_familyMemberId == id) {
+      setState(() => _familyMemberId = null);
+    }
+    if (_favoriteKey == id) {
+      await FavoritePersonaStore.instance.clear(widget.userId);
+      if (mounted) setState(() => _favoriteKey = null);
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name removed')),
+      );
+    }
     try {
       final client = await ref.read(portfolioApiClientProvider.future);
       await deleteFamilyMember(client: client, familyMemberId: id);
-      if (_familyMemberId == id) {
-        setState(() => _familyMemberId = null);
-      }
-      if (_favoriteKey == id) {
-        await FavoritePersonaStore.instance.clear(widget.userId);
-        if (mounted) setState(() => _favoriteKey = null);
-      }
-      ref.invalidate(accountsHubProvider(widget.userId));
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Family member deleted')),
-        );
-      }
+      refresh.finishFamilyMemberDelete(id);
     } catch (e) {
+      refresh.unmarkFamilyMemberDeleting(id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not delete: $e')),
@@ -861,16 +849,19 @@ class _UsersFamilyPanel extends ConsumerWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
+    final refresh = PortfolioDataRefresh.instance;
+    refresh.markFamilyMemberDeleting(id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name removed')),
+      );
+    }
     try {
       final client = await ref.read(portfolioApiClientProvider.future);
       await deleteFamilyMember(client: client, familyMemberId: id);
-      await _refresh(ref);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Family member deleted')),
-        );
-      }
+      refresh.finishFamilyMemberDelete(id);
     } catch (e) {
+      refresh.unmarkFamilyMemberDeleting(id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not delete: $e')),
@@ -1071,14 +1062,14 @@ class _ProfileHeader extends StatelessWidget {
 
   String get _displayName {
     final n = name?.trim() ?? '';
-    if (n.isEmpty) return '—';
+    if (n.isEmpty) return 'You';
     if (!n.contains(' ') && n.length <= 12) return n.toUpperCase();
     return n;
   }
 
   String get _initials {
     final n = name?.trim() ?? '';
-    if (n.isEmpty) return '?';
+    if (n.isEmpty) return 'Y';
     final parts = n.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.length >= 2) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
@@ -1747,4 +1738,21 @@ class _MobilePersonaBar extends StatelessWidget {
       ],
     );
   }
+}
+
+List<AdvancedAccountRow> _sortRowsByValueDesc(List<AdvancedAccountRow> rows) {
+  if (rows.length < 2) return rows;
+  double? finiteOrNull(AdvancedAccountRow r) =>
+      (r.hasValue && r.value.isFinite) ? r.value : null;
+  final indexed = rows.asMap().entries.toList()
+    ..sort((a, b) {
+      final av = finiteOrNull(a.value);
+      final bv = finiteOrNull(b.value);
+      if (av == null && bv == null) return a.key.compareTo(b.key);
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      final cmp = bv.compareTo(av);
+      return cmp != 0 ? cmp : a.key.compareTo(b.key);
+    });
+  return [for (final e in indexed) e.value];
 }

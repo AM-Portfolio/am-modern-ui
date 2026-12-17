@@ -149,6 +149,7 @@ class _TradePreviewDialogState extends State<TradePreviewDialog> {
                         text: 'Cancel',
                         type: AppButtonType.secondary,
                         isOutlined: true,
+                        textColor: colors.textSecondary,
                         onPressed: () => Navigator.of(context).pop(),
                         height: 36,
                       ),
@@ -159,6 +160,7 @@ class _TradePreviewDialogState extends State<TradePreviewDialog> {
                         type: AppButtonType.primary,
                         icon: Icons.check,
                         backgroundColor: accent,
+                        textColor: colors.actionPrimaryFg,
                         onPressed: () =>
                             Navigator.of(context).pop(_selectedIds.toList()),
                         height: 36,

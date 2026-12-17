@@ -279,8 +279,17 @@ class _FilterPanelState extends ConsumerState<FilterPanel> with SingleTickerProv
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
-            FilledButton(
+            AppButton(
+              text: 'Cancel',
+              type: AppButtonType.text,
+              textColor: dialogContext.colors.textSecondary,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
+            AppButton(
+              text: 'Save',
+              backgroundColor:
+                  ModuleColorProvider.maybeOf(dialogContext) ?? ModuleColors.trade,
+              textColor: dialogContext.colors.actionPrimaryFg,
               onPressed: () {
                 final name = nameController.text.trim();
                 if (name.isEmpty) {
@@ -311,7 +320,6 @@ class _FilterPanelState extends ConsumerState<FilterPanel> with SingleTickerProv
                   context,
                 ).showSnackBar(SnackBar(content: Text('Filter "$name" saved successfully')));
               },
-              child: const Text('Save'),
             ),
           ],
         ),
@@ -372,21 +380,27 @@ class _FilterPanelState extends ConsumerState<FilterPanel> with SingleTickerProv
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: ModuleColors.trade.withOpacity(0.1),
+              color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: ModuleColors.trade.withOpacity(0.2)),
+              border: Border.all(
+                color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade).withValues(alpha: 0.2),
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.add_circle_outline_rounded, size: 16, color: ModuleColors.trade),
+                Icon(
+                  Icons.add_circle_outline_rounded,
+                  size: 16,
+                  color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   'Add',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: ModuleColors.trade,
+                    color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                   ),
                 ),
               ],
@@ -439,17 +453,14 @@ class _FilterPanelState extends ConsumerState<FilterPanel> with SingleTickerProv
           ),
           const SizedBox(width: 8),
           // Apply Button
-          FilledButton.icon(
+          AppButton(
+            text: 'Apply',
+            icon: Icons.check_rounded,
+            height: 36,
+            backgroundColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+            textColor: context.colors.actionPrimaryFg,
             onPressed: _applyFilters,
-            icon: const Icon(Icons.check_rounded, size: 16),
-            label: const Text('Apply'),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              minimumSize: const Size(0, 32),
-              visualDensity: VisualDensity.compact,
-              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
           ),
         ],
       ],
@@ -457,17 +468,20 @@ class _FilterPanelState extends ConsumerState<FilterPanel> with SingleTickerProv
     );
   }
 
-  Widget _buildMenuTile(IconData icon, String title, ThemeData theme) => Row(
-    children: [
-      Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(color: ModuleColors.trade.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-        child: Icon(icon, size: 16, color: ModuleColors.trade),
-      ),
-      const SizedBox(width: 12),
-      Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-    ],
-  );
+  Widget _buildMenuTile(IconData icon, String title, ThemeData theme) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(color: accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+          child: Icon(icon, size: 16, color: accent),
+        ),
+        const SizedBox(width: 12),
+        Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+      ],
+    );
+  }
 
   Widget _buildFilterGroupCard(int index, FilterGroup group) => AnimatedSwitcher(
     duration: const Duration(milliseconds: 200),
@@ -511,34 +525,37 @@ class _FilterPanelState extends ConsumerState<FilterPanel> with SingleTickerProv
     );
   }
 
-  Widget _buildEmptyState(ThemeData theme) => Container(
-    margin: const EdgeInsets.only(top: 12),
-    padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(
-      color: ModuleColors.trade.withOpacity(0.03),
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: ModuleColors.trade.withOpacity(0.1)),
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: ModuleColors.trade.withOpacity(0.1), shape: BoxShape.circle),
-          child: Icon(Icons.filter_alt_off_rounded, size: 32, color: ModuleColors.trade.withOpacity(0.6)),
-        ),
+  Widget _buildEmptyState(ThemeData theme) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.1)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: accent.withValues(alpha: 0.1), shape: BoxShape.circle),
+            child: Icon(Icons.filter_alt_off_rounded, size: 32, color: accent.withValues(alpha: 0.6)),
+          ),
         const SizedBox(height: 12),
         Text(
           'No filter groups active',
           style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: theme.hintColor),
         ),
         const SizedBox(height: 4),
-        Text(
-          'Add filter groups to refine your holdings',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor, fontSize: 12),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    ),
-  );
+          Text(
+            'Add filter groups to refine your holdings',
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor, fontSize: 12),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
 }

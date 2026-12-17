@@ -91,6 +91,7 @@ class JournalTradeHeader extends StatelessWidget {
       color: colors.textSecondary,
     );
 
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 0 : AppSpacing.md,
@@ -103,13 +104,13 @@ class JournalTradeHeader extends StatelessWidget {
             height: avatarSize,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: ModuleColors.trade.withValues(alpha: 0.18),
+              color: accent.withValues(alpha: 0.18),
               shape: BoxShape.circle,
             ),
             child: Text(
               initial,
               style: TextStyle(
-                color: ModuleColors.trade,
+                color: accent,
                 fontWeight: FontWeight.w700,
                 fontSize: compact ? 12 : 16,
               ),
@@ -171,11 +172,11 @@ class JournalTradeHeader extends StatelessWidget {
       case 'ARCHIVED':
         return context.statusNeutral;
       case 'DRAFT':
-        return ModuleColors.trade;
+        return ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
       case 'MISSED':
         return context.statusError;
       default:
-        return ModuleColors.trade;
+        return ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     }
   }
 }

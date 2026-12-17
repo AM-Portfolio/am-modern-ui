@@ -50,7 +50,9 @@ Future<DashboardRepository> dashboardRepository(Ref ref) async {
 void _attachDashboardStreaming(Ref ref, String userId) {
   if (userId.isEmpty) return;
   unawaited(
-    ref.read(dashboardStreamingSessionProvider(userId).future).catchError((_) {}),
+    ref
+        .read(dashboardStreamingSessionProvider(userId).future)
+        .catchError((_) {}),
   );
 }
 
@@ -96,8 +98,11 @@ void dashboardParallelKickoff(
   String timeFrame = '1D',
 }) {
   if (userId.isEmpty) return;
-  final visible =
-      ref.watch(dashboardLayoutProvider).visibleSlots.map((s) => s.id).toSet();
+  final visible = ref
+      .watch(dashboardLayoutProvider)
+      .visibleSlots
+      .map((s) => s.id)
+      .toSet();
   if (visible.contains(DashboardWidgetId.summary)) {
     ref.watch(dashboardStreamProvider(userId));
   }
@@ -134,21 +139,25 @@ double _parseDouble(dynamic val) {
   return 0.0;
 }
 
-DashboardSummary _dashboardSummaryFromPortfolioRaw(Map<String, dynamic> rawData) {
+DashboardSummary _dashboardSummaryFromPortfolioRaw(
+  Map<String, dynamic> rawData,
+) {
   final brokerPortfolios = rawData['brokerPortfolios'] is Map
       ? rawData['brokerPortfolios'] as Map
       : null;
   final brokers = rawData['brokers'];
-  final totalPortfolios = brokerPortfolios?.keys.length ??
-      (brokers is List ? brokers.length : 0);
+  final totalPortfolios =
+      brokerPortfolios?.keys.length ?? (brokers is List ? brokers.length : 0);
 
   final holdingsRaw =
-      rawData['totalHoldings'] ?? rawData['totalAssets'] ?? rawData['holdingsCount'];
+      rawData['totalHoldings'] ??
+      rawData['totalAssets'] ??
+      rawData['holdingsCount'];
   final holdings = holdingsRaw is int
       ? holdingsRaw
       : holdingsRaw is num
-          ? holdingsRaw.toInt()
-          : int.tryParse('$holdingsRaw') ?? 0;
+      ? holdingsRaw.toInt()
+      : int.tryParse('$holdingsRaw') ?? 0;
 
   return DashboardSummary(
     totalValue: _parseDouble(rawData['currentValue'] ?? rawData['totalValue']),
@@ -190,9 +199,7 @@ Future<DashboardSummary> _resolveDashboardSummary(
   String userId,
 ) async {
   final portfolioId = ref.watch(dashboardPortfolioScopeProvider);
-  if (portfolioId != null &&
-      portfolioId.isNotEmpty &&
-      portfolioId != 'all') {
+  if (portfolioId != null && portfolioId.isNotEmpty && portfolioId != 'all') {
     final client = await ref.watch(portfolioApiClientProvider.future);
     final raw = await client
         .get<Map<String, dynamic>>(
@@ -210,8 +217,9 @@ Future<DashboardSummary> _resolveDashboardSummary(
   // Canonical headline wealth: portfolio summary with persona (hub residual).
   // Do not prefer unscoped analysis dashboard/summary for totals.
   try {
-    final raw = await _loadPortfolioSummaryFallback(ref)
-        .timeout(const Duration(seconds: 20));
+    final raw = await _loadPortfolioSummaryFallback(
+      ref,
+    ).timeout(const Duration(seconds: 20));
     return _dashboardSummaryFromPortfolioRaw(raw);
   } catch (e) {
     AppLogger.warning(
@@ -268,13 +276,18 @@ PerformanceResponse _performanceFromPortfolioRaw(
   );
 }
 
-PerformanceResponse _generatePerformanceFromSummary(double totalValue, double totalGainLoss, double todayGainLoss, String timeFrame) {
+PerformanceResponse _generatePerformanceFromSummary(
+  double totalValue,
+  double totalGainLoss,
+  double todayGainLoss,
+  String timeFrame,
+) {
   final now = DateTime.now();
   final List<DataPoint> chartData = [];
   int pointsCount = 10;
-  
+
   double rangeGainLoss = totalGainLoss;
-  
+
   if (timeFrame == '1D') {
     pointsCount = 24;
     rangeGainLoss = todayGainLoss;
@@ -300,9 +313,9 @@ PerformanceResponse _generatePerformanceFromSummary(double totalValue, double to
     pointsCount = 5;
     rangeGainLoss = totalGainLoss;
   }
-  
+
   final startValue = totalValue - rangeGainLoss;
-  
+
   for (int i = 0; i < pointsCount; i++) {
     DateTime date;
     if (timeFrame == '1D') {
@@ -318,22 +331,26 @@ PerformanceResponse _generatePerformanceFromSummary(double totalValue, double to
     } else {
       date = DateTime(now.year - (pointsCount - 1 - i), now.month, now.day);
     }
-    
+
     // Create a smooth progressive look with a tiny bit of sine wave fluctuation
     final double fraction = i / (pointsCount - 1 == 0 ? 1 : pointsCount - 1);
-    final double fluctuation = (i == pointsCount - 1) ? 0.0 : ((i % 2 == 0 ? 1.0 : -1.0) * (totalValue * 0.0015));
-    final calculatedValue = startValue + (fraction * rangeGainLoss) + fluctuation;
-    
-    chartData.add(DataPoint(
-      date: date.toIso8601String(),
-      value: calculatedValue,
-    ));
+    final double fluctuation = (i == pointsCount - 1)
+        ? 0.0
+        : ((i % 2 == 0 ? 1.0 : -1.0) * (totalValue * 0.0015));
+    final calculatedValue =
+        startValue + (fraction * rangeGainLoss) + fluctuation;
+
+    chartData.add(
+      DataPoint(date: date.toIso8601String(), value: calculatedValue),
+    );
   }
-  
+
   return PerformanceResponse(
     portfolioId: 'ALL',
     timeFrame: timeFrame,
-    totalReturnPercentage: startValue > 0 ? (rangeGainLoss / startValue) * 100 : 0.0,
+    totalReturnPercentage: startValue > 0
+        ? (rangeGainLoss / startValue) * 100
+        : 0.0,
     totalReturnValue: rangeGainLoss,
     chartData: chartData,
   );
@@ -356,14 +373,17 @@ Stream<DashboardSummary> dashboardStream(Ref ref, String userId) async* {
 
   final repository = await ref.watch(dashboardRepositoryProvider.future);
 
-  final summary = await _resolveDashboardSummary(ref, repository, resolvedUserId);
+  final summary = await _resolveDashboardSummary(
+    ref,
+    repository,
+    resolvedUserId,
+  );
   yield summary;
 
   // Single-book KPIs must not be overwritten by unscoped analysis STOMP
   // (that resurrected Invested/Return from another book).
-  final scopedBook = portfolioId != null &&
-      portfolioId.isNotEmpty &&
-      portfolioId != 'all';
+  final scopedBook =
+      portfolioId != null && portfolioId.isNotEmpty && portfolioId != 'all';
   if (scopedBook) {
     return;
   }
@@ -383,15 +403,18 @@ Stream<List<ActivityItem>> activityStream(Ref ref, String userId) async* {
   if (userId.isEmpty) throw ArgumentError('User ID cannot be empty');
 
   final repository = await ref.watch(dashboardRepositoryProvider.future);
-  
+
   List<ActivityItem> items = [];
   try {
     final initial = await repository.getRecentActivity(userId, size: 10);
     items = initial.items;
   } catch (e) {
-    AppLogger.warning('Failed to get initial recent activity, using empty list', error: e);
+    AppLogger.warning(
+      'Failed to get initial recent activity, using empty list',
+      error: e,
+    );
   }
-  
+
   yield items;
 
   _attachDashboardStreaming(ref, userId);
@@ -407,14 +430,17 @@ Stream<AllocationResponse> allocationStream(Ref ref, String userId) async* {
   if (userId.isEmpty) throw ArgumentError('User ID cannot be empty');
 
   final repository = await ref.watch(dashboardRepositoryProvider.future);
-  
+
   AllocationResponse allocation = const AllocationResponse();
   try {
     allocation = await repository.getAllocation(userId);
   } catch (e) {
-    AppLogger.warning('Failed to get allocation from analysis service', error: e);
+    AppLogger.warning(
+      'Failed to get allocation from analysis service',
+      error: e,
+    );
   }
-  
+
   yield allocation;
 
   _attachDashboardStreaming(ref, userId);
@@ -426,18 +452,32 @@ Stream<AllocationResponse> allocationStream(Ref ref, String userId) async* {
 }
 
 @riverpod
-Stream<TopMoversResponse> moversStream(Ref ref, String userId, {String timeFrame = '1D'}) async* {
+Stream<TopMoversResponse> moversStream(
+  Ref ref,
+  String userId, {
+  String timeFrame = '1D',
+}) async* {
   final resolvedUserId = await _requireDashboardUserId(ref, userId);
 
   final repository = await ref.watch(dashboardRepositoryProvider.future);
-  
-  TopMoversResponse movers = TopMoversResponse(timeFrame: timeFrame, gainers: [], losers: []);
+
+  TopMoversResponse movers = TopMoversResponse(
+    timeFrame: timeFrame,
+    gainers: [],
+    losers: [],
+  );
   try {
-    movers = await repository.getTopMovers(resolvedUserId, timeFrame: timeFrame);
+    movers = await repository.getTopMovers(
+      resolvedUserId,
+      timeFrame: timeFrame,
+    );
   } catch (e) {
-    AppLogger.warning('Failed to get top movers from analysis service', error: e);
+    AppLogger.warning(
+      'Failed to get top movers from analysis service',
+      error: e,
+    );
   }
-  
+
   yield movers;
 
   _attachDashboardStreaming(ref, resolvedUserId);
@@ -449,7 +489,11 @@ Stream<TopMoversResponse> moversStream(Ref ref, String userId, {String timeFrame
 }
 
 @riverpod
-Stream<PerformanceResponse> historyStream(Ref ref, String userId, {String timeFrame = '1D'}) async* {
+Stream<PerformanceResponse> historyStream(
+  Ref ref,
+  String userId, {
+  String timeFrame = '1D',
+}) async* {
   if (userId.isEmpty) throw ArgumentError('User ID cannot be empty');
 
   final repository = await ref.watch(dashboardRepositoryProvider.future);
@@ -475,7 +519,10 @@ Stream<PerformanceResponse> historyStream(Ref ref, String userId, {String timeFr
         technicalArea: 'dashboard',
       );
       ProductTelemetry.instance.clientError(errorType: 'dashboard_performance');
-      AppLogger.error('Dashboard history fallback also failed', error: fallbackError);
+      AppLogger.error(
+        'Dashboard history fallback also failed',
+        error: fallbackError,
+      );
       rethrow;
     }
   }
@@ -501,58 +548,63 @@ Stream<PerformanceResponse> historyStream(Ref ref, String userId, {String timeFr
 }
 
 /// Accounts hub (identity / demat / NPS / per-broker amounts).
-final accountsHubProvider =
-    FutureProvider.autoDispose.family<AccountsHub, String>((ref, userId) async {
-  final link = ref.keepAlive();
-  Timer? disposeTimer;
-  ref.onCancel(() {
-    disposeTimer?.cancel();
-    disposeTimer = Timer(const Duration(minutes: 2), link.close);
-  });
-  ref.onResume(() => disposeTimer?.cancel());
-  ref.onDispose(() => disposeTimer?.cancel());
+final accountsHubProvider = FutureProvider.autoDispose
+    .family<AccountsHub, String>((ref, userId) async {
+      final link = ref.keepAlive();
+      Timer? disposeTimer;
+      ref.onCancel(() {
+        disposeTimer?.cancel();
+        disposeTimer = Timer(const Duration(minutes: 2), link.close);
+      });
+      ref.onResume(() => disposeTimer?.cancel());
+      ref.onDispose(() => disposeTimer?.cancel());
 
-  await _requireDashboardUserId(ref, userId);
-  final client = await ref.watch(portfolioApiClientProvider.future);
-  try {
-    final raw = await client
-        .get(
-          '/v1/portfolios/accounts-hub',
-          parser: (data) {
-            if (data is Map) return Map<String, dynamic>.from(data);
-            throw const FormatException('Accounts hub was not an object');
-          },
-        )
-        .timeout(const Duration(seconds: 20));
-    return AccountsHub.fromJson(raw);
-  } catch (e, st) {
-    AppLogger.warning('Accounts hub fetch failed', error: e, stackTrace: st);
-    // Surface error so Users hub / Users page can show Retry (not empty hub).
-    Error.throwWithStackTrace(e, st);
-  }
-});
+      await _requireDashboardUserId(ref, userId);
+      final client = await ref.watch(portfolioApiClientProvider.future);
+      try {
+        final raw = await client
+            .get(
+              '/v1/portfolios/accounts-hub',
+              parser: (data) {
+                if (data is Map) return Map<String, dynamic>.from(data);
+                throw const FormatException('Accounts hub was not an object');
+              },
+            )
+            .timeout(const Duration(seconds: 20));
+        return AccountsHub.fromJson(raw);
+      } catch (e, st) {
+        AppLogger.warning(
+          'Accounts hub fetch failed',
+          error: e,
+          stackTrace: st,
+        );
+        // Surface error so Users hub / Users page can show Retry (not empty hub).
+        Error.throwWithStackTrace(e, st);
+      }
+    });
 
 /// NPS scheme lines for a portfolio (Users NPS tab).
-final npsSchemesProvider =
-    FutureProvider.autoDispose.family<List<NpsSchemeLine>, String>(
-        (ref, portfolioId) async {
-  if (portfolioId.isEmpty) return const [];
-  final client = await ref.watch(portfolioApiClientProvider.future);
-  try {
-    return await client
-        .get(
-          '/v1/portfolios/$portfolioId/nps/schemes',
-          parser: (data) => (data as List)
-              .whereType<Map>()
-              .map((e) => NpsSchemeLine.fromJson(Map<String, dynamic>.from(e)))
-              .toList(),
-        )
-        .timeout(const Duration(seconds: 12));
-  } catch (e, st) {
-    AppLogger.warning('NPS schemes fetch failed', error: e, stackTrace: st);
-    return const [];
-  }
-});
+final npsSchemesProvider = FutureProvider.autoDispose
+    .family<List<NpsSchemeLine>, String>((ref, portfolioId) async {
+      if (portfolioId.isEmpty) return const [];
+      final client = await ref.watch(portfolioApiClientProvider.future);
+      try {
+        return await client
+            .get(
+              '/v1/portfolios/$portfolioId/nps/schemes',
+              parser: (data) => (data as List)
+                  .whereType<Map>()
+                  .map(
+                    (e) => NpsSchemeLine.fromJson(Map<String, dynamic>.from(e)),
+                  )
+                  .toList(),
+            )
+            .timeout(const Duration(seconds: 12));
+      } catch (e, st) {
+        AppLogger.warning('NPS schemes fetch failed', error: e, stackTrace: st);
+        return const [];
+      }
+    });
 
 /// Soft family persona CRUD against portfolio-service.
 Future<FamilyMemberRow> createFamilyMember({
@@ -616,8 +668,8 @@ List<PortfolioOverview> _portfolioOverviewsFromAccountsHub(AccountsHub hub) {
     final current = row.current ?? 0;
     final invested = row.invested ?? (current - (row.returnAbs ?? 0));
     final ret = row.returnAbs ?? (current - invested);
-    final pct = row.returnPct ??
-        (invested > 0 ? (ret / invested) * 100.0 : 0.0);
+    final pct =
+        row.returnPct ?? (invested > 0 ? (ret / invested) * 100.0 : 0.0);
     investedSum += invested;
     currentSum += current;
     cards.add(
@@ -651,7 +703,10 @@ List<PortfolioOverview> _portfolioOverviewsFromAccountsHub(AccountsHub hub) {
 }
 
 @riverpod
-Future<List<PortfolioOverview>> portfolioOverviews(Ref ref, String userId) async {
+Future<List<PortfolioOverview>> portfolioOverviews(
+  Ref ref,
+  String userId,
+) async {
   try {
     final hub = await ref.watch(accountsHubProvider(userId).future);
     final fromHub = _portfolioOverviewsFromAccountsHub(hub);
@@ -692,24 +747,38 @@ Future<AllocationResponse> dashboardAllocation(Ref ref, String userId) async {
   try {
     return await repository.getAllocation(userId);
   } catch (e) {
-    AppLogger.warning('Failed to get allocation from analysis service', error: e);
+    AppLogger.warning(
+      'Failed to get allocation from analysis service',
+      error: e,
+    );
     return const AllocationResponse();
   }
 }
 
 @riverpod
-Future<TopMoversResponse> topMovers(Ref ref, String userId, {String timeFrame = '1D'}) async {
+Future<TopMoversResponse> topMovers(
+  Ref ref,
+  String userId, {
+  String timeFrame = '1D',
+}) async {
   final repository = await ref.watch(dashboardRepositoryProvider.future);
   try {
     return await repository.getTopMovers(userId, timeFrame: timeFrame);
   } catch (e) {
-    AppLogger.warning('Failed to get top movers from analysis service', error: e);
+    AppLogger.warning(
+      'Failed to get top movers from analysis service',
+      error: e,
+    );
     return TopMoversResponse(timeFrame: timeFrame, gainers: [], losers: []);
   }
 }
 
 @riverpod
-Future<PerformanceResponse> dashboardPerformance(Ref ref, String userId, {String timeFrame = '1D'}) async {
+Future<PerformanceResponse> dashboardPerformance(
+  Ref ref,
+  String userId, {
+  String timeFrame = '1D',
+}) async {
   final repository = await ref.watch(dashboardRepositoryProvider.future);
   try {
     return await repository.getPerformance(userId, timeFrame: timeFrame);
@@ -730,17 +799,66 @@ Future<RecentActivityResponse> recentActivity(
   int page = 0,
   int size = 10,
   String sortBy = 'TIMESTAMP',
+  String? status,
 }) async {
   final repository = await ref.watch(dashboardRepositoryProvider.future);
   try {
-    return await repository.getRecentActivity(
+    final response = await repository.getRecentActivity(
       userId,
       page: page,
       size: size,
       sortBy: sortBy,
+      status: status,
     );
+    if (ref.mounted) {
+      final pendingNavSymbols = <String>{};
+      final schemeIsin = RegExp(r'^INF[A-Z0-9]{9}$');
+      for (final item in response.items) {
+        final symbol = item.symbol;
+        if (item.currentPrice == null &&
+            symbol != null &&
+            schemeIsin.hasMatch(symbol)) {
+          pendingNavSymbols.add(symbol);
+        }
+      }
+      if (pendingNavSymbols.isNotEmpty || status != null) {
+        final subscription = repository
+            .watchActivity()
+            .where(
+              (items) =>
+                  status != null ||
+                  items.any(
+                    (item) =>
+                        item.currentPrice != null &&
+                        pendingNavSymbols.contains(item.symbol),
+                  ),
+            )
+            .take(1)
+            .listen(
+              (_) {
+                if (ref.mounted) ref.invalidateSelf();
+              },
+              onError: (Object error, StackTrace stack) {
+                AppLogger.warning(
+                  'Recent Activity price refresh unavailable',
+                  error: error,
+                );
+              },
+            );
+        ref.onDispose(() => unawaited(subscription.cancel()));
+        _attachDashboardStreaming(ref, userId);
+      }
+    }
+    return response;
   } catch (e) {
-    AppLogger.warning('Failed to get recent activity from analysis service', error: e);
-    return const RecentActivityResponse(items: [], totalItems: 0, totalPages: 0);
+    AppLogger.warning(
+      'Failed to get recent activity from analysis service',
+      error: e,
+    );
+    return const RecentActivityResponse(
+      items: [],
+      totalItems: 0,
+      totalPages: 0,
+    );
   }
 }

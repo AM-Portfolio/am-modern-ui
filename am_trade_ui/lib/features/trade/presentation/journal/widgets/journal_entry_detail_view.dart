@@ -62,8 +62,12 @@ class JournalEntryDetailViewState extends State<JournalEntryDetailView> {
         _formKey.currentState?.applyTemplate(selection);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Applied "${selection.name}" template'),
-            backgroundColor: ModuleColors.trade,
+            content: Text(
+              'Applied "${selection.name}" template',
+              style: TextStyle(color: context.colors.actionPrimaryFg),
+            ),
+            backgroundColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
             behavior: SnackBarBehavior.floating,
             margin: const EdgeInsets.all(AppSpacing.md),
           ),
@@ -83,16 +87,17 @@ class JournalEntryDetailViewState extends State<JournalEntryDetailView> {
           '“${entry.title.trim().isEmpty ? 'Untitled entry' : entry.title}” will be removed.',
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: ctx.colors.textSecondary,
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppButton(
+            text: 'Delete',
+            backgroundColor: ctx.statusError,
+            textColor: ctx.colors.actionPrimaryFg,
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.statusError,
-            ),
-            child: const Text('Delete'),
           ),
         ],
       ),
@@ -116,13 +121,16 @@ class JournalEntryDetailViewState extends State<JournalEntryDetailView> {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: ModuleColors.trade.withValues(alpha: 0.12),
+                  color: (ModuleColorProvider.maybeOf(context) ??
+                          ModuleColors.trade)
+                      .withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.edit_note_rounded,
                   size: 34,
-                  color: ModuleColors.trade,
+                  color:
+                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -193,7 +201,8 @@ class JournalEntryDetailViewState extends State<JournalEntryDetailView> {
                   Icon(
                     Icons.calendar_today_outlined,
                     size: 15,
-                    color: ModuleColors.trade,
+                    color: ModuleColorProvider.maybeOf(context) ??
+                        ModuleColors.trade,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -227,6 +236,8 @@ class JournalEntryDetailViewState extends State<JournalEntryDetailView> {
                       type: AppButtonType.secondary,
                       isOutlined: true,
                       height: 32,
+                      textColor: ModuleColorProvider.maybeOf(context) ??
+                          ModuleColors.trade,
                       onPressed: _showTemplateBrowser,
                     )
                   else

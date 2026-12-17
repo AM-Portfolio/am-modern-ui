@@ -137,12 +137,13 @@ class UnifiedSearchEngine {
 
     _timer = Timer(debounce, () async {
       final nav = SearchNavigationHandler(navContext, container: container);
-      final secCategory = (context == SearchContext.equityInsider ||
-              context == SearchContext.paper ||
-              context == SearchContext.paperOrders ||
-              context == SearchContext.portfolio)
-          ? 'STOCKS'
-          : 'ALL';
+      final secCategory =
+          (context == SearchContext.equityInsider ||
+                  context == SearchContext.paper ||
+                  context == SearchContext.paperOrders ||
+                  context == SearchContext.portfolio)
+              ? 'STOCKS'
+              : 'ALL';
 
       var securitiesItems = <CommandItem>[];
       var basketItems = <CommandItem>[];
@@ -202,8 +203,9 @@ class UnifiedSearchEngine {
           }
         }
 
-        final holdingSymbols =
-            holdingItems.map((h) => h.title.trim().toUpperCase()).toSet();
+        final holdingSymbols = holdingItems
+            .map((h) => h.title.trim().toUpperCase())
+            .toSet();
         final marketDeduped = securitiesItems.where(
           (i) => !holdingSymbols.contains(i.title.trim().toUpperCase()),
         );

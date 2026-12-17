@@ -1,12 +1,10 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:am_doc_intelligence_ui/services/api_service.dart';
 
 enum ImportProcessPhase { idle, busy, syncing, success, error }
 
 /// Theme-aware status strip for Import holdings (Gmail + upload).
-/// Busy/syncing modes show a live elapsed `m:ss` timer.
-/// Syncing also shows a linear progress capped at [syncTimeout] (default 60s).
+/// Shows a modern animated progress indicator without an elapsed timer.
 class ImportProcessBanner extends StatefulWidget {
   const ImportProcessBanner({
     super.key,
@@ -15,6 +13,8 @@ class ImportProcessBanner extends StatefulWidget {
     this.busyStartedAt,
     this.syncTimeout = const Duration(seconds: 60),
     this.actions,
+    this.heading,
+    this.fraction,
   });
 
   final ImportProcessPhase phase;
@@ -22,33 +22,38 @@ class ImportProcessBanner extends StatefulWidget {
   final DateTime? busyStartedAt;
   final Duration syncTimeout;
   final Widget? actions;
+  final String? heading;
+  final double? fraction;
 
   @override
   State<ImportProcessBanner> createState() => _ImportProcessBannerState();
 }
 
-class _ImportProcessBannerState extends State<ImportProcessBanner> {
-  Timer? _tick;
-  Duration _elapsed = Duration.zero;
+class _ImportProcessBannerState extends State<ImportProcessBanner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
-    _syncTicker();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+    _syncAnimation();
   }
 
   @override
   void didUpdateWidget(covariant ImportProcessBanner oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.phase != widget.phase ||
-        oldWidget.busyStartedAt != widget.busyStartedAt) {
-      _syncTicker();
+    if (oldWidget.phase != widget.phase) {
+      _syncAnimation();
     }
   }
 
   @override
   void dispose() {
-    _tick?.cancel();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -56,26 +61,15 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
       widget.phase == ImportProcessPhase.busy ||
       widget.phase == ImportProcessPhase.syncing;
 
-  void _syncTicker() {
-    _tick?.cancel();
-    _tick = null;
-    if (_timedPhase && widget.busyStartedAt != null) {
-      _elapsed = DateTime.now().difference(widget.busyStartedAt!);
-      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || widget.busyStartedAt == null) return;
-        setState(() {
-          _elapsed = DateTime.now().difference(widget.busyStartedAt!);
-        });
-      });
+  void _syncAnimation() {
+    if (_timedPhase) {
+      if (!_pulseController.isAnimating) {
+        _pulseController.repeat(reverse: true);
+      }
     } else {
-      _elapsed = Duration.zero;
+      _pulseController.stop();
+      _pulseController.value = 0;
     }
-  }
-
-  static String formatElapsed(Duration d) {
-    final m = d.inMinutes;
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$m:$s';
   }
 
   Color _color(BuildContext context) {
@@ -113,18 +107,20 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
       return const SizedBox.shrink();
     }
     final color = _color(context);
-    final showTimer = _timedPhase && widget.busyStartedAt != null;
-    final syncProgress = widget.phase == ImportProcessPhase.syncing
-        ? (_elapsed.inMilliseconds / widget.syncTimeout.inMilliseconds)
-            .clamp(0.0, 1.0)
-        : null;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final heading = widget.heading;
+    final colors = Theme.of(context).colorScheme;
 
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
+        gradient: LinearGradient(colors: [
+          Color.alphaBlend(color.withValues(alpha: 0.14), colors.surface),
+          colors.surface,
+        ]),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -132,50 +128,51 @@ class _ImportProcessBannerState extends State<ImportProcessBanner> {
         children: [
           Row(
             children: [
-              if (widget.phase == ImportProcessPhase.busy ||
-                  widget.phase == ImportProcessPhase.syncing)
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: color,
+              AnimatedBuilder(
+                animation: _pulseController,
+                builder: (context, child) {
+                  final scale = _timedPhase && !reduceMotion
+                      ? 0.94 + (_pulseController.value * 0.1)
+                      : 1.0;
+                  return Transform.scale(scale: scale, child: child);
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                )
-              else
-                Icon(_icon(), size: 18, color: color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  widget.message,
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12.5,
-                    height: 1.25,
-                  ),
+                  child: Icon(_icon(), size: 20, color: color),
                 ),
               ),
-              if (showTimer) ...[
-                const SizedBox(width: 8),
-                Text(
-                  formatElapsed(_elapsed),
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (heading != null)
+                      Text(heading,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      widget.message,
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
-          if (syncProgress != null) ...[
-            const SizedBox(height: 8),
+          if (_timedPhase && (!reduceMotion || widget.fraction != null)) ...[
+            const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
-                value: syncProgress,
+                value: widget.fraction,
+                semanticsLabel: heading ?? widget.message,
                 minHeight: 4,
                 backgroundColor: color.withValues(alpha: 0.15),
                 color: color,
@@ -289,7 +286,9 @@ String shortImportError(Object e) {
 /// Cloudflare/Traefik error pages often arrive as raw HTML in exception text.
 String _stripGatewayHtml(String raw) {
   final lower = raw.toLowerCase();
-  if (lower.contains('<html') || lower.contains('bad gateway') || lower.contains('cloudflare')) {
+  if (lower.contains('<html') ||
+      lower.contains('bad gateway') ||
+      lower.contains('cloudflare')) {
     if (lower.contains('502') || lower.contains('bad gateway')) {
       return 'Bad gateway (502). The service is temporarily unavailable — retry shortly.';
     }

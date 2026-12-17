@@ -36,7 +36,7 @@ class _TradeMarketPageState extends ConsumerState<TradeMarketPage> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.black, // Debug/Fallback color
+      backgroundColor: context.colors.scaffoldBackground,
       body: Stack(
         fit: StackFit.expand, // Force children to fill the Scaffold body
         children: [
@@ -74,7 +74,7 @@ class _TradeMarketPageState extends ConsumerState<TradeMarketPage> {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.1),
+                          color: context.shadow(0.1),
                           blurRadius: 20,
                           spreadRadius: 5,
                         ),

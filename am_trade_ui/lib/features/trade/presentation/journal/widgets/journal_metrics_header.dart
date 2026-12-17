@@ -72,20 +72,21 @@ class JournalMetricsHeader extends StatelessWidget {
             .where((e) => (e.journalStatus ?? '').toUpperCase() == 'COMPLETED')
             .length;
 
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return [
       _CompactMetricCard(
         title: 'Days journaled',
         value: '$daysJournaled',
         subtitle: totalEntries == 0 ? 'Log a day to start' : '$totalEntries notes',
         icon: Icons.edit_calendar_outlined,
-        accent: ModuleColors.trade,
+        accent: accent,
         compact: compact,
       ),
       _CompactMetricCard(
         title: 'Total entries',
         value: '$totalEntries',
         icon: Icons.menu_book_outlined,
-        accent: ModuleColors.trade,
+        accent: accent,
         compact: compact,
       ),
       _CompactMetricCard(
@@ -120,13 +121,14 @@ class JournalMetricsHeader extends StatelessWidget {
       losing = (tradeLike - profitable).clamp(0, tradeLike);
     }
 
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return [
       _CompactMetricCard(
         title: 'Trade reviews',
         value: '$tradeLike',
         subtitle: '$totalEntries journal rows',
         icon: Icons.candlestick_chart_outlined,
-        accent: ModuleColors.trade,
+        accent: accent,
         compact: compact,
       ),
       _CompactMetricCard(
@@ -153,7 +155,7 @@ class JournalMetricsHeader extends StatelessWidget {
         title: 'Avg. R:R',
         value: avgRr == null ? '—' : avgRr.toStringAsFixed(2),
         icon: Icons.history_rounded,
-        accent: ModuleColors.trade,
+        accent: accent,
         compact: compact,
       ),
     ];
@@ -216,7 +218,9 @@ class _CompactMetricCard extends StatelessWidget {
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                     fontSize: compact ? 18 : 22,
-                    color: accent == ModuleColors.trade
+                    color: accent ==
+                            (ModuleColorProvider.maybeOf(context) ??
+                                ModuleColors.trade)
                         ? theme.colorScheme.onSurface
                         : accent,
                     height: 1.1,

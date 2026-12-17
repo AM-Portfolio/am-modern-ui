@@ -17,6 +17,7 @@ import '../../cubit/journal/journal_state.dart';
 import '../../notebook/cubit/notebook_cubit.dart';
 import '../../notebook/cubit/notebook_state.dart';
 import '../../journal_template/pages/template_browser_page.dart';
+import '../../analysis/widgets/analysis_shared_widgets.dart';
 import '../models/journal_folder_filter.dart';
 import '../models/journal_template_api_mapper.dart';
 import '../widgets/add_folder_dialog.dart';
@@ -192,9 +193,11 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
             child: SingleChildScrollView(child: SelectableText(csv)),
           ),
           actions: [
-            TextButton(
+            AppButton(
+              text: 'Close',
+              type: AppButtonType.text,
+              textColor: ctx.colors.textSecondary,
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
             ),
           ],
         ),
@@ -393,12 +396,24 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
               final tags = notebookState is NotebookLoaded
                   ? notebookState.tags
                   : _notebookTags;
+              final accent =
+                  ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
               return Scaffold(
-                backgroundColor: colors.surface,
-                body: Column(
-                  children: [
-                    _buildHeader(context, journalCubit),
-                    Expanded(
+                backgroundColor: colors.scaffoldBackground,
+                body: AnalysisAmbientBackdrop(
+                  accent: accent,
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.md,
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                        ),
+                        child: _buildHeader(context, journalCubit, accent),
+                      ),
+                      Expanded(
                       child: BlocConsumer<JournalCubit, JournalState>(
                         listener: (context, state) {
                           state.maybeWhen(
@@ -432,7 +447,7 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
                           if (!_scopeReady || isInitialLoading) {
                             return Center(
                               child: CircularProgressIndicator(
-                                color: ModuleColors.trade,
+                                color: accent,
                               ),
                             );
                           }
@@ -464,6 +479,8 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
                                     AppButton(
                                       text: 'Retry',
                                       type: AppButtonType.primary,
+                                      backgroundColor: accent,
+                                      textColor: colors.actionPrimaryFg,
                                       onPressed: () =>
                                           journalCubit.loadJournalEntries(),
                                     ),
@@ -509,8 +526,11 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
                                       SnackBar(
                                         content: Text(
                                           'Opening Log Day with "${template.name}"',
+                                          style: TextStyle(
+                                            color: context.colors.actionPrimaryFg,
+                                          ),
                                         ),
-                                        backgroundColor: ModuleColors.trade,
+                                        backgroundColor: accent,
                                         behavior: SnackBarBehavior.floating,
                                       ),
                                     );
@@ -543,200 +563,209 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
                       ),
                     ),
                   ],
+                  ),
                 ),
               );
             },
           ),
         ),
         loading: () => Center(
-          child: CircularProgressIndicator(color: ModuleColors.trade),
+          child: CircularProgressIndicator(
+            color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+          ),
         ),
         error: (error, stack) =>
             Center(child: Text('Error initializing notebook: $error')),
       ),
       loading: () => Center(
-        child: CircularProgressIndicator(color: ModuleColors.trade),
+        child: CircularProgressIndicator(
+          color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+        ),
       ),
       error: (error, stack) =>
           Center(child: Text('Error initializing journal: $error')),
     );
   }
 
-  Widget _buildHeader(BuildContext context, JournalCubit cubit) {
+  Widget _buildHeader(
+    BuildContext context,
+    JournalCubit cubit,
+    Color accent,
+  ) {
     final colors = context.colors;
-    final theme = Theme.of(context);
     final rangeLabel = _dateRange == null
         ? 'Date range'
         : '${DateFormat('d MMM yyyy').format(_dateRange!.start)} - ${DateFormat('d MMM yyyy').format(_dateRange!.end)}';
 
-    return Material(
-      color: colors.cardSurface,
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: colors.border.withValues(alpha: 0.35),
+    return AnalysisGlassSurface(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      borderRadius: AppRadii.card,
+      accentTint: accent,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: AppSpacing.sm,
+        children: [
+          SizedBox(
+            height: 36,
+            child: AnalysisGlassSurface(
+              isNested: true,
+              borderRadius: AppRadii.chip,
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+              child: Center(
+                widthFactor: 1,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < _visibleTabs.length; i++) ...[
+                        if (i > 0) const SizedBox(width: AppSpacing.xs),
+                        AmToggleChip(
+                          label: _tabLabel(_visibleTabs[i]),
+                          selected: _activeTab == _visibleTabs[i],
+                          compact: true,
+                          filled: true,
+                          accentColor: accent,
+                          borderRadius: AppRadii.chip,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm + 4,
+                            vertical: 5,
+                          ),
+                          onTap: () {
+                            final tab = _visibleTabs[i];
+                            setState(() => _tab = tab);
+                            if (tab == _JournalTab.entries) {
+                              cubit.setFilters(status: 'ALL', reload: true);
+                            } else if (tab == _JournalTab.insights) {
+                              // Entries may have changed since Insights last loaded.
+                              _insightsKey.currentState?.reload();
+                            }
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.md,
-          0,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (final tab in _visibleTabs) ...[
-              if (tab.index > 0) const SizedBox(width: AppSpacing.md),
-              _JournalHeaderTab(
-                label: _tabLabel(tab),
-                selected: _activeTab == tab,
-                onTap: () {
-                  setState(() => _tab = tab);
-                  if (tab == _JournalTab.entries) {
-                    cubit.setFilters(status: 'ALL', reload: true);
-                  } else if (tab == _JournalTab.insights) {
-                    // Entries may have changed since Insights last loaded.
-                    _insightsKey.currentState?.reload();
-                  }
-                },
-              ),
-            ],
-            const Spacer(),
-            if (_activeTab == _JournalTab.playbooks) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: (_playbooksKey.currentState?.isGridView ?? true)
-                          ? 'List View'
-                          : 'Grid View',
-                      icon: Icon(
-                        (_playbooksKey.currentState?.isGridView ?? true)
-                            ? Icons.view_list
-                            : Icons.grid_view,
-                        color: colors.textSecondary,
+          if (_activeTab == _JournalTab.playbooks)
+            Wrap(
+              spacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Tooltip(
+                  message: (_playbooksKey.currentState?.isGridView ?? true)
+                      ? 'List View'
+                      : 'Grid View',
+                  child: Material(
+                    color: colors.cardSurface.withValues(alpha: 0.72),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        DesignSystemProvider.of(context).defaultRadius,
                       ),
-                      onPressed: () {
+                      side: BorderSide(
+                        color: accent.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(
+                        DesignSystemProvider.of(context).defaultRadius,
+                      ),
+                      onTap: () {
                         _playbooksKey.currentState?.toggleGridView();
                         setState(() {});
                       },
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          (_playbooksKey.currentState?.isGridView ?? true)
+                              ? Icons.view_list
+                              : Icons.grid_view,
+                          size: 18,
+                          color: accent,
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    AppButton(
-                      text: 'Create Template',
-                      type: AppButtonType.primary,
-                      icon: Icons.add,
-                      backgroundColor: ModuleColors.trade,
-                      height: 36,
-                      onPressed: () =>
-                          _playbooksKey.currentState?.openCreateTemplate(),
+                  ),
+                ),
+                AppButton(
+                  text: 'Create Template',
+                  type: AppButtonType.primary,
+                  icon: Icons.add,
+                  backgroundColor: accent,
+                  textColor: colors.actionPrimaryFg,
+                  height: 40,
+                  onPressed: () =>
+                      _playbooksKey.currentState?.openCreateTemplate(),
+                ),
+              ],
+            ),
+          if (_activeTab == _JournalTab.entries)
+            Wrap(
+              spacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AppButton(
+                  text: rangeLabel,
+                  type: AppButtonType.secondary,
+                  isOutlined: true,
+                  icon: Icons.calendar_today_outlined,
+                  textColor: accent,
+                  height: 40,
+                  onPressed: () => _pickDateRange(cubit),
+                ),
+                PopupMenuButton<_HeaderMenuAction>(
+                  tooltip: 'More',
+                  color: colors.cardSurface,
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadii.card,
+                    side: BorderSide(
+                      color: colors.border.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.more_horiz_rounded,
+                    color: colors.textSecondary,
+                  ),
+                  onSelected: (action) async {
+                    switch (action) {
+                      case _HeaderMenuAction.import:
+                        await _import(cubit);
+                      case _HeaderMenuAction.export:
+                        await _exportCsv(cubit);
+                      case _HeaderMenuAction.openAnalysis:
+                        widget.onOpenAnalysis?.call();
+                      case _HeaderMenuAction.addFolder:
+                        await _addFolder();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: _HeaderMenuAction.import,
+                      child: Text('Import'),
+                    ),
+                    const PopupMenuItem(
+                      value: _HeaderMenuAction.export,
+                      child: Text('Export CSV'),
+                    ),
+                    if (widget.onOpenAnalysis != null)
+                      const PopupMenuItem(
+                        value: _HeaderMenuAction.openAnalysis,
+                        child: Text('Open Analysis'),
+                      ),
+                    const PopupMenuItem(
+                      value: _HeaderMenuAction.addFolder,
+                      child: Text('Add folder'),
                     ),
                   ],
                 ),
-              ),
-            ],
-            if (_activeTab == _JournalTab.entries) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Material(
-                      color: colors.cardSurface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: AppRadii.card,
-                        side: BorderSide(
-                          color: colors.border.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      child: InkWell(
-                        onTap: () => _pickDateRange(cubit),
-                        borderRadius: AppRadii.card,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.calendar_today_outlined,
-                                size: 16,
-                                color: ModuleColors.trade,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                rangeLabel,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    PopupMenuButton<_HeaderMenuAction>(
-                      tooltip: 'More',
-                      color: colors.cardSurface,
-                      surfaceTintColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: AppRadii.card,
-                        side: BorderSide(
-                          color: colors.border.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      icon: Icon(
-                        Icons.more_horiz_rounded,
-                        color: colors.textSecondary,
-                      ),
-                      onSelected: (action) async {
-                        switch (action) {
-                          case _HeaderMenuAction.import:
-                            await _import(cubit);
-                          case _HeaderMenuAction.export:
-                            await _exportCsv(cubit);
-                          case _HeaderMenuAction.openAnalysis:
-                            widget.onOpenAnalysis?.call();
-                          case _HeaderMenuAction.addFolder:
-                            await _addFolder();
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        const PopupMenuItem(
-                          value: _HeaderMenuAction.import,
-                          child: Text('Import'),
-                        ),
-                        const PopupMenuItem(
-                          value: _HeaderMenuAction.export,
-                          child: Text('Export CSV'),
-                        ),
-                        if (widget.onOpenAnalysis != null)
-                          const PopupMenuItem(
-                            value: _HeaderMenuAction.openAnalysis,
-                            child: Text('Open Analysis'),
-                          ),
-                        const PopupMenuItem(
-                          value: _HeaderMenuAction.addFolder,
-                          child: Text('Add folder'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -864,60 +893,3 @@ class _JournalWebPageState extends ConsumerState<JournalWebPage> {
 }
 
 enum _HeaderMenuAction { import, export, openAnalysis, addFolder }
-
-class _JournalHeaderTab extends StatelessWidget {
-  const _JournalHeaderTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = selected
-        ? ModuleColors.trade
-        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.sm,
-              ),
-              child: Text(
-                label,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: color,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              height: 3,
-              width: selected ? 36 : 0,
-              decoration: BoxDecoration(
-                color: ModuleColors.trade,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

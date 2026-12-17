@@ -33,6 +33,8 @@ class TradePerformanceSection extends StatelessWidget {
 
   Widget _buildPerformanceSummary(BuildContext context) {
     final isProfit = holding.isProfit;
+    final c = context.colors;
+    final profitColor = isProfit ? c.marketPositiveIndicator : c.marketNegativeIndicator;
 
     return Card(
       elevation: 2,
@@ -45,8 +47,8 @@ class TradePerformanceSection extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              if (isProfit) Colors.green.withOpacity(0.1) else Colors.red.withOpacity(0.1),
-              if (isProfit) Colors.green.withOpacity(0.05) else Colors.red.withOpacity(0.05),
+              profitColor.withValues(alpha: 0.1),
+              profitColor.withValues(alpha: 0.05),
             ],
           ),
         ),
@@ -55,38 +57,38 @@ class TradePerformanceSection extends StatelessWidget {
             Icon(
               isProfit ? Icons.trending_up : Icons.trending_down,
               size: 64,
-              color: isProfit ? Colors.green : Colors.red,
+              color: profitColor,
             ),
             const SizedBox(height: 16),
             Text(
               isProfit ? 'Profitable Trade' : 'Loss Trade',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isProfit ? Colors.green : Colors.red),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: profitColor),
             ),
             const SizedBox(height: 8),
             Text(
               holding.displayProfitLoss,
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: isProfit ? Colors.green : Colors.red),
+              style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: profitColor),
             ),
             const SizedBox(height: 4),
             Text(
               holding.displayProfitLossPercentage,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: isProfit ? Colors.green : Colors.red),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: profitColor),
             ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.schedule, size: 16, color: Colors.grey[600]),
+                  Icon(Icons.schedule, size: 16, color: c.textSecondary),
                   const SizedBox(width: 8),
                   Text(
                     'Held for ${holding.displayHoldingPeriod}',
-                    style: TextStyle(fontSize: 13, color: Colors.grey[700], fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 13, color: c.textSecondary, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -97,46 +99,50 @@ class TradePerformanceSection extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusIndicators(BuildContext context) => InfoCard(
-    title: 'Trade Status',
-    icon: Icons.info_outline,
-    iconColor: Colors.blue,
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: _buildIndicator(
-              context,
-              'Status',
-              holding.displayStatus.toUpperCase(),
-              _getStatusColor(holding.status),
-              _getStatusIcon(holding.status),
+  Widget _buildStatusIndicators(BuildContext context) {
+    final c = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return InfoCard(
+      title: 'Trade Status',
+      icon: Icons.info_outline,
+      iconColor: c.statusInfo,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _buildIndicator(
+                context,
+                'Status',
+                holding.displayStatus.toUpperCase(),
+                _getStatusColor(context, holding.status),
+                _getStatusIcon(holding.status),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _buildIndicator(context, 'Executions', '${holding.executionCount}', ModuleColors.trade, Icons.swap_horiz),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(child: _buildIndicator(context, 'Quantity', holding.displayQuantity, Colors.indigo, Icons.numbers)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _buildIndicator(
-              context,
-              'R:R Ratio',
-              holding.displayRiskRewardRatio,
-              _getRiskRewardColor(holding.riskRewardRatio),
-              Icons.balance,
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildIndicator(context, 'Executions', '${holding.executionCount}', accent, Icons.swap_horiz),
             ),
-          ),
-        ],
-      ),
-    ],
-  );
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _buildIndicator(context, 'Quantity', holding.displayQuantity, c.premiumGradientStart, Icons.numbers)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildIndicator(
+                context,
+                'R:R Ratio',
+                holding.displayRiskRewardRatio,
+                _getRiskRewardColor(context, holding.riskRewardRatio),
+                Icons.balance,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
   Widget _buildIndicator(BuildContext context, String label, String value, Color color, IconData icon) => Container(
     padding: const EdgeInsets.all(12),
@@ -151,7 +157,7 @@ class TradePerformanceSection extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           label,
-          style: TextStyle(fontSize: 11, color: Colors.grey[600], fontWeight: FontWeight.w500),
+          style: TextStyle(fontSize: 11, color: context.colors.textSecondary, fontWeight: FontWeight.w500),
         ),
         const SizedBox(height: 4),
         Text(
@@ -163,49 +169,53 @@ class TradePerformanceSection extends StatelessWidget {
     ),
   );
 
-  Widget _buildChartPlaceholder(BuildContext context) => InfoCard(
-    title: 'Performance Chart',
-    icon: Icons.show_chart,
-    iconColor: Colors.teal,
-    children: [
-      Container(
-        height: 200,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.3),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.grey.withOpacity(0.2)),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.bar_chart, size: 48, color: Colors.grey[400]),
-              const SizedBox(height: 12),
-              Text(
-                'Chart visualization coming soon',
-                style: TextStyle(fontSize: 14, color: Colors.grey[600], fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 4),
-              Text('Price movement and performance trends', style: TextStyle(fontSize: 12, color: Colors.grey[500])),
-            ],
+  Widget _buildChartPlaceholder(BuildContext context) {
+    final c = context.colors;
+    return InfoCard(
+      title: 'Performance Chart',
+      icon: Icons.show_chart,
+      iconColor: c.statusSuccess,
+      children: [
+        Container(
+          height: 200,
+          decoration: BoxDecoration(
+            color: c.surface.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: c.border.withValues(alpha: 0.4)),
+          ),
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.bar_chart, size: 48, color: c.textTertiary),
+                const SizedBox(height: 12),
+                Text(
+                  'Chart visualization coming soon',
+                  style: TextStyle(fontSize: 14, color: c.textSecondary, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 4),
+                Text('Price movement and performance trends', style: TextStyle(fontSize: 12, color: c.textTertiary)),
+              ],
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
-  Color _getStatusColor(String? status) {
+  Color _getStatusColor(BuildContext context, String? status) {
+    final c = context.colors;
     switch (status?.toUpperCase()) {
       case 'WIN':
-        return Colors.green;
+        return c.statusSuccess;
       case 'LOSS':
-        return Colors.red;
+        return c.statusError;
       case 'BREAK_EVEN':
-        return Colors.orange;
+        return c.statusWarning;
       case 'OPEN':
-        return Colors.blue;
+        return c.statusInfo;
       default:
-        return Colors.grey;
+        return c.statusNeutral;
     }
   }
 
@@ -224,11 +234,11 @@ class TradePerformanceSection extends StatelessWidget {
     }
   }
 
-  Color _getRiskRewardColor(double? ratio) {
-    if (ratio == null) return Colors.grey;
-    if (ratio >= 2.0) return Colors.green;
-    if (ratio >= 1.5) return Colors.lightGreen;
-    if (ratio >= 1.0) return Colors.orange;
-    return Colors.red;
+  Color _getRiskRewardColor(BuildContext context, double? ratio) {
+    final c = context.colors;
+    if (ratio == null) return c.statusNeutral;
+    if (ratio >= 1.5) return c.statusSuccess;
+    if (ratio >= 1.0) return c.statusWarning;
+    return c.statusError;
   }
 }

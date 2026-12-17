@@ -13,7 +13,10 @@ class TradeDetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isProfit = trade.isProfit;
-    final statusColor = _getStatusColor(trade.status);
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final statusColor = _getStatusColor(context, trade.status);
+    final pnlColor = isProfit ? colors.marketPositiveIndicator : colors.marketNegativeIndicator;
 
     return Container(
       decoration: BoxDecoration(
@@ -149,28 +152,28 @@ class TradeDetailHeader extends StatelessWidget {
                         icon: Icons.category_rounded,
                         label: 'Sector',
                         value: trade.sector ?? 'N/A',
-                        color: Colors.blue.shade600,
+                        color: colors.statusInfo,
                       ),
                       _buildInfoBadge(
                         context,
                         icon: Icons.factory_rounded,
                         label: 'Industry',
                         value: trade.industry ?? 'N/A',
-                        color: ModuleColors.trade,
+                        color: accent,
                       ),
                       _buildInfoBadge(
                         context,
                         icon: Icons.currency_exchange_rounded,
                         label: 'Exchange',
                         value: trade.exchange ?? 'N/A',
-                        color: Colors.teal.shade600,
+                        color: colors.statusSuccess,
                       ),
                       _buildInfoBadge(
                         context,
                         icon: Icons.tag_rounded,
                         label: 'ISIN',
                         value: trade.isin ?? 'N/A',
-                        color: Colors.orange.shade600,
+                        color: colors.statusWarning,
                       ),
                     ],
                   ),
@@ -202,7 +205,7 @@ class TradeDetailHeader extends StatelessWidget {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: ModuleColors.trade),
+                    borderSide: BorderSide(color: accent),
                   ),
                   isDense: true,
                 ),
@@ -220,14 +223,15 @@ class TradeDetailHeader extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: isProfit
-                      ? [Colors.green.shade400, Colors.green.shade600]
-                      : [Colors.red.shade400, Colors.red.shade600],
+                  colors: [
+                    pnlColor,
+                    pnlColor.withValues(alpha: 0.85),
+                  ],
                 ),
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: (isProfit ? Colors.green : Colors.red).withOpacity(0.25),
+                    color: pnlColor.withValues(alpha: 0.25),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -238,7 +242,7 @@ class TradeDetailHeader extends StatelessWidget {
                 children: [
                   Icon(
                     isProfit ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                    color: Colors.white,
+                    color: colors.actionPrimaryFg,
                     size: 20,
                   ),
                   const SizedBox(width: 10),
@@ -248,10 +252,10 @@ class TradeDetailHeader extends StatelessWidget {
                     children: [
                       Text(
                         trade.displayProfitLossPercentage,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: colors.actionPrimaryFg,
                           letterSpacing: 0.3,
                         ),
                       ),
@@ -260,7 +264,7 @@ class TradeDetailHeader extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white.withOpacity(0.95),
+                          color: colors.actionPrimaryFg.withValues(alpha: 0.95),
                         ),
                       ),
                     ],
@@ -323,18 +327,19 @@ class TradeDetailHeader extends StatelessWidget {
     }
   }
 
-  Color _getStatusColor(String? status) {
+  Color _getStatusColor(BuildContext context, String? status) {
+    final c = context.colors;
     switch (status?.toUpperCase()) {
       case 'WIN':
-        return Colors.green;
+        return c.statusSuccess;
       case 'LOSS':
-        return Colors.red;
+        return c.statusError;
       case 'BREAK_EVEN':
-        return Colors.orange;
+        return c.statusWarning;
       case 'OPEN':
-        return Colors.blue;
+        return c.statusInfo;
       default:
-        return Colors.grey;
+        return c.statusNeutral;
     }
   }
 }

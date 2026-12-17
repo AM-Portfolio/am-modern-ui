@@ -39,41 +39,41 @@ class DirectionStatusSelector extends StatelessWidget {
         border: Border.all(color: theme.colorScheme.outline.withOpacity(0.15)),
       ),
       padding: EdgeInsets.all(isMobile ? 6 : 10),
-      child: isMobile ? _buildMobileLayout(theme) : _buildWebLayout(theme, isTablet, isDesktop, accentColor),
+      child: isMobile ? _buildMobileLayout(context, theme) : _buildWebLayout(context, theme, isTablet, isDesktop, accentColor),
     );
   }
 
   // Mobile layout: Direction and Status in same row, compact
-  Widget _buildMobileLayout(ThemeData theme) => Row(
+  Widget _buildMobileLayout(BuildContext context, ThemeData theme) => Row(
     children: [
       Expanded(
         flex: 3,
-        child: _buildDirectionButtons(true, isFullWidth: true, showLabel: false),
+        child: _buildDirectionButtons(context, true, isFullWidth: true, showLabel: false),
       ),
       const SizedBox(width: 6),
       Expanded(
         flex: 2,
-        child: _buildStatusDropdown(theme, true),
+        child: _buildStatusDropdown(context, theme, true),
       ),
     ],
   );
 
   // Web layout: Side-by-side with labels
-  Widget _buildWebLayout(ThemeData theme, bool isTablet, bool isDesktop, Color accentColor) {
+  Widget _buildWebLayout(BuildContext context, ThemeData theme, bool isTablet, bool isDesktop, Color accentColor) {
     return Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      _buildDirectionSection(theme, false, accentColor),
+      _buildDirectionSection(context, theme, false, accentColor),
       const Padding(
         padding: EdgeInsets.symmetric(horizontal: 12),
       ),
-      _buildStatusSection(theme, false, accentColor),
+      _buildStatusSection(context, theme, false, accentColor),
     ],
   );
   }
 
   // Direction section with label (for web/tablet/desktop)
-  Widget _buildDirectionSection(ThemeData theme, bool isMobile, Color accentColor) => Row(
+  Widget _buildDirectionSection(BuildContext context, ThemeData theme, bool isMobile, Color accentColor) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
@@ -83,12 +83,12 @@ class DirectionStatusSelector extends StatelessWidget {
       ),
       const SizedBox(width: 8),
       const SizedBox(width: 10),
-      _buildDirectionButtons(isMobile, isFullWidth: false, showLabel: true),
+      _buildDirectionButtons(context, isMobile, isFullWidth: false, showLabel: true),
     ],
   );
 
   // Status section with label (for web/tablet/desktop)
-  Widget _buildStatusSection(ThemeData theme, bool isMobile, Color accentColor) => Row(
+  Widget _buildStatusSection(BuildContext context, ThemeData theme, bool isMobile, Color accentColor) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
@@ -98,11 +98,11 @@ class DirectionStatusSelector extends StatelessWidget {
       ),
       const SizedBox(width: 8),
       const SizedBox(width: 10),
-      _buildStatusDropdown(theme, isMobile),
+      _buildStatusDropdown(context, theme, isMobile),
     ],
   );
 
-  Widget _buildDirectionButtons(bool isMobile, {required bool isFullWidth, required bool showLabel}) => Row(
+  Widget _buildDirectionButtons(BuildContext context, bool isMobile, {required bool isFullWidth, required bool showLabel}) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       if (isFullWidth)
@@ -111,7 +111,7 @@ class DirectionStatusSelector extends StatelessWidget {
             isSelected: selectedDirection == TradeDirections.long,
             label: 'LONG',
             icon: Icons.arrow_upward_rounded,
-            color: Colors.green,
+            color: context.colors.marketPositiveIndicator,
             onTap: () => onDirectionChanged(TradeDirections.long),
             isMobile: isMobile,
           ),
@@ -121,7 +121,7 @@ class DirectionStatusSelector extends StatelessWidget {
           isSelected: selectedDirection == TradeDirections.long,
           label: 'LONG',
           icon: Icons.arrow_upward_rounded,
-          color: Colors.green,
+          color: context.colors.marketPositiveIndicator,
           onTap: () => onDirectionChanged(TradeDirections.long),
           isMobile: isMobile,
         ),
@@ -132,7 +132,7 @@ class DirectionStatusSelector extends StatelessWidget {
             isSelected: selectedDirection == TradeDirections.short,
             label: 'SHORT',
             icon: Icons.arrow_downward_rounded,
-            color: Colors.red,
+            color: context.colors.marketNegativeIndicator,
             onTap: () => onDirectionChanged(TradeDirections.short),
             isMobile: isMobile,
           ),
@@ -142,14 +142,14 @@ class DirectionStatusSelector extends StatelessWidget {
           isSelected: selectedDirection == TradeDirections.short,
           label: 'SHORT',
           icon: Icons.arrow_downward_rounded,
-          color: Colors.red,
+          color: context.colors.marketNegativeIndicator,
           onTap: () => onDirectionChanged(TradeDirections.short),
           isMobile: isMobile,
         ),
     ],
   );
 
-  Widget _buildStatusDropdown(ThemeData theme, bool isMobile) => CustomDropdown<TradeStatuses>(
+  Widget _buildStatusDropdown(BuildContext context, ThemeData theme, bool isMobile) => CustomDropdown<TradeStatuses>(
     value: selectedStatus,
     isExpanded: isMobile,
     height: isMobile ? 32 : 44,
@@ -168,7 +168,7 @@ class DirectionStatusSelector extends StatelessWidget {
           (status) => status.toDropdownItem(
             text: status.displayName,
             icon: _getStatusIcon(status),
-            iconColor: _getStatusColor(status),
+            iconColor: _getStatusColor(context, status),
             iconSize: isMobile ? 16 : 18,
             expandText: isMobile,
           ),
@@ -189,16 +189,16 @@ class DirectionStatusSelector extends StatelessWidget {
     }
   }
 
-  Color _getStatusColor(TradeStatuses status) {
+  Color _getStatusColor(BuildContext context, TradeStatuses status) {
     switch (status) {
       case TradeStatuses.open:
-        return Colors.orange;
+        return context.colors.statusWarning;
       case TradeStatuses.win:
-        return Colors.green;
+        return context.colors.statusSuccess;
       case TradeStatuses.loss:
-        return Colors.red;
+        return context.colors.statusError;
       case TradeStatuses.breakeven:
-        return Colors.blue;
+        return context.colors.statusInfo;
     }
   }
 }

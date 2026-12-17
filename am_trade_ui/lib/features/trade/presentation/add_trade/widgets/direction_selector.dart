@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../../internal/domain/enums/trade_directions.dart';
@@ -51,7 +52,7 @@ class DirectionSelector extends StatelessWidget {
                   direction: TradeDirections.long,
                   label: 'Long',
                   icon: Icons.arrow_upward_rounded,
-                  color: Colors.green,
+                  color: context.colors.marketPositiveIndicator,
                   isSelected: selectedDirection == TradeDirections.long,
                   onTap: () => onDirectionSelected(TradeDirections.long),
                   isMobile: isMobile,
@@ -63,7 +64,7 @@ class DirectionSelector extends StatelessWidget {
                   direction: TradeDirections.short,
                   label: 'Short',
                   icon: Icons.arrow_downward_rounded,
-                  color: Colors.red,
+                  color: context.colors.marketNegativeIndicator,
                   isSelected: selectedDirection == TradeDirections.short,
                   onTap: () => onDirectionSelected(TradeDirections.short),
                   isMobile: isMobile,

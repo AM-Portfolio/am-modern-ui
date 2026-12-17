@@ -25,6 +25,9 @@ class QuoteDetail {
     this.low,
     this.previousClose,
     this.volume,
+    this.marketDepthLive,
+    this.quoteTimestamp,
+    this.quoteTradeDate,
     this.buyDepth = const [],
     this.sellDepth = const [],
   });
@@ -42,6 +45,11 @@ class QuoteDetail {
 
   /// Total quantity traded so far (session volume).
   final int? volume;
+  /// Backend freshness metadata; kept with the quote so consumers can reject
+  /// a stale depth snapshot instead of treating it as a live book.
+  final bool? marketDepthLive;
+  final String? quoteTimestamp;
+  final String? quoteTradeDate;
   final List<DepthLevel> buyDepth;
   final List<DepthLevel> sellDepth;
 

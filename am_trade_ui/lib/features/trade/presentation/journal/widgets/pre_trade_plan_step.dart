@@ -254,7 +254,7 @@ class PreTradePlanStepState extends State<PreTradePlanStep> {
   }) {
     final colors = context.colors;
     final theme = Theme.of(context);
-    final accent = ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final label = confirmed.isEmpty
         ? 'Setup checklist'
         : 'Setup checklist (${confirmed.length})';
@@ -364,7 +364,7 @@ class PreTradePlanStepState extends State<PreTradePlanStep> {
         (_rationale.text.trim().isNotEmpty);
 
     final isDark = theme.brightness == Brightness.dark;
-    final accent = ModuleColors.trade;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final directionBlock = SegmentedButton<String>(
       showSelectedIcon: false,
       style: ButtonStyle(
@@ -524,10 +524,10 @@ class PreTradePlanStepState extends State<PreTradePlanStep> {
               vertical: AppSpacing.sm,
             ),
             decoration: BoxDecoration(
-              color: ModuleColors.trade.withValues(alpha: 0.08),
+              color: accent.withValues(alpha: 0.08),
               borderRadius: AppRadii.input,
               border: Border.all(
-                color: ModuleColors.trade.withValues(alpha: 0.2),
+                color: accent.withValues(alpha: 0.2),
               ),
             ),
             // Always one row — Flexible + FittedBox keeps pills on a line without overflow.

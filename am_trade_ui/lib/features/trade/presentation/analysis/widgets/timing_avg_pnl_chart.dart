@@ -58,8 +58,10 @@ class TimingAvgPnlChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xxs,
             children: [
               Text(
                 title,
@@ -78,7 +80,7 @@ class TimingAvgPnlChart extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
-            height: 200,
+            height: 260,
             child: buckets.isEmpty
                 ? Center(
                     child: Text(
@@ -270,7 +272,7 @@ class TimingAvgPnlChart extends StatelessWidget {
             barRods: [
               BarChartRodData(
                 toY: buckets[i].avgPnl == 0 ? (pad * 0.015) : buckets[i].avgPnl,
-                width: buckets.length > 12 ? 6 : 10,
+                width: buckets.length > 12 ? 10 : 18,
                 borderRadius: BorderRadius.all(Radius.circular(AppRadii.xs)),
                 color: buckets[i].trades == 0
                     ? colors.border.withValues(alpha: 0.35)

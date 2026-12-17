@@ -360,14 +360,14 @@ class _MarketContentState extends ConsumerState<MarketContent> {
       initialIndex: _indexForSlug(widget.initialTab, items),
     );
     _dashboardKey.currentState?.setDashboardActive(
-      _swipeController.currentItem.title == 'Dashboard',
+      _isDashboardItem(_swipeController.currentItem),
     );
 
     _swipeController.addListener(() {
       if (!mounted) return;
       final currentTitle = _swipeController.currentItem.title;
       _dashboardKey.currentState
-          ?.setDashboardActive(currentTitle == 'Dashboard');
+          ?.setDashboardActive(_isDashboardItem(_swipeController.currentItem));
 
       final enteredFuturesOptions = currentTitle == 'Futures & Options' &&
           _lastNavigationTitle != currentTitle;
@@ -421,6 +421,12 @@ class _MarketContentState extends ConsumerState<MarketContent> {
       _notifyTabChanged();
     });
   }
+
+  // Navigation labels can be decorated by a shell (for example with
+  // whitespace or a translated casing). Use the same slug normalization as
+  // URL navigation so dashboard tickers do not depend on an exact label.
+  bool _isDashboardItem(NavigationItem item) =>
+      _slugForTitle(item.title) == 'dashboard';
 
   @override
   void didUpdateWidget(MarketContent oldWidget) {
@@ -1009,7 +1015,7 @@ class _MarketContentState extends ConsumerState<MarketContent> {
               return TickerMode(
                 enabled: index >= 0 &&
                     index < items.length &&
-                    items[index].title == 'Dashboard',
+                    _isDashboardItem(items[index]),
                 child: child!,
               );
             },

@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
 /// Entry details card for trade forms
@@ -24,7 +25,7 @@ class EntryCard extends StatelessWidget {
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.colorScheme.outline.withOpacity(0.1)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: context.shadow(0.03), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -34,8 +35,8 @@ class EntryCard extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                child: const Icon(Icons.login, size: 16, color: Colors.green),
+                decoration: BoxDecoration(color: context.colors.statusSuccess.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+                child: Icon(Icons.login, size: 16, color: context.colors.statusSuccess),
               ),
               const SizedBox(width: 10),
               Text(

@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:am_design_system/am_design_system.dart';
+import 'package:flutter/material.dart';
 
 class PortfolioSelectionPrompt extends StatelessWidget {
   final String title;
   final IconData icon;
   final VoidCallback onViewPortfolioList;
+
   /// Optional second action (e.g. Journal "All portfolios").
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
@@ -20,45 +21,58 @@ class PortfolioSelectionPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 64,
-            color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Select a Portfolio',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Choose a portfolio to view $title',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                ),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: onViewPortfolioList,
-            icon: const Icon(Icons.list),
-            label: const Text('View Portfolio List'),
-          ),
-          if (secondaryLabel != null && onSecondary != null) ...[
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: onSecondary,
-              child: Text(secondaryLabel!),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 64,
+              color: accent.withValues(alpha: 0.45),
             ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Select a Portfolio',
+              style: context.text.pageTitle().copyWith(
+                    color: colors.textPrimary,
+                  ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Choose a portfolio to view $title',
+              style: context.text.bodyMuted().copyWith(
+                    color: colors.textSecondary,
+                  ),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AppButton(
+              text: 'View Portfolio List',
+              icon: Icons.list_rounded,
+              type: AppButtonType.primary,
+              backgroundColor: accent,
+              textColor: colors.actionPrimaryFg,
+              height: 40,
+              onPressed: onViewPortfolioList,
+            ),
+            if (secondaryLabel != null && onSecondary != null) ...[
+              const SizedBox(height: AppSpacing.sm + 4),
+              AppButton(
+                text: secondaryLabel!,
+                type: AppButtonType.text,
+                textColor: accent,
+                height: 40,
+                onPressed: onSecondary,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

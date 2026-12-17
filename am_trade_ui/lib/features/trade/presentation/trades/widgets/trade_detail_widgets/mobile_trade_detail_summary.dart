@@ -112,7 +112,7 @@ class MobileTradeDetailSummary extends StatelessWidget {
               Expanded(
                 child: _MetricTile(
                   icon: Icons.swap_vert,
-                  iconColor: ModuleColors.trade,
+                  iconColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                   title: 'Qty',
                   value: trade.displayQuantity,
                 ),

@@ -374,7 +374,7 @@ class _JournalSymbolSuggestFieldState extends State<JournalSymbolSuggestField> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35),
+                  color: context.shadow(0.35),
                   blurRadius: 12,
                   offset: Offset(0, openAbove ? -4 : 4),
                 ),

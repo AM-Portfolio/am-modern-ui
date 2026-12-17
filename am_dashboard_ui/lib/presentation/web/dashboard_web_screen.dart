@@ -2,7 +2,6 @@ import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_provider.da
 import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_renderer.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
-import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_refresh_binder.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_timeframe_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/has_demo_portfolio_provider.dart';
 import 'package:am_dashboard_ui/presentation/widgets/dashboard_toolbar.dart';
@@ -47,7 +46,10 @@ class DashboardWebScreen extends ConsumerWidget {
       recentActivityProvider(userId, page: 0, size: 10),
       (_, next) => markIfReady(next),
     );
-    ref.listen(portfolioOverviewsProvider(userId), (_, next) => markIfReady(next));
+    ref.listen(
+      portfolioOverviewsProvider(userId),
+      (_, next) => markIfReady(next),
+    );
   }
 
   @override
@@ -77,9 +79,7 @@ class DashboardWebScreen extends ConsumerWidget {
     final showDemoBanner =
         ref.watch(hasDemoPortfolioProvider).asData?.value ?? false;
 
-    return DashboardPortfolioRefreshBinder(
-      userId: userId,
-      child: Scaffold(
+    return Scaffold(
       backgroundColor: context.colors.scaffoldBackground,
       body: Stack(
         children: [
@@ -143,9 +143,9 @@ class DashboardWebScreen extends ConsumerWidget {
                               Text(
                                 'Dashboard',
                                 style: context.text.sectionTitle().copyWith(
-                                      color: onSurface,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                  color: onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -196,7 +196,6 @@ class DashboardWebScreen extends ConsumerWidget {
           ),
         ],
       ),
-    ),
     );
   }
 }

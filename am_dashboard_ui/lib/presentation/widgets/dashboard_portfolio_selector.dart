@@ -82,7 +82,12 @@ bool _isCdslChoice({required String name, String? brokerType, String? kind}) {
 final dashboardPortfolioChoicesProvider =
     FutureProvider<List<DashboardPortfolioChoice>>((ref) async {
       final data = await ref.watch(dashboardPortfolioListRawProvider.future);
-      return parseDashboardPortfolioChoices(data);
+      final deleted = PortfolioDataRefresh.instance.deletedFamilyMemberIds;
+      final choices = parseDashboardPortfolioChoices(data);
+      if (deleted.isEmpty) return choices;
+      return choices
+          .where((c) => !deleted.contains(c.familyMemberId?.trim()))
+          .toList();
     });
 
 List<DashboardPortfolioChoice> parseDashboardPortfolioChoices(dynamic data) {
@@ -354,9 +359,11 @@ class DashboardPortfolioSelector extends ConsumerWidget {
       hub,
     );
 
+    final deleted = PortfolioDataRefresh.instance.deletedFamilyMemberIds;
     final members = <({String id, String name})>[
       for (final m in hub?.familyMembers ?? const <FamilyMemberRow>[])
-        if ((m.id?.trim().isNotEmpty ?? false))
+        if ((m.id?.trim().isNotEmpty ?? false) &&
+            !deleted.contains(m.id!.trim()))
           (
             id: m.id!.trim(),
             name: (m.name?.trim().isNotEmpty ?? false)

@@ -50,26 +50,12 @@ class _DashboardMobileScreenState extends ConsumerState<DashboardMobileScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
-    PortfolioDataRefresh.instance.addListener(_onHoldingsImported);
   }
 
   @override
   void dispose() {
-    PortfolioDataRefresh.instance.removeListener(_onHoldingsImported);
     _pageController.dispose();
     super.dispose();
-  }
-
-  void _onHoldingsImported() {
-    if (!mounted) return;
-    final id = widget.userId;
-    if (id.isEmpty) return;
-    ref.invalidate(accountsHubProvider(id));
-    ref.invalidate(portfolioOverviewsProvider(id));
-    ref.invalidate(dashboardPortfolioListRawProvider);
-    ref.invalidate(hasDemoPortfolioProvider);
-    ref.invalidate(dashboardPortfolioChoicesProvider);
-    ref.invalidate(dashboardStreamProvider(id));
   }
 
   void _listenDashboardFirstData(WidgetRef ref, String tfCode) {

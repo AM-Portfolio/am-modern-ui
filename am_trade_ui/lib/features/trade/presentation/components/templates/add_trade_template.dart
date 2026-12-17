@@ -1599,22 +1599,44 @@ class _AddTradeTemplateState extends State<AddTradeTemplate> {
     required String Function(T) itemBuilder,
   }) =>
       Builder(
-        builder: (context) => DropdownButtonFormField<T>(
-          value: value,
-          decoration: InputDecoration(
-            labelText: label,
-            hintText: hint,
-            prefixIcon: Icon(icon),
-            border: OutlineInputBorder(borderRadius: AppRadii.input),
-            filled: true,
-            fillColor: context.colors.surface.withValues(alpha: 0.45),
-          ),
-          items: items
-              .map((item) =>
-                  DropdownMenuItem(value: item, child: Text(itemBuilder(item))))
-              .toList(),
-          onChanged: onChanged,
-        ),
+        builder: (context) {
+          final accentColor =
+              ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: context.text.label().copyWith(
+                  color: context.colors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              CustomDropdown<T>(
+                value: value,
+                hint: hint,
+                primaryColor: accentColor,
+                backgroundColor: context.colors.surface.withValues(alpha: 0.45),
+                borderColor: context.colors.border,
+                leading: Icon(
+                  icon,
+                  size: 18,
+                  color: context.colors.textSecondary,
+                ),
+                items: items
+                    .map(
+                      (item) => DropdownMenuItem<T>(
+                        value: item,
+                        child: Text(itemBuilder(item)),
+                      ),
+                    )
+                    .toList(),
+                onChanged: onChanged,
+              ),
+            ],
+          );
+        },
       );
 
   Widget _buildDateField({
@@ -1703,63 +1725,68 @@ class _AddTradeTemplateState extends State<AddTradeTemplate> {
         ],
       );
 
-  Widget _buildNavigationButtons(ThemeData theme, bool isDesktop) => Container(
-        padding: EdgeInsets.all(isDesktop ? 24 : 16),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          boxShadow: [
-            BoxShadow(
-                color: context.colors.textPrimary.withValues(alpha: 0.05),
-                blurRadius: 8,
-                offset: const Offset(0, -2))
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            if (_currentStep > 0)
-              OutlinedButton.icon(
-                onPressed: widget.isLoading ? null : _previousStep,
-                icon: const Icon(Icons.arrow_back),
-                label: const Text('Previous'),
-                style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 16)),
-              )
-            else
-              const SizedBox(),
-            Row(
-              children: [
-                if (widget.onCancel != null)
-                  TextButton(
-                      onPressed: widget.isLoading ? null : widget.onCancel,
-                      child: const Text('Cancel')),
-                const SizedBox(width: 12),
-                ElevatedButton.icon(
-                  onPressed: widget.isLoading
-                      ? null
-                      : _currentStep == _totalSteps - 1
-                          ? _saveTrade
-                          : _nextStep,
-                  icon: widget.isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : Icon(_currentStep == _totalSteps - 1
-                          ? Icons.save
-                          : Icons.arrow_forward),
-                  label: Text(
-                      _currentStep == _totalSteps - 1 ? 'Save Trade' : 'Next'),
-                  style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 16)),
+  Widget _buildNavigationButtons(ThemeData theme, bool isDesktop) {
+    final accentColor =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Container(
+      padding: EdgeInsets.all(isDesktop ? 24 : 16),
+      decoration: BoxDecoration(
+        color: context.colors.cardSurface,
+        boxShadow: [
+          BoxShadow(
+            color: context.shadow(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          if (_currentStep > 0)
+            AppButton(
+              text: 'Previous',
+              icon: Icons.arrow_back,
+              type: AppButtonType.secondary,
+              isOutlined: true,
+              height: 40,
+              textColor: accentColor,
+              onPressed: widget.isLoading ? null : _previousStep,
+            )
+          else
+            const SizedBox(),
+          Row(
+            children: [
+              if (widget.onCancel != null)
+                AppButton(
+                  text: 'Cancel',
+                  type: AppButtonType.text,
+                  height: 40,
+                  textColor: context.colors.textSecondary,
+                  onPressed: widget.isLoading ? null : widget.onCancel,
                 ),
-              ],
-            ),
-          ],
-        ),
-      );
+              const SizedBox(width: 12),
+              AppButton(
+                text: _currentStep == _totalSteps - 1 ? 'Save Trade' : 'Next',
+                icon: _currentStep == _totalSteps - 1
+                    ? Icons.save
+                    : Icons.arrow_forward,
+                isLoading: widget.isLoading,
+                height: 40,
+                backgroundColor: accentColor,
+                textColor: context.colors.actionPrimaryFg,
+                onPressed: widget.isLoading
+                    ? null
+                    : _currentStep == _totalSteps - 1
+                        ? _saveTrade
+                        : _nextStep,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   // Helper methods for review step
   Widget _buildModernReviewCard(ThemeData theme, String title, IconData icon,

@@ -213,6 +213,7 @@ class _WeeklyReviewPageState extends State<WeeklyReviewPage> {
               text: 'Retry',
               type: AppButtonType.primary,
               backgroundColor: accent,
+              textColor: context.colors.actionPrimaryFg,
               onPressed: _loadWeek,
               height: 36,
             ),
@@ -418,6 +419,7 @@ class _WeeklyHero extends StatelessWidget {
             type: AppButtonType.primary,
             backgroundColor:
                 ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+            textColor: context.colors.actionPrimaryFg,
             onPressed: saving ? null : onSave,
             isLoading: saving,
             height: 40,

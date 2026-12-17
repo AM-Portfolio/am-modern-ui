@@ -1816,7 +1816,14 @@ class _ResponsiveRow extends StatelessWidget {
     if (isMobile) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [left, const SizedBox(height: 24), right],
+        // Keep the comparison chart on mobile; only the small index-card
+        // sparklines are removed. Stack the chart before Top Movers so the
+        // dashboard remains the same market surface at every breakpoint.
+        children: [
+          left,
+          const SizedBox(height: 12),
+          right,
+        ],
       );
     }
     return Row(

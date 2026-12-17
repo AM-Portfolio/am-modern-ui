@@ -85,7 +85,8 @@ class _PlaceOrderWebPageState extends State<PlaceOrderWebPage> {
                 'Available ₹${wallet.available}  ·  Reserved ₹${wallet.reserved}',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: ModuleColors.trade,
+                      color: ModuleColorProvider.maybeOf(context) ??
+                          ModuleColors.trade,
                     ),
               ),
               const SizedBox(height: 20),
@@ -121,19 +122,16 @@ class _PlaceOrderWebPageState extends State<PlaceOrderWebPage> {
                       keyboardType: TextInputType.number,
                     ),
                   ),
-                  FilledButton(
+                  AppButton(
+                    text: 'Place MARKET',
+                    type: AppButtonType.primary,
+                    backgroundColor:
+                        ModuleColorProvider.maybeOf(context) ??
+                            ModuleColors.trade,
+                    textColor: context.colors.actionPrimaryFg,
+                    height: 44,
+                    isLoading: state.submitting,
                     onPressed: state.submitting ? null : _submit,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: ModuleColors.trade,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: state.submitting
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Place MARKET'),
                   ),
                 ],
               ),

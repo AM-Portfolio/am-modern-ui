@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_dropzone/flutter_dropzone.dart';
 import 'package:intl/intl.dart';
 import 'package:am_design_system/am_design_system.dart';
-import 'package:am_library/am_library.dart';
 import 'package:am_doc_intelligence_ui/features/document_processor/document_processor_layout.dart';
 import 'package:am_doc_intelligence_ui/features/document_processor/pending_batch_intake.dart';
 import 'package:am_doc_intelligence_ui/features/document_processor/pending_sync_file.dart';
@@ -19,6 +19,7 @@ import 'package:am_doc_intelligence_ui/features/recent_imports_store.dart';
 import 'package:am_doc_intelligence_ui/models/batch_sync_models.dart';
 import 'package:am_doc_intelligence_ui/models/sync_unavailable_exception.dart';
 import 'package:am_doc_intelligence_ui/services/api_service.dart';
+import 'package:am_doc_intelligence_ui/services/statement_import_tracker.dart';
 import 'package:am_doc_intelligence_ui/utils/file_downloader.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -47,13 +48,15 @@ class DocumentProcessorView extends StatefulWidget {
   /// Parent owns broker / doc type / name / password.
   final bool useSharedImportControls;
   final String? sharedBrokerDocCode;
+
   /// Multi-select doc codes (e.g. GROWW, CDSL, NPS). First used as default broker hint.
   final List<String>? sharedSourceDocCodes;
   final String? sharedDocumentType;
   final TextEditingController? portfolioNameController;
   final TextEditingController? passwordController;
   final TextEditingController? npsPasswordController;
-  final void Function(String portfolioId, String portfolioName)? onOpenPortfolio;
+  final void Function(String portfolioId, String portfolioName)?
+      onOpenPortfolio;
   final void Function(String portfolioId, String portfolioName)? onOpenTrade;
 
   @override
@@ -70,6 +73,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   String _status = '';
   Map<String, dynamic>? _lastResult;
   bool _processing = false;
+  bool _usesStatementProgress = false;
   DateTime? _busyStartedAt;
   bool _dragHover = false;
   bool _intakeBusy = false;
@@ -82,6 +86,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   bool _checkingHealth = true;
   bool _showRawJson = false;
   bool _samePortfolioForAll = true;
+
   /// Mobile-only: Parser Configuration starts expanded (design image 3).
   bool _parserConfigExpanded = true;
 
@@ -94,8 +99,11 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   Widget? _bannerActions;
   ImportProcessPhase? _phaseOverride;
 
-  final currencyFormatter =
-      NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
+  final currencyFormatter = NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹',
+    decimalDigits: 2,
+  );
 
   TextEditingController get _effectivePortfolioController =>
       widget.portfolioNameController ?? _sharedPortfolioController;
@@ -231,28 +239,18 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     _processing = true;
     _busyStartedAt = DateTime.now();
     _status = message;
-    showImportSnackBar(
-      context,
-      message: message,
-      phase: ImportProcessPhase.busy,
-    );
   }
 
-  void _endBusy({
-    required String message,
-    required ImportProcessPhase phase,
-  }) {
+  void _endBusy({required String message, required ImportProcessPhase phase}) {
     _processing = false;
     _busyStartedAt = null;
     _status = message;
-    showImportSnackBar(context, message: message, phase: phase);
+    _phaseOverride = phase;
   }
 
   Future<void> _notifyRecentImportsFromBatch(BatchSyncStatus status) async {
-    final files = status.files
-        .map((f) => f.fileName)
-        .where((n) => n.isNotEmpty)
-        .toList();
+    final files =
+        status.files.map((f) => f.fileName).where((n) => n.isNotEmpty).toList();
     final overall = status.overallStatus.toUpperCase();
     String entryStatus;
     if (status.failed > 0 && status.completed > 0) {
@@ -273,11 +271,8 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       title: title,
       status: entryStatus,
       at: DateTime.now().toUtc(),
-      files: files.isEmpty
-          ? ['Batch ${status.batchId}']
-          : files,
-      detail:
-          '${status.completed} of ${status.total} completed'
+      files: files.isEmpty ? ['Batch ${status.batchId}'] : files,
+      detail: '${status.completed} of ${status.total} completed'
           '${status.failed > 0 ? ', ${status.failed} failed' : ''}',
     );
     widget.onImportCompleted?.call(entry);
@@ -325,8 +320,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       _busyStartedAt = DateTime.now();
       _phaseOverride = ImportProcessPhase.syncing;
       _bannerActions = null;
-      _status =
-          'Parsed $holdingsHint — syncing to portfolio (up to ~60s)…';
+      _status = 'Parsed $holdingsHint — syncing to portfolio (up to ~60s)…';
     });
 
     final sync = await waitForImportedPortfolio(
@@ -336,8 +330,9 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     if (!mounted) return;
 
     if (sync != null) {
-      PortfolioDataRefresh.instance
-          .notifyImported(portfolioId: sync.portfolioId);
+      PortfolioDataRefresh.instance.notifyImported(
+        portfolioId: sync.portfolioId,
+      );
       setState(() {
         _processing = false;
         _phaseOverride = ImportProcessPhase.success;
@@ -465,15 +460,19 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     switch (_selectedBrokerType) {
       case 'ZERODHA':
         return _docTypes
-            .where((t) =>
-                t == 'STOCK_PORTFOLIO' || t == 'TRADE_EQ' || t == 'TRADE_FNO')
+            .where(
+              (t) =>
+                  t == 'STOCK_PORTFOLIO' || t == 'TRADE_EQ' || t == 'TRADE_FNO',
+            )
             .toList();
       case 'GROWW':
         return _docTypes
-            .where((t) =>
-                t == 'STOCK_PORTFOLIO' ||
-                t == 'MUTUAL_FUND' ||
-                t == 'TRADE_EQ')
+            .where(
+              (t) =>
+                  t == 'STOCK_PORTFOLIO' ||
+                  t == 'MUTUAL_FUND' ||
+                  t == 'TRADE_EQ',
+            )
             .toList();
       case 'DHAN':
         return ['PORTFOLIO_EQUITY', 'PORTFOLIO_ETF'];
@@ -516,7 +515,9 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
 
   void _downloadSample() {
     FileDownloader.downloadCSV(
-        FileDownloader.getDummyPortfolioCSV(), 'sample_portfolio.csv');
+      FileDownloader.getDummyPortfolioCSV(),
+      'sample_portfolio.csv',
+    );
     setState(() => _status = 'Sample file downloaded!');
   }
 
@@ -550,8 +551,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     final staged = <StagedFileBytes>[];
     for (final file in result.files) {
       if (file.bytes == null) {
-        setState(
-            () => _status = 'Could not read file bytes for ${file.name}');
+        setState(() => _status = 'Could not read file bytes for ${file.name}');
         continue;
       }
       staged.add(StagedFileBytes(bytes: file.bytes!, filename: file.name));
@@ -590,8 +590,11 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     setState(() {
       file.brokerType = broker;
       if (broker == null || broker.isEmpty) return;
-      final replaced =
-          PendingBatchIntake.evictBroker(_pendingFiles, broker, except: file);
+      final replaced = PendingBatchIntake.evictBroker(
+        _pendingFiles,
+        broker,
+        except: file,
+      );
       if (replaced != null) {
         _status =
             'Replaced earlier $broker file with ${file.filename} (latest wins)';
@@ -617,7 +620,12 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   }
 
   Future<void> _submitBatch() async {
-    if (_pendingFiles.isEmpty || _processing) return;
+    if (_pendingFiles.isEmpty ||
+        _processing ||
+        PortfolioDataRefresh.instance.importActive) {
+      return;
+    }
+    _usesStatementProgress = false;
 
     _applySharedSelections();
 
@@ -648,8 +656,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         );
         return;
       }
-      if (!_isExtractorBroker(broker) &&
-          (docType == null || docType.isEmpty)) {
+      if (!_isExtractorBroker(broker) && (docType == null || docType.isEmpty)) {
         setState(() {
           _phaseOverride = ImportProcessPhase.error;
           _status = 'Select a document type before uploading';
@@ -670,16 +677,21 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         file.documentType = docType;
         file.portfolioController.text = name;
         final unlock = _passwordForBroker(broker);
-        if (unlock.isNotEmpty &&
-            file.passwordController.text.trim().isEmpty) {
+        if (unlock.isNotEmpty && file.passwordController.text.trim().isEmpty) {
           file.passwordController.text = unlock;
         }
       }
       _samePortfolioForAll = true;
     }
 
-    // Ensure CDSL/NPS encryption probe is current before password gate.
-    await _probeExtractorPasswords(_pendingFiles);
+    // The extractor validates supplied passwords on the actual upload.
+    // Only probe files that still have an empty password field.
+    await _probeExtractorPasswords(
+      _pendingFiles
+          .where((file) => file.passwordController.text.trim().isEmpty)
+          .toList(),
+    );
+    if (!mounted) return;
     if (!_validateExtractorPasswords()) {
       if (!mounted) return;
       setState(() {
@@ -736,9 +748,11 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
             .map((f) => apiProvider.mapDocumentTypeForApi(f.documentType))
             .toList(),
         passwords: docProcFiles
-            .map((f) => f.passwordController.text.trim().isEmpty
-                ? null
-                : f.passwordController.text.trim())
+            .map(
+              (f) => f.passwordController.text.trim().isEmpty
+                  ? null
+                  : f.passwordController.text.trim(),
+            )
             .toList(),
         portfolioIds: _samePortfolioForAll
             ? List<String?>.filled(
@@ -746,13 +760,14 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                 sharedName.isEmpty ? null : sharedName,
               )
             : docProcFiles
-                .map((f) => f.portfolioController.text.trim().isEmpty
-                    ? null
-                    : f.portfolioController.text.trim())
+                .map(
+                  (f) => f.portfolioController.text.trim().isEmpty
+                      ? null
+                      : f.portfolioController.text.trim(),
+                )
                 .toList(),
-        portfolioId: _samePortfolioForAll && sharedName.isNotEmpty
-            ? sharedName
-            : null,
+        portfolioId:
+            _samePortfolioForAll && sharedName.isNotEmpty ? sharedName : null,
       );
       if (!mounted) return;
       setState(() {
@@ -768,19 +783,15 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       ProductTelemetry.instance.clientError(errorType: 'doc_process');
       if (!mounted) return;
       setState(() {
-        _endBusy(
-          message: e.message,
-          phase: ImportProcessPhase.error,
-        );
+        _endBusy(message: e.message, phase: ImportProcessPhase.error);
       });
     } on SyncUnavailableException catch (e) {
       await _handleSyncUnavailable(e);
     } catch (e) {
       if (SyncUnavailableException.looksLikeNetworkOrMissingRoute(e)) {
-        await _handleSyncUnavailable(SyncUnavailableException(
-          message: e.toString(),
-          cause: e,
-        ));
+        await _handleSyncUnavailable(
+          SyncUnavailableException(message: e.toString(), cause: e),
+        );
         return;
       }
       ProductTelemetry.instance.clientError(errorType: 'doc_process');
@@ -797,24 +808,47 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   Future<void> _submitExtractorUploads(List<PendingSyncFile> files) async {
     var okCount = 0;
     String? lastError;
+    var allReady = true;
     for (final file in files) {
       final brokerId = _extractorBrokerId(file.brokerType);
       if (brokerId == null) continue;
+      final tracksImport = brokerId == 'cdsl';
+      final tracker = StatementImportTracker.instance;
+      String? clientId;
       try {
-        await apiProvider.extractFromUpload(
+        if (tracksImport) {
+          clientId = await tracker.begin();
+          _usesStatementProgress = true;
+        }
+        final response = await apiProvider.extractFromUpload(
           broker: brokerId,
+          importId: clientId,
           fileBytes: file.bytes,
           filename: file.filename,
           password: file.passwordController.text.trim().isEmpty
               ? null
               : file.passwordController.text.trim(),
         );
+        final importId =
+            (response['import_id'] ?? response['importId'])?.toString();
+        if (tracksImport && (importId == null || importId.isEmpty)) {
+          throw ExtractUploadException(
+            message:
+                'The statement was parsed, but progress tracking is unavailable. Please refresh shortly.',
+          );
+        }
+        if (tracksImport && importId != null && importId.isNotEmpty) {
+          final ready = await tracker.waitForReady(importId);
+          allReady = allReady && ready;
+        }
+        if (!mounted) return;
         file.passwordError = null;
         okCount++;
       } on ExtractUploadException catch (e) {
-        file.passwordError = e.isPasswordRequired || e.isPasswordInvalid
-            ? e.message
-            : null;
+        if (clientId != null) await tracker.fail(clientId, e.message);
+        if (!mounted) return;
+        file.passwordError =
+            e.isPasswordRequired || e.isPasswordInvalid ? e.message : null;
         lastError = shortImportError(e);
         if (!mounted) return;
         setState(() {});
@@ -824,6 +858,16 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         if (okCount == 0) {
           throw e;
         }
+      } catch (error) {
+        if (clientId != null && error is TimeoutException) {
+          allReady = await tracker.waitForReady(clientId) && allReady;
+          if (!mounted) return;
+          okCount++;
+          continue;
+        }
+        if (clientId != null)
+          await tracker.fail(clientId, 'The upload could not be confirmed.');
+        rethrow;
       }
     }
     if (!mounted) return;
@@ -833,22 +877,30 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         f.dispose();
       }
       final names = files.map((f) => f.filename).toList();
+      final unconfirmed = !allReady;
       setState(() {
         _endBusy(
-          message:
-              'Imported $okCount CDSL/NPS file${okCount == 1 ? '' : 's'}. Holdings will appear shortly.',
-          phase: ImportProcessPhase.success,
+          message: unconfirmed
+              ? 'We could not confirm the import. Check Recent imports before trying again.'
+              : 'Imported $okCount CDSL/NPS file${okCount == 1 ? '' : 's'}. Your portfolios are ready.',
+          phase: unconfirmed
+              ? ImportProcessPhase.error
+              : ImportProcessPhase.success,
         );
       });
-      widget.onImportCompleted?.call(RecentImportEntry(
-        id: 'up-extractor-${DateTime.now().millisecondsSinceEpoch}',
-        source: 'upload',
-        title: names.length == 1 ? names.first : 'CDSL/NPS · $okCount files',
-        status: 'success',
-        at: DateTime.now().toUtc(),
-        files: names,
-        detail: 'Parsed via email-extractor',
-      ));
+      widget.onImportCompleted?.call(
+        RecentImportEntry(
+          id: 'up-extractor-${DateTime.now().millisecondsSinceEpoch}',
+          source: 'upload',
+          title: names.length == 1 ? names.first : 'CDSL/NPS · $okCount files',
+          status: unconfirmed ? 'unconfirmed' : 'success',
+          at: DateTime.now().toUtc(),
+          files: names,
+          detail: unconfirmed
+              ? 'Import could not be confirmed'
+              : 'Portfolios ready',
+        ),
+      );
       _scrollResultsToTop();
     } else if (lastError != null && okCount == 0) {
       throw ExtractUploadException(message: lastError);
@@ -875,8 +927,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     setState(() {
       _busyStartedAt ??= DateTime.now();
       _processing = true;
-      _status =
-          'Parsing ${_pendingFiles.length} file(s)…';
+      _status = 'Parsing ${_pendingFiles.length} file(s)…';
     });
     showImportSnackBar(
       context,
@@ -887,6 +938,12 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     try {
       await _runSequentialProcessFallback();
     } catch (fallbackError) {
+      if (_pendingFiles
+          .any((file) => file.brokerType?.toLowerCase() == 'cdsl')) {
+        PortfolioDataRefresh.instance.failImport(
+          message: 'Upload failed: ${shortImportError(fallbackError)}',
+        );
+      }
       ProductTelemetry.instance.clientError(errorType: 'doc_process');
       if (!mounted) return;
       setState(() {
@@ -940,14 +997,16 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
           'ok': true,
           'records': recordCount,
         });
-        fileStatuses.add(FileSyncStatus(
-          fileId: 'fallback-$i',
-          fileName: file.filename,
-          detectedBroker: file.brokerType,
-          detectedDocumentType: file.documentType,
-          status: 'COMPLETED',
-          recordsProcessed: recordCount,
-        ));
+        fileStatuses.add(
+          FileSyncStatus(
+            fileId: 'fallback-$i',
+            fileName: file.filename,
+            detectedBroker: file.brokerType,
+            detectedDocumentType: file.documentType,
+            status: 'COMPLETED',
+            recordsProcessed: recordCount,
+          ),
+        );
       } catch (err) {
         failed++;
         results.add({
@@ -958,14 +1017,16 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
           'error': err.toString(),
           'records': 0,
         });
-        fileStatuses.add(FileSyncStatus(
-          fileId: 'fallback-$i',
-          fileName: file.filename,
-          detectedBroker: file.brokerType,
-          detectedDocumentType: file.documentType,
-          status: 'FAILED',
-          errorMessage: err.toString(),
-        ));
+        fileStatuses.add(
+          FileSyncStatus(
+            fileId: 'fallback-$i',
+            fileName: file.filename,
+            detectedBroker: file.brokerType,
+            detectedDocumentType: file.documentType,
+            status: 'FAILED',
+            errorMessage: err.toString(),
+          ),
+        );
       }
     }
 
@@ -980,8 +1041,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       }
     }
     final totalFiles = _pendingFiles.length;
-    final msg =
-        'Parse $overall: $completed of $totalFiles completed'
+    final msg = 'Parse $overall: $completed of $totalFiles completed'
         '${failed > 0 ? ', $failed failed' : ''}';
     setState(() {
       _busyStartedAt = null;
@@ -1139,9 +1199,8 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
 
         final embed = widget.embeddedInImportShell;
         // Shell already pads; keep cards flush with the title bar.
-        final pagePadH = embed
-            ? 0.0
-            : (isCompact ? 12.0 : (isMedium ? 16.0 : 32.0));
+        final pagePadH =
+            embed ? 0.0 : (isCompact ? 12.0 : (isMedium ? 16.0 : 32.0));
         final pagePadV = embed ? 0.0 : (isCompact ? 8.0 : 24.0);
 
         return SingleChildScrollView(
@@ -1168,8 +1227,10 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                       children: [
                         CircularProgressIndicator(),
                         SizedBox(height: 16),
-                        Text('Checking service connectivity...',
-                            style: TextStyle(color: Colors.grey)),
+                        Text(
+                          'Checking service connectivity...',
+                          style: TextStyle(color: Colors.grey),
+                        ),
                       ],
                     ),
                   ),
@@ -1182,8 +1243,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                   // omit these widgets entirely (web desktop regression).
                   if (docProcessorWideShowsStatusSlots(
                     isWide: isWide,
-                    hasStatusOrProcessing:
-                        _status.isNotEmpty || _processing,
+                    hasStatusOrProcessing: _status.isNotEmpty || _processing,
                     hasBatch: _batchStatus != null,
                   )) ...[
                     if (_status.isNotEmpty || _processing) ...[
@@ -1279,10 +1339,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                   ],
                   if (!embed) ...[
                     const SizedBox(height: 8),
-                    _buildDetailsPanel(
-                      isGrid: true,
-                      isCompact: true,
-                    ),
+                    _buildDetailsPanel(isGrid: true, isCompact: true),
                   ],
                 ] else ...[
                   // Empty / medium: Upload → Parser → Capabilities
@@ -1340,8 +1397,11 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_outlined,
-                size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(
+              Icons.cloud_off_outlined,
+              size: 64,
+              color: Theme.of(context).colorScheme.error,
+            ),
             const SizedBox(height: 20),
             Text(
               'Backend service is unreachable',
@@ -1355,7 +1415,8 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
               'The Document Processor service in the "${apiProvider.environment == AppEnvironment.local ? "Local" : "Dev"}" cluster is currently offline.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 32),
             AppButton(
@@ -1472,8 +1533,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   }
 
   /// Compact mobile mini-card: icon above title (design image 3).
-  Widget _buildCompactCapabilityTile(
-      IconData icon, String title, String desc) {
+  Widget _buildCompactCapabilityTile(IconData icon, String title, String desc) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
 
@@ -1562,7 +1622,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                 ),
               ],
             ),
-          )
+          ),
         ],
       ),
     );
@@ -1583,7 +1643,8 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
             fontSize: widget.embeddedInImportShell ? 10 : 11,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,
-            color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.8),
+            color:
+                Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.8),
           ),
         ),
         SizedBox(height: widget.embeddedInImportShell ? 4 : 8),
@@ -1602,8 +1663,11 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
               value: '__AUTO__',
               child: Row(
                 children: [
-                  Icon(Icons.auto_awesome_outlined,
-                      size: 16, color: Theme.of(context).colorScheme.primary),
+                  Icon(
+                    Icons.auto_awesome_outlined,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                   const SizedBox(width: 8),
                   const Text('Auto-detect', style: TextStyle(fontSize: 13)),
                 ],
@@ -1636,7 +1700,8 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
             fontSize: widget.embeddedInImportShell ? 10 : 11,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,
-            color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.8),
+            color:
+                Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.8),
           ),
         ),
         SizedBox(height: widget.embeddedInImportShell ? 4 : 8),
@@ -1651,14 +1716,19 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                 height: widget.embeddedInImportShell ? 36 : 40,
                 value: _selectedDocType,
                 items: [
-                  ..._getFilteredDocTypes().map((e) =>
-                      e.toSimpleDropdownItem(text: _getDocTypeDisplayName(e))),
+                  ..._getFilteredDocTypes().map(
+                    (e) =>
+                        e.toSimpleDropdownItem(text: _getDocTypeDisplayName(e)),
+                  ),
                   '__AUTO__'.toSimpleDropdownItem(
-                      text: 'Auto-detect (recommended)'),
+                    text: 'Auto-detect (recommended)',
+                  ),
                 ],
                 hint: 'Select',
-                onChanged: (v) => setState(() => _selectedDocType =
-                    (v == null || v == '__AUTO__') ? null : v),
+                onChanged: (v) => setState(
+                  () => _selectedDocType =
+                      (v == null || v == '__AUTO__') ? null : v,
+                ),
               ),
       ],
     );
@@ -1738,9 +1808,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         ),
         if (isCompact && !embed)
           Icon(
-            _parserConfigExpanded
-                ? Icons.expand_less
-                : Icons.expand_more,
+            _parserConfigExpanded ? Icons.expand_less : Icons.expand_more,
             size: 22,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -1749,16 +1817,15 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
 
     return GlassCard(
       child: Padding(
-        padding: EdgeInsets.all(
-          embed ? 10.0 : (isCompact ? 12.0 : 20.0),
-        ),
+        padding: EdgeInsets.all(embed ? 10.0 : (isCompact ? 12.0 : 20.0)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (isCompact && !embed)
               InkWell(
                 onTap: () => setState(
-                    () => _parserConfigExpanded = !_parserConfigExpanded),
+                  () => _parserConfigExpanded = !_parserConfigExpanded,
+                ),
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
@@ -1808,10 +1875,10 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
           : 'Upload broker files';
     }
 
-    final onPrimary = ThemeData.estimateBrightnessForColor(primary) ==
-            Brightness.dark
-        ? Colors.white
-        : const Color(0xFF0B0D0F);
+    final onPrimary =
+        ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+            ? Colors.white
+            : const Color(0xFF0B0D0F);
 
     final selectFilesButton = FilledButton.icon(
       onPressed: isInteractable && !batchFull ? _pickAndUpload : null,
@@ -1843,9 +1910,8 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     );
 
     final radius = BorderRadius.circular(isCompact ? 14 : 16);
-    final zoneFill = _dragHover
-        ? primary.withValues(alpha: 0.10)
-        : Colors.transparent;
+    final zoneFill =
+        _dragHover ? primary.withValues(alpha: 0.10) : Colors.transparent;
     final dashColor = primary.withValues(
       alpha: _dragHover ? 0.9 : (isInteractable ? 0.65 : 0.3),
     );
@@ -1855,16 +1921,13 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12,
       runSpacing: 8,
-      children: [
-        selectFilesButton,
-        sampleLink,
-      ],
+      children: [selectFilesButton, sampleLink],
     );
 
     final uploadHeadline = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _processing || _intakeBusy
+        _intakeBusy
             ? SizedBox(
                 height: isCompact ? 32 : 48,
                 width: isCompact ? 32 : 48,
@@ -1968,14 +2031,9 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       child: Container(
         width: double.infinity,
         constraints: BoxConstraints(
-          minHeight: widget.embeddedInImportShell
-              ? (isCompact ? 150 : 168)
-              : 0,
+          minHeight: widget.embeddedInImportShell ? (isCompact ? 150 : 168) : 0,
         ),
-        decoration: BoxDecoration(
-          color: zoneFill,
-          borderRadius: radius,
-        ),
+        decoration: BoxDecoration(color: zoneFill, borderRadius: radius),
         child: dropTarget,
       ),
     );
@@ -2017,7 +2075,9 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                                 ? primary.withValues(alpha: 0.3)
                                 : primary.withValues(alpha: 0.12),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -2034,10 +2094,9 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color:
-                              Theme.of(context).brightness == Brightness.dark
-                                  ? context.colors.surface
-                                  : primary,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? context.colors.surface
+                              : primary,
                         ),
                       ),
                     ),
@@ -2093,7 +2152,8 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
             ),
             ...List.generate(
               _pendingFiles.length,
-              (index) => _buildPendingFileCard(index, contentWidth: contentWidth),
+              (index) =>
+                  _buildPendingFileCard(index, contentWidth: contentWidth),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -2103,8 +2163,10 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                   text: widget.embeddedInImportShell
                       ? 'Process & import (${_pendingFiles.length})'
                       : 'Sync portfolios (${_pendingFiles.length})',
-                  onPressed: _submitBatch,
-                  isLoading: _processing,
+                  onPressed:
+                      _processing || PortfolioDataRefresh.instance.importActive
+                          ? null
+                          : _submitBatch,
                   type: AppButtonType.primary,
                   backgroundColor: widget.embeddedInImportShell
                       ? Theme.of(context).colorScheme.primary
@@ -2131,17 +2193,18 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     }.toList();
     final brokerItems = [
       ...brokerCodes.map(
-        (e) => DropdownMenuItem<String>(
-          value: e,
-          child: brokerDropdownLabel(e),
-        ),
+        (e) =>
+            DropdownMenuItem<String>(value: e, child: brokerDropdownLabel(e)),
       ),
       DropdownMenuItem<String>(
         value: '__AUTO__',
         child: Row(
           children: [
-            Icon(Icons.auto_awesome_outlined,
-                size: 16, color: Theme.of(context).colorScheme.primary),
+            Icon(
+              Icons.auto_awesome_outlined,
+              size: 16,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             const SizedBox(width: 8),
             const Text('Auto-detect', style: TextStyle(fontSize: 13)),
           ],
@@ -2157,8 +2220,9 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       'STOCK_PORTFOLIO',
     };
     final docItems = [
-      ...docTypeValues
-          .map((e) => e.toSimpleDropdownItem(text: _getDocTypeDisplayName(e))),
+      ...docTypeValues.map(
+        (e) => e.toSimpleDropdownItem(text: _getDocTypeDisplayName(e)),
+      ),
       '__AUTO__'.toSimpleDropdownItem(text: 'Auto-detect (recommended)'),
     ];
 
@@ -2183,8 +2247,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       onChanged: _processing
           ? null
           : (v) => setState(() {
-                file.documentType =
-                    (v == null || v == '__AUTO__') ? null : v;
+                file.documentType = (v == null || v == '__AUTO__') ? null : v;
               }),
     );
 
@@ -2291,31 +2354,34 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  AppTextField(
-                    controller: file.passwordController,
-                    labelText: file.brokerType?.toUpperCase() == 'NPS'
-                        ? 'NPS statement password'
-                        : file.brokerType?.toUpperCase() == 'CDSL'
-                            ? 'PAN (CAS unlock)'
-                            : 'Password (if encrypted)',
-                    hintText: file.needsPassword
-                        ? (file.brokerType?.toUpperCase() == 'NPS'
-                            ? 'Required'
-                            : 'Required PAN')
-                        : 'Optional',
-                    obscureText: true,
-                    errorText: file.passwordError,
-                    suffix: IconButton(
-                      tooltip: 'Clear password',
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        file.passwordController.clear();
-                        file.passwordError = null;
-                        setState(() {});
-                      },
+                  if (!widget.useSharedImportControls ||
+                      file.passwordError != null) ...[
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      controller: file.passwordController,
+                      labelText: file.brokerType?.toUpperCase() == 'NPS'
+                          ? 'NPS statement password'
+                          : file.brokerType?.toUpperCase() == 'CDSL'
+                              ? 'PAN (CAS unlock)'
+                              : 'Password (if encrypted)',
+                      hintText: file.needsPassword
+                          ? (file.brokerType?.toUpperCase() == 'NPS'
+                              ? 'Required'
+                              : 'Required PAN')
+                          : 'Optional',
+                      obscureText: true,
+                      errorText: file.passwordError,
+                      suffix: IconButton(
+                        tooltip: 'Clear password',
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          file.passwordController.clear();
+                          file.passwordError = null;
+                          setState(() {});
+                        },
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -2326,6 +2392,10 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   }
 
   Widget _buildStatusLog() {
+    if ((widget.embeddedInImportShell && _usesStatementProgress) ||
+        (PortfolioDataRefresh.instance.importActive && _bannerActions == null)) {
+      return const SizedBox.shrink();
+    }
     if (_status.isEmpty && !_processing && _bannerActions == null) {
       return const SizedBox.shrink();
     }
@@ -2450,8 +2520,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                       border: OutlineInputBorder(),
                     ),
                     items: apiProvider.brokerTypes
-                        .map((b) =>
-                            DropdownMenuItem(value: b, child: Text(b)))
+                        .map((b) => DropdownMenuItem(value: b, child: Text(b)))
                         .toList(),
                     onChanged: (v) => setLocal(() => broker = v),
                   ),
@@ -2467,10 +2536,12 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                       border: OutlineInputBorder(),
                     ),
                     items: _docTypes
-                        .map((d) => DropdownMenuItem(
-                              value: d,
-                              child: Text(_getDocTypeDisplayName(d)),
-                            ))
+                        .map(
+                          (d) => DropdownMenuItem(
+                            value: d,
+                            child: Text(_getDocTypeDisplayName(d)),
+                          ),
+                        )
                         .toList(),
                     onChanged: (v) => setLocal(() => docType = v),
                   ),
@@ -2613,11 +2684,12 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
           children: [
             if (file.needsPassword)
               FilledButton.tonal(
-                onPressed: _processing
-                    ? null
-                    : () => _promptPasswordAndResolve(file),
-                child: const Text('Enter password',
-                    style: TextStyle(fontSize: 12)),
+                onPressed:
+                    _processing ? null : () => _promptPasswordAndResolve(file),
+                child: const Text(
+                  'Enter password',
+                  style: TextStyle(fontSize: 12),
+                ),
               ),
             TextButton(
               onPressed:
@@ -2654,14 +2726,18 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       'Confirm',
       '${batch.needsConfirm}',
       Icons.verified_outlined,
-      batch.needsConfirm > 0 ? context.colors.statusInfo : context.colors.textMuted,
+      batch.needsConfirm > 0
+          ? context.colors.statusInfo
+          : context.colors.textMuted,
       expand: isCompact,
     );
     final needsChip = _buildCompactStatChip(
       'Needs input',
       '${batch.needsInput}',
       Icons.help_outline,
-      batch.needsInput > 0 ? context.colors.statusWarning : context.colors.textMuted,
+      batch.needsInput > 0
+          ? context.colors.statusWarning
+          : context.colors.textMuted,
       expand: isCompact,
     );
     final failedChip = _buildCompactStatChip(
@@ -2728,19 +2804,25 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
             'Confirm',
             '${batch.needsConfirm}',
             Icons.verified_outlined,
-            batch.needsConfirm > 0 ? context.colors.statusInfo : context.colors.textMuted,
+            batch.needsConfirm > 0
+                ? context.colors.statusInfo
+                : context.colors.textMuted,
           ),
           _buildCompactStat(
             'Needs input',
             '${batch.needsInput}',
             Icons.help_outline,
-            batch.needsInput > 0 ? context.colors.statusWarning : context.colors.textMuted,
+            batch.needsInput > 0
+                ? context.colors.statusWarning
+                : context.colors.textMuted,
           ),
           _buildCompactStat(
             'Failed',
             '${batch.failed}',
             Icons.error_outline,
-            batch.failed > 0 ? context.colors.statusError : context.colors.textMuted,
+            batch.failed > 0
+                ? context.colors.statusError
+                : context.colors.textMuted,
           ),
         ],
       );
@@ -2751,9 +2833,11 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
       children: [
         Row(
           children: [
-            Icon(Icons.sync,
-                color: Theme.of(context).colorScheme.primary,
-                size: isCompact ? 18 : 20),
+            Icon(
+              Icons.sync,
+              color: Theme.of(context).colorScheme.primary,
+              size: isCompact ? 18 : 20,
+            ),
             const SizedBox(width: 8),
             Text(
               'Batch results',
@@ -2781,68 +2865,76 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
             children: [
               for (var i = 0; i < batch.files.length; i++) ...[
                 if (i > 0) const Divider(height: 1),
-                Builder(builder: (context) {
-                  final file = batch.files[i];
-                  final color = statusColor(file.status);
-                  final detail = friendlyDetail(file);
-                  return Padding(
-                    padding: EdgeInsets.symmetric(
-                        horizontal: 12, vertical: filePadV),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(statusIcon(file.status), color: color, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                file.fileName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (detail.isNotEmpty) ...[
-                                const SizedBox(height: 2),
+                Builder(
+                  builder: (context) {
+                    final file = batch.files[i];
+                    final color = statusColor(file.status);
+                    final detail = friendlyDetail(file);
+                    return Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: filePadV,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(statusIcon(file.status), color: color, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  detail,
-                                  style:
-                                      TextStyle(color: color, fontSize: 12),
+                                  file.fileName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
+                                if (detail.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    detail,
+                                    style: TextStyle(
+                                      color: color,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                                if (file.isNeedsConfirm ||
+                                    file.isNeedsInput) ...[
+                                  const SizedBox(height: 8),
+                                  actionRow(file),
+                                ],
                               ],
-                              if (file.isNeedsConfirm ||
-                                  file.isNeedsInput) ...[
-                                const SizedBox(height: 8),
-                                actionRow(file),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: color.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            file.status,
-                            style: TextStyle(
-                              color: color,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 10,
-                              letterSpacing: 0.3,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: color.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              file.status,
+                              style: TextStyle(
+                                color: color,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ],
             ],
           ),
@@ -2862,7 +2954,11 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   }
 
   Widget _buildCompactStat(
-      String label, String value, IconData icon, Color color) {
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -2874,16 +2970,20 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: 10,
-                          color:
-                              Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600)),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   Text(
                     value,
                     style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.bold),
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -3017,25 +3117,31 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
           children: [
             Row(
               children: [
-                Icon(Icons.analytics_outlined,
-                    color: Theme.of(context).colorScheme.primary, size: 22),
+                Icon(
+                  Icons.analytics_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 22,
+                ),
                 const SizedBox(width: 12),
                 Text(
-                    isTrade
-                        ? 'Extracted Trade Log Details'
-                        : 'Extracted Holdings Details',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontWeight: FontWeight.bold)),
+                  isTrade
+                      ? 'Extracted Trade Log Details'
+                      : 'Extracted Holdings Details',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
               ],
             ),
             Row(
               children: [
                 IconButton(
-                  icon: Icon(_showRawJson
-                      ? Icons.visibility_off_outlined
-                      : Icons.code_outlined),
+                  icon: Icon(
+                    _showRawJson
+                        ? Icons.visibility_off_outlined
+                        : Icons.code_outlined,
+                  ),
                   onPressed: () => setState(() => _showRawJson = !_showRawJson),
                   tooltip: 'View Raw JSON Data',
                 ),
@@ -3048,37 +3154,43 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         Row(
           children: [
             _buildResultStatCard(
-                isTrade ? 'TOTAL VOLUME' : 'TOTAL VALUATION',
-                currencyFormatter.format(totalValuation),
-                Icons.account_balance_wallet_outlined,
-                context.colors.statusSuccess),
+              isTrade ? 'TOTAL VOLUME' : 'TOTAL VALUATION',
+              currencyFormatter.format(totalValuation),
+              Icons.account_balance_wallet_outlined,
+              context.colors.statusSuccess,
+            ),
             const SizedBox(width: 16),
             _buildResultStatCard(
-                'PARSED RECORDS',
-                '${parsedDataList.length} Items',
-                Icons.format_list_bulleted_outlined,
-                Colors.blue),
+              'PARSED RECORDS',
+              '${parsedDataList.length} Items',
+              Icons.format_list_bulleted_outlined,
+              Colors.blue,
+            ),
             const SizedBox(width: 16),
             _buildResultStatCard(
-                'PROCESS CODE',
-                _lastResult!['processId']
-                        ?.toString()
-                        .substring(0, 8)
-                        .toUpperCase() ??
-                    'N/A',
-                Icons.vpn_key_outlined,
-                Colors.purple),
+              'PROCESS CODE',
+              _lastResult!['processId']
+                      ?.toString()
+                      .substring(0, 8)
+                      .toUpperCase() ??
+                  'N/A',
+              Icons.vpn_key_outlined,
+              Colors.purple,
+            ),
           ],
         ),
 
         const SizedBox(height: 24),
 
         if (_showRawJson) ...[
-          const Text('Raw JSON Payload',
-              style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  letterSpacing: 0.5)),
+          const Text(
+            'Raw JSON Payload',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              letterSpacing: 0.5,
+            ),
+          ),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(16),
@@ -3112,9 +3224,12 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                 ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: 40),
                     child: Center(
-                        child: Text(isTrade
+                      child: Text(
+                        isTrade
                             ? 'No trade records found in this file.'
-                            : 'No holding assets found in this statement file.')),
+                            : 'No holding assets found in this statement file.',
+                      ),
+                    ),
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -3145,79 +3260,118 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                               columns: isTrade
                                   ? const [
                                       DataColumn(
-                                          label: Text('DATE',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        label: Text(
+                                          'DATE',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          label: Text('ASSET / SYMBOL',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        label: Text(
+                                          'ASSET / SYMBOL',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          label: Text('TRADE ID',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        label: Text(
+                                          'TRADE ID',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          label: Text('TYPE',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        label: Text(
+                                          'TYPE',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          numeric: true,
-                                          label: Text('QTY',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        numeric: true,
+                                        label: Text(
+                                          'QTY',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          numeric: true,
-                                          label: Text('PRICE',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        numeric: true,
+                                        label: Text(
+                                          'PRICE',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          numeric: true,
-                                          label: Text('TOTAL AMOUNT',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        numeric: true,
+                                        label: Text(
+                                          'TOTAL AMOUNT',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                     ]
                                   : const [
                                       DataColumn(
-                                          label: Text('ASSET / SYMBOL',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        label: Text(
+                                          'ASSET / SYMBOL',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          label: Text('IDENTIFIER',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        label: Text(
+                                          'IDENTIFIER',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          numeric: true,
-                                          label: Text('QTY',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        numeric: true,
+                                        label: Text(
+                                          'QTY',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          numeric: true,
-                                          label: Text('BUY PRICE',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        numeric: true,
+                                        label: Text(
+                                          'BUY PRICE',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          numeric: true,
-                                          label: Text('CURRENT PRICE',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        numeric: true,
+                                        label: Text(
+                                          'CURRENT PRICE',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataColumn(
-                                          numeric: true,
-                                          label: Text('TOTAL VALUATION',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.bold))),
+                                        numeric: true,
+                                        label: Text(
+                                          'TOTAL VALUATION',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                               rows: parsedDataList.map((item) {
                                 final map = item is Map ? item : {};
@@ -3271,35 +3425,48 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
 
                                   return DataRow(
                                     cells: [
-                                      DataCell(Text(tradeDate,
-                                          style:
-                                              const TextStyle(fontSize: 13))),
+                                      DataCell(
+                                        Text(
+                                          tradeDate,
+                                          style: const TextStyle(fontSize: 13),
+                                        ),
+                                      ),
                                       DataCell(
                                         Container(
                                           constraints: const BoxConstraints(
-                                              maxWidth: 220),
+                                            maxWidth: 220,
+                                          ),
                                           child: Text(
                                             assetName,
                                             style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 13),
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                            ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                       ),
-                                      DataCell(Text(tradeId,
+                                      DataCell(
+                                        Text(
+                                          tradeId,
                                           style: const TextStyle(
-                                              fontFamily: 'monospace',
-                                              fontSize: 12,
-                                              color: Colors.grey))),
+                                            fontFamily: 'monospace',
+                                            fontSize: 12,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ),
                                       DataCell(
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 4),
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
                                           decoration: BoxDecoration(
                                             color: typeColor.withOpacity(0.1),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
                                           ),
                                           child: Text(
                                             tradeType,
@@ -3312,9 +3479,11 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                                         ),
                                       ),
                                       DataCell(
-                                          Text(quantity.toStringAsFixed(0))),
-                                      DataCell(Text(
-                                          currencyFormatter.format(price))),
+                                        Text(quantity.toStringAsFixed(0)),
+                                      ),
+                                      DataCell(
+                                        Text(currencyFormatter.format(price)),
+                                      ),
                                       DataCell(
                                         Text(
                                           currencyFormatter.format(totalValue),
@@ -3375,30 +3544,46 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                                       DataCell(
                                         Container(
                                           constraints: const BoxConstraints(
-                                              maxWidth: 220),
+                                            maxWidth: 220,
+                                          ),
                                           child: Text(
                                             assetName,
                                             style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 13),
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                            ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                       ),
-                                      DataCell(Text(identifier,
-                                          style: const TextStyle(
-                                              fontFamily: 'monospace',
-                                              fontSize: 12,
-                                              color: Colors.grey))),
                                       DataCell(
-                                          Text(quantity.toStringAsFixed(2))),
-                                      DataCell(Text(
-                                          currencyFormatter.format(buyPrice))),
-                                      DataCell(Text(
-                                          currencyFormatter
-                                              .format(currentPrice),
+                                        Text(
+                                          identifier,
                                           style: const TextStyle(
-                                              fontWeight: FontWeight.bold))),
+                                            fontFamily: 'monospace',
+                                            fontSize: 12,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ),
+                                      DataCell(
+                                        Text(quantity.toStringAsFixed(2)),
+                                      ),
+                                      DataCell(
+                                        Text(
+                                          currencyFormatter.format(buyPrice),
+                                        ),
+                                      ),
+                                      DataCell(
+                                        Text(
+                                          currencyFormatter.format(
+                                            currentPrice,
+                                          ),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                       DataCell(
                                         Text(
                                           currencyFormatter.format(totalValue),
@@ -3427,7 +3612,11 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   }
 
   Widget _buildResultStatCard(
-      String label, String value, IconData icon, Color color) {
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     return Expanded(
       child: GlassCard(
         child: Padding(
@@ -3447,17 +3636,22 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label,
-                        style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.grey,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5)),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       value,
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -3471,7 +3665,10 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
   }
 
   void _showDownloadStepsDialog(
-      BuildContext context, String broker, String docType) {
+    BuildContext context,
+    String broker,
+    String docType,
+  ) {
     String title = 'How to Download Document';
     String url = '';
     List<Widget> steps = [];
@@ -3482,11 +3679,15 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         title = 'Download Zerodha Portfolio';
         steps = [
           _buildStep(
-              1, 'Log in to Zerodha Console and go to Portfolio > Holdings',
-              imagePath: 'assets/images/holdings_step1.png'),
-          _buildStep(2,
-              'Scroll down to the bottom of the page and click "Download: XLSX"',
-              imagePath: 'assets/images/holdings_step2.png'),
+            1,
+            'Log in to Zerodha Console and go to Portfolio > Holdings',
+            imagePath: 'assets/images/holdings_step1.png',
+          ),
+          _buildStep(
+            2,
+            'Scroll down to the bottom of the page and click "Download: XLSX"',
+            imagePath: 'assets/images/holdings_step2.png',
+          ),
           _buildStep(3, 'Upload the downloaded file here'),
         ];
       } else if (docType == 'TRADE_FNO' || docType == 'TRADE_EQ') {
@@ -3495,15 +3696,26 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         String segment =
             docType == 'TRADE_FNO' ? 'Futures & Options' : 'Equity';
         steps = [
-          _buildStep(1, 'Go to Zerodha Console > Reports > Tradebook',
-              imagePath: 'assets/images/step1.png'),
-          _buildStep(2, 'Under the Segment dropdown, select "$segment"',
-              imagePath: 'assets/images/step2.png'),
-          _buildStep(3,
-              'Select your desired Date Range (e.g. current FY) and click the blue arrow (→) button',
-              imagePath: 'assets/images/step3.png'),
-          _buildStep(4, 'Scroll down to the results and click "Download: XLSX"',
-              imagePath: 'assets/images/step4.png'),
+          _buildStep(
+            1,
+            'Go to Zerodha Console > Reports > Tradebook',
+            imagePath: 'assets/images/step1.png',
+          ),
+          _buildStep(
+            2,
+            'Under the Segment dropdown, select "$segment"',
+            imagePath: 'assets/images/step2.png',
+          ),
+          _buildStep(
+            3,
+            'Select your desired Date Range (e.g. current FY) and click the blue arrow (→) button',
+            imagePath: 'assets/images/step3.png',
+          ),
+          _buildStep(
+            4,
+            'Scroll down to the results and click "Download: XLSX"',
+            imagePath: 'assets/images/step4.png',
+          ),
           _buildStep(5, 'Upload the downloaded file here'),
         ];
       }
@@ -3512,14 +3724,20 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         url = 'https://groww.in/user/profile/report';
         title = 'Download Groww Stock Holdings';
         steps = [
-          _buildStep(1,
-              'Log in to Groww and click on your Profile picture at the top right',
-              imagePath: 'assets/images/groww_step1.png'),
-          _buildStep(2,
-              'Navigate to the "Holdings" section and select "Stocks - Holdings statement"'),
           _buildStep(
-              3, 'Select the current date and click the "Download" button',
-              imagePath: 'assets/images/groww_step2.png'),
+            1,
+            'Log in to Groww and click on your Profile picture at the top right',
+            imagePath: 'assets/images/groww_step1.png',
+          ),
+          _buildStep(
+            2,
+            'Navigate to the "Holdings" section and select "Stocks - Holdings statement"',
+          ),
+          _buildStep(
+            3,
+            'Select the current date and click the "Download" button',
+            imagePath: 'assets/images/groww_step2.png',
+          ),
           _buildStep(4, 'Upload the downloaded file here'),
         ];
       } else {
@@ -3536,32 +3754,52 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
         url = 'https://www.angelone.in/trade/reports/download-reports';
         title = 'Download Angel One Portfolio';
         steps = [
-          _buildStep(1, 'Log in to Angel One and go to your Profile section',
-              imagePath: 'assets/images/angel_step1.png'),
-          _buildStep(2,
-              'Under Reports, select Statements (or any option) to open the reports page',
-              imagePath: 'assets/images/angel_step2.png'),
-          _buildStep(3, 'Navigate to the "Download Reports" tab',
-              imagePath: 'assets/images/angel_step3.png'),
-          _buildStep(4,
-              'In the Others section, click "DOWNLOAD REPORT" for "Combined Holding Statement"',
-              imagePath: 'assets/images/angel_step4.png'),
+          _buildStep(
+            1,
+            'Log in to Angel One and go to your Profile section',
+            imagePath: 'assets/images/angel_step1.png',
+          ),
+          _buildStep(
+            2,
+            'Under Reports, select Statements (or any option) to open the reports page',
+            imagePath: 'assets/images/angel_step2.png',
+          ),
+          _buildStep(
+            3,
+            'Navigate to the "Download Reports" tab',
+            imagePath: 'assets/images/angel_step3.png',
+          ),
+          _buildStep(
+            4,
+            'In the Others section, click "DOWNLOAD REPORT" for "Combined Holding Statement"',
+            imagePath: 'assets/images/angel_step4.png',
+          ),
           _buildStep(5, 'Upload the downloaded file here'),
         ];
       } else if (docType == 'TRADE_EQ') {
         url = 'https://www.angelone.in/trade/reports/download-reports';
         title = 'Download Angel One Trading History';
         steps = [
-          _buildStep(1, 'Log in to Angel One and go to your Profile section',
-              imagePath: 'assets/images/angel_step1.png'),
-          _buildStep(2,
-              'Under Reports, select Statements (or any option) to open the reports page',
-              imagePath: 'assets/images/angel_step2.png'),
-          _buildStep(3, 'Navigate to the "Download Reports" tab',
-              imagePath: 'assets/images/angel_step3.png'),
-          _buildStep(4,
-              'In the Stocks, SGBs, Bonds and FnO section, click "DOWNLOAD REPORT" for "DP Transaction and Holding Statement"',
-              imagePath: 'assets/images/angel_trade_step4.png'),
+          _buildStep(
+            1,
+            'Log in to Angel One and go to your Profile section',
+            imagePath: 'assets/images/angel_step1.png',
+          ),
+          _buildStep(
+            2,
+            'Under Reports, select Statements (or any option) to open the reports page',
+            imagePath: 'assets/images/angel_step2.png',
+          ),
+          _buildStep(
+            3,
+            'Navigate to the "Download Reports" tab',
+            imagePath: 'assets/images/angel_step3.png',
+          ),
+          _buildStep(
+            4,
+            'In the Stocks, SGBs, Bonds and FnO section, click "DOWNLOAD REPORT" for "DP Transaction and Holding Statement"',
+            imagePath: 'assets/images/angel_trade_step4.png',
+          ),
           _buildStep(5, 'Upload the downloaded file here'),
         ];
       } else {
@@ -3639,8 +3877,10 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(title,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
         content: SizedBox(
           width: 700,
           child: SingleChildScrollView(
@@ -3662,10 +3902,12 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                     label: Text('Open ${_brokerDownloadLabel(broker)}'),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 12),
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
                     ),
                   ),
-                )
+                ),
               ],
             ),
           ),
@@ -3725,10 +3967,7 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    text,
-                    style: const TextStyle(fontSize: 14),
-                  ),
+                  Text(text, style: const TextStyle(fontSize: 14)),
                   if (imagePath != null) ...[
                     const SizedBox(height: 12),
                     ClipRRect(
@@ -3736,8 +3975,9 @@ class _DocumentProcessorViewState extends State<DocumentProcessorView> {
                       child: Container(
                         constraints: const BoxConstraints(maxHeight: 280),
                         decoration: BoxDecoration(
-                          border:
-                              Border.all(color: Colors.grey.withOpacity(0.3)),
+                          border: Border.all(
+                            color: Colors.grey.withOpacity(0.3),
+                          ),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Image.asset(

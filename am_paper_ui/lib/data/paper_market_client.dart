@@ -62,6 +62,30 @@ class PaperMarketClient {
     return ex;
   }
 
+  /// Build the paper-trading quotes URL. The request itself is POST; keeping
+  /// URL construction separate makes the API contract easy to test.
+  static Uri quotesUriFor({
+    required String baseUrl,
+  }) {
+    final base = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
+    return Uri.parse('$base/v1/market-data/quotes');
+  }
+
+  /// Body accepted by the depth-capable POST `/market-data/quotes` contract.
+  /// `timeFrame=1D` is deliberate: the backend's 5m default can omit depth.
+  static Map<String, dynamic> quotesRequestBodyFor({
+    required String symbol,
+    required String exchange,
+    bool forceRefresh = false,
+  }) => {
+        'symbols': [symbol],
+        'exchange': _normalizeExchange(exchange),
+        'timeFrame': '1D',
+        'forceRefresh': forceRefresh,
+      };
+
   /// Strip exchange/segment prefix (`NSE:TRENT` → `TRENT`).
   static String _bareSymbol(String symbol) {
     final s = symbol.trim().toUpperCase();
@@ -458,25 +482,31 @@ class PaperMarketClient {
     }
   }
 
-  /// Quotes GET with exchange (SDK has no exchange param yet).
+  /// Quotes POST with the explicit daily timeframe so the response includes
+  /// the live market-depth snapshot returned by the backend contract.
   Future<Map<String, Object>?> _fetchQuotesHttp(
     String symbol, {
     required String exchange,
     bool forceRefresh = false,
   }) async {
     try {
-      final uri = Uri.parse('${EnvDomains.market}/v1/market-data/quotes')
-          .replace(queryParameters: {
-        'symbols': symbol,
-        'exchange': _normalizeExchange(exchange),
-        'refresh': forceRefresh.toString(),
-      });
+      final uri = quotesUriFor(
+        baseUrl: EnvDomains.market,
+      );
       final headers = <String, String>{
         'Accept': 'application/json',
         if (_bearer != null && _bearer!.isNotEmpty)
           'Authorization': 'Bearer $_bearer',
       };
-      final response = await http.get(uri, headers: headers);
+      final response = await http.post(
+        uri,
+        headers: {...headers, 'Content-Type': 'application/json'},
+        body: jsonEncode(quotesRequestBodyFor(
+          symbol: symbol,
+          exchange: exchange,
+          forceRefresh: forceRefresh,
+        )),
+      );
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return null;
       }
@@ -614,6 +644,11 @@ class PaperMarketClient {
                 item['vol']) ??
             0)
         .round();
+    final marketDepthLive = item['marketDepthLive'] is bool
+        ? item['marketDepthLive'] as bool
+        : null;
+    final quoteTimestamp = item['quoteTimestamp']?.toString();
+    final quoteTradeDate = item['quoteTradeDate']?.toString();
 
     return QuoteDetail(
       symbol: sym,
@@ -627,6 +662,9 @@ class PaperMarketClient {
       low: low,
       previousClose: prev,
       volume: volume > 0 ? volume : null,
+      marketDepthLive: marketDepthLive,
+      quoteTimestamp: quoteTimestamp,
+      quoteTradeDate: quoteTradeDate,
       buyDepth: buy.take(5).toList(),
       sellDepth: sell.take(5).toList(),
     );

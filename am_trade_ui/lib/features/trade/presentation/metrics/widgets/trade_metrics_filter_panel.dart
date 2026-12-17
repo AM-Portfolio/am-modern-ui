@@ -259,14 +259,15 @@ class _TradeMetricsFilterPanelState extends ConsumerState<TradeMetricsFilterPane
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? theme.cardColor : Colors.white,
+        color: colors.cardSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
+        border: Border.all(color: colors.border.withValues(alpha: 0.6)),
+        boxShadow: [BoxShadow(color: context.shadow(0.03), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -284,7 +285,7 @@ class _TradeMetricsFilterPanelState extends ConsumerState<TradeMetricsFilterPane
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [ModuleColors.trade.withOpacity(0.05), ModuleColors.trade.withOpacity(0.02)],
+                    colors: [accent.withValues(alpha: 0.05), accent.withValues(alpha: 0.02)],
                   ),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
                 ),
@@ -293,10 +294,10 @@ class _TradeMetricsFilterPanelState extends ConsumerState<TradeMetricsFilterPane
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: ModuleColors.trade.withOpacity(0.12),
+                        color: accent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Icon(Icons.tune_rounded, color: ModuleColors.trade, size: 18),
+                      child: Icon(Icons.tune_rounded, color: accent, size: 18),
                     ),
                     const SizedBox(width: 12),
                     Column(
@@ -318,7 +319,7 @@ class _TradeMetricsFilterPanelState extends ConsumerState<TradeMetricsFilterPane
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: ModuleColors.trade.withOpacity(0.15),
+                                  color: accent.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -326,7 +327,7 @@ class _TradeMetricsFilterPanelState extends ConsumerState<TradeMetricsFilterPane
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: ModuleColors.trade,
+                                    color: accent,
                                   ),
                                 ),
                               ),
@@ -391,21 +392,21 @@ class _TradeMetricsFilterPanelState extends ConsumerState<TradeMetricsFilterPane
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: ModuleColors.trade.withOpacity(0.1),
+                              color: accent.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: ModuleColors.trade.withOpacity(0.2)),
+                              border: Border.all(color: accent.withValues(alpha: 0.2)),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.add_circle_outline_rounded, size: 16, color: ModuleColors.trade),
+                                Icon(Icons.add_circle_outline_rounded, size: 16, color: accent),
                                 const SizedBox(width: 6),
                                 Text(
                                   'Add',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: ModuleColors.trade,
+                                    color: accent,
                                   ),
                                 ),
                               ],
@@ -432,17 +433,13 @@ class _TradeMetricsFilterPanelState extends ConsumerState<TradeMetricsFilterPane
                             ),
                           ),
                           const SizedBox(width: 8),
-                          FilledButton.icon(
+                          AppButton(
+                            text: 'Apply',
+                            icon: Icons.check_rounded,
+                            height: 36,
+                            backgroundColor: accent,
+                            textColor: colors.actionPrimaryFg,
                             onPressed: _applyFilters,
-                            icon: const Icon(Icons.check_rounded, size: 16),
-                            label: const Text('Apply'),
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              minimumSize: const Size(0, 32),
-                              visualDensity: VisualDensity.compact,
-                              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
                           ),
                         ],
                         const SizedBox(width: 8),
@@ -481,17 +478,20 @@ class _TradeMetricsFilterPanelState extends ConsumerState<TradeMetricsFilterPane
     );
   }
 
-  Widget _buildMenuTile(IconData icon, String title, ThemeData theme) => Row(
-    children: [
-      Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(color: ModuleColors.trade.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-        child: Icon(icon, size: 16, color: ModuleColors.trade),
-      ),
-      const SizedBox(width: 12),
-      Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-    ],
-  );
+  Widget _buildMenuTile(IconData icon, String title, ThemeData theme) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(color: accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+          child: Icon(icon, size: 16, color: accent),
+        ),
+        const SizedBox(width: 12),
+        Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+      ],
+    );
+  }
 
   Widget _buildFilterGroupCard(int index, FilterGroup group) => AnimatedSwitcher(
     duration: const Duration(milliseconds: 200),
@@ -513,28 +513,31 @@ class _TradeMetricsFilterPanelState extends ConsumerState<TradeMetricsFilterPane
     );
   }
 
-  Widget _buildEmptyState(ThemeData theme) => Container(
-    margin: const EdgeInsets.only(top: 12),
-    padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(
-      color: ModuleColors.trade.withOpacity(0.03),
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: ModuleColors.trade.withOpacity(0.1)),
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: ModuleColors.trade.withOpacity(0.1), shape: BoxShape.circle),
-          child: Icon(Icons.filter_alt_off_rounded, size: 32, color: ModuleColors.trade.withOpacity(0.6)),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'No filter groups active',
-          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: theme.hintColor),
-        ),
-      ],
-    ),
-  );
+  Widget _buildEmptyState(ThemeData theme) {
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.1)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: accent.withValues(alpha: 0.1), shape: BoxShape.circle),
+            child: Icon(Icons.filter_alt_off_rounded, size: 32, color: accent.withValues(alpha: 0.6)),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'No filter groups active',
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: theme.hintColor),
+          ),
+        ],
+      ),
+    );
+  }
 }

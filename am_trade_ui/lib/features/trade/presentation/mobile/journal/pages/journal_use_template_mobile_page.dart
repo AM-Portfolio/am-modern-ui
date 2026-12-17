@@ -96,16 +96,18 @@ class JournalUseTemplateMobilePageState
               : 'Leave without applying this playbook?',
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Keep editing',
+            type: AppButtonType.text,
+            textColor: ctx.colors.textSecondary,
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep editing'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ModuleColors.trade,
-            ),
+          AppButton(
+            text: 'Discard',
+            backgroundColor:
+                ModuleColorProvider.maybeOf(ctx) ?? ModuleColors.trade,
+            textColor: ctx.colors.actionPrimaryFg,
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Discard'),
           ),
         ],
       ),
@@ -187,17 +189,21 @@ class JournalUseTemplateMobilePageState
                 bottom: false,
                 child: Row(
                   children: [
-                    TextButton(
+                    AppButton(
+                      text: 'Cancel',
+                      type: AppButtonType.text,
+                      height: 40,
+                      textColor: colors.textSecondary,
                       onPressed: _handleCancel,
-                      child: const Text('Cancel'),
                     ),
                     const Spacer(),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: ModuleColors.trade,
-                      ),
+                    AppButton(
+                      text: 'Apply',
+                      height: 40,
+                      backgroundColor: ModuleColorProvider.maybeOf(context) ??
+                          ModuleColors.trade,
+                      textColor: colors.actionPrimaryFg,
                       onPressed: _submit,
-                      child: const Text('Apply'),
                     ),
                   ],
                 ),
@@ -281,7 +287,8 @@ class JournalUseTemplateMobilePageState
                 context,
                 icon: Icons.category_outlined,
                 label: t.category.displayName,
-                color: ModuleColors.trade,
+                color:
+                    ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
               ),
               if (t.isSystemTemplate)
                 _metaChip(
@@ -295,7 +302,8 @@ class JournalUseTemplateMobilePageState
                   context,
                   icon: Icons.star,
                   label: 'Recommended',
-                  color: ModuleColors.trade,
+                  color: ModuleColorProvider.maybeOf(context) ??
+                      ModuleColors.trade,
                 ),
               _metaChip(
                 context,
@@ -396,7 +404,8 @@ class JournalUseTemplateMobilePageState
                 )
               : null,
           controlAffinity: ListTileControlAffinity.leading,
-          activeColor: ModuleColors.trade,
+          activeColor:
+              ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
         ),
       );
     }

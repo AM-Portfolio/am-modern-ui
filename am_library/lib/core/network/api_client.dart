@@ -61,7 +61,7 @@ class ApiClient {
     final secureStorage = SecureStorageService();
     final token = await secureStorage.getAccessToken();
     AppLogger.debug(
-      '🔐 Auth Token Check: "${token ?? 'null'}"',
+      '🔐 Auth token present: ${token != null}',
       tag: 'ApiClient',
     );
     return token;
@@ -199,6 +199,14 @@ class ApiClient {
           if (errorData['detail'] is Map) {
             message = errorData['detail'].toString();
           }
+          // A validation list repeats what was sent (`input`); keep only why.
+          final detail = errorData['detail'];
+          if (detail is List) {
+            message = detail
+                .whereType<Map>()
+                .map((e) => '${(e['loc'] as List?)?.join('.') ?? '?'}: ${e['msg'] ?? 'invalid'}')
+                .join('; ');
+          }
           // Surface field-level validation (e.g. createdBy @NotBlank) in the UI.
           final errors = errorData['errors'];
           if (errors is List && errors.isNotEmpty) {
@@ -235,8 +243,8 @@ class ApiClient {
   Future<T> _requestWithRetry<T>(
     Future<T> Function(int attempt) request, {
     bool retryOnTimeout = true,
+    int maxAttempts = 3,
   }) async {
-    const int maxRetries = 3;
     int attempt = 0;
 
     while (true) {
@@ -259,10 +267,10 @@ class ApiClient {
           shouldRetry = retryOnTimeout;
         }
 
-        if (!shouldRetry || attempt >= maxRetries) {
-          if (attempt >= maxRetries) {
+        if (!shouldRetry || attempt >= maxAttempts) {
+          if (attempt >= maxAttempts) {
             AppLogger.error(
-              '❌ Request failed after $maxRetries attempts',
+              '❌ Request failed after $maxAttempts attempts',
               tag: 'ApiClient',
               error: e,
             );
@@ -658,6 +666,7 @@ class ApiClient {
     body,
     bool requireAuth = true,
     Duration? timeout,
+    bool retry = true,
   }) async {
     final effectiveTimeout = timeout ?? defaultTimeout;
     return _requestWithRetry((attempt) async {
@@ -711,7 +720,12 @@ class ApiClient {
         }
         throw ApiException('Network error: ${e.toString()}');
       }
-    }, retryOnTimeout: false);
+    }, retryOnTimeout: false, maxAttempts: retry ? 3 : 1);
+  }
+
+  /// Allow the next GET to start a new request without cancelling existing callers.
+  void forgetInFlightGet(String endpoint) {
+    _inFlightGets.remove('GET:${_buildUri(endpoint)}');
   }
 
   /// Close the HTTP client

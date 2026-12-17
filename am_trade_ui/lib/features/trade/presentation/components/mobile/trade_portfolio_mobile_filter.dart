@@ -130,49 +130,31 @@ class _TradePortfolioMobileFilterState extends State<TradePortfolioMobileFilter>
                     children: [
                       // Sort Dropdown
                       Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                            borderRadius: AppRadii.button,
-                            border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.2)),
+                        child: CustomDropdown<String>(
+                          value: widget.sortBy,
+                          height: 36,
+                          fontSize: 12,
+                          primaryColor: accent,
+                          backgroundColor: context.colors.surface.withValues(alpha: 0.45),
+                          borderColor: context.colors.border,
+                          leading: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(AppRadii.xs),
+                            ),
+                            child: Icon(Icons.sort, size: 13, color: accent),
                           ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(AppRadii.xs),
-                                ),
-                                child: Icon(Icons.sort, size: 13, color: accent),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: DropdownButton<String>(
-                                  value: widget.sortBy,
-                                  underline: const SizedBox(),
-                                  isExpanded: true,
-                                  icon: Icon(
-                                    Icons.arrow_drop_down,
-                                    size: 18,
-                                    color: accent,
-                                  ),
-                                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, fontWeight: FontWeight.w500),
-                                  items: const [
-                                    DropdownMenuItem(value: 'name', child: Text('Name')),
-                                    DropdownMenuItem(value: 'value', child: Text('Value')),
-                                    DropdownMenuItem(value: 'performance', child: Text('Performance')),
-                                  ],
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      widget.onSortChanged(value);
-                                    }
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'name', child: Text('Name')),
+                            DropdownMenuItem(value: 'value', child: Text('Value')),
+                            DropdownMenuItem(value: 'performance', child: Text('Performance')),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              widget.onSortChanged(value);
+                            }
+                          },
                         ),
                       ),
 

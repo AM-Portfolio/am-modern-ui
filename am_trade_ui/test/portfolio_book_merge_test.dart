@@ -64,6 +64,49 @@ void main() {
       expect(books.single.familyMemberName, 'Sam Member');
     });
 
+    test('Demo shell stays visible when holdings are empty or kind is absent', () {
+      final books = parsePortfolioServiceBooks([
+        {
+          'portfolioId': 'personal-demo-id',
+          'portfolioName': 'Demo Portfolio',
+          'hasHoldings': false,
+        },
+      ]);
+
+      final merged = mergePortfolioBooks(
+        const TradePortfolioListDto(portfolios: []),
+        books,
+      );
+
+      expect(merged.portfolios, hasLength(1));
+      expect(merged.portfolios.single.portfolioId, 'personal-demo-id');
+      expect(merged.portfolios.single.name, 'Demo Portfolio');
+    });
+
+    test('portfolio list hides explicitly empty non-Demo books', () {
+      final books = parsePortfolioServiceBooks([
+        {
+          'portfolioId': 'closed-import',
+          'portfolioName': '2 sources',
+          'kind': 'BROKER',
+          'hasHoldings': false,
+        },
+        {
+          'portfolioId': 'live-book',
+          'portfolioName': 'Dhan',
+          'kind': 'BROKER',
+          'hasHoldings': true,
+        },
+        {
+          'portfolioId': 'legacy-book',
+          'portfolioName': 'Legacy response',
+          'kind': 'BROKER',
+        },
+      ]);
+
+      expect(books.map((book) => book.portfolioId), ['live-book', 'legacy-book']);
+    });
+
     test('trade metrics win when the same id is on both lists', () {
       const trade = TradePortfolioListDto(
         portfolios: [
@@ -88,6 +131,76 @@ void main() {
       expect(merged.portfolios.first.name, 'Paper OMS test');
       expect(merged.portfolios.last.portfolioId, 'broker-1');
       expect(merged.totalCount, 2);
+    });
+
+    test('empty imported shell is excluded even if its trade summary is present', () {
+      const trade = TradePortfolioListDto(portfolios: [
+        TradePortfolioDto(
+          portfolioId: 'trade-generated-id',
+          name: '2 sources',
+          totalTrades: 12,
+          openPositions: 3,
+          netProfitLoss: 1200,
+        ),
+      ]);
+
+      final shellBooks = parsePortfolioServiceBooks([
+        {
+          'portfolioId': 'portfolio-service-id',
+          'portfolioName': '2 sources',
+          'kind': 'BROKER',
+          'hasHoldings': false,
+        },
+      ]);
+      final merged = mergePortfolioBooks(trade, shellBooks);
+
+      expect(merged.portfolios.map((row) => row.portfolioId), ['trade-generated-id']);
+      expect(merged.portfolios.first.totalTrades, 12);
+    });
+
+    test('same imported book IDs from two services merge by source name', () {
+      const trade = TradePortfolioListDto(portfolios: [
+        TradePortfolioDto(
+          portfolioId: 'trade-remapped-id',
+          name: ' 2   sources ',
+          totalTrades: 12,
+          openPositions: 3,
+          netProfitLoss: 1200,
+        ),
+      ]);
+
+      final merged = mergePortfolioBooks(trade, const [
+        TradePortfolioDto(
+          portfolioId: 'portfolio-source-id',
+          name: '2 sources',
+          holdingsCount: 3,
+        ),
+      ]);
+
+      expect(merged.portfolios, hasLength(1));
+      expect(merged.portfolios.single.portfolioId, 'trade-remapped-id');
+      expect(merged.portfolios.single.totalTrades, 12);
+    });
+
+    test('a closed upload replaces Demo and keeps its trade history', () {
+      const demo = TradePortfolioDto(
+        portfolioId: 'demo',
+        name: 'Demo Portfolio',
+      );
+      const imported = TradePortfolioDto(
+        portfolioId: 'imported-book',
+        name: 'Imported book',
+        totalTrades: 185,
+        openPositions: 0,
+        netProfitLoss: -231631.70,
+      );
+      final merged = mergePortfolioBooks(
+        const TradePortfolioListDto(portfolios: [demo, imported]),
+        const [demo],
+      );
+
+      expect(merged.portfolios, [imported]);
+      expect(merged.totalCount, 1);
     });
 
     test('shared demo trade id collapses onto personal DEMO shell id', () {

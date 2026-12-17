@@ -1924,15 +1924,14 @@ class JournalEntryFormState extends ConsumerState<JournalEntryForm> {
               if (_isEditMode && _availableTrades.isNotEmpty) ...[
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
+                  child: AppButton(
+                    text: 'Attach all for this day',
+                    icon: Icons.link_rounded,
+                    type: AppButtonType.text,
+                    height: 32,
+                    textColor: accent,
+                    padding: EdgeInsets.zero,
                     onPressed: _attachAllAvailableTrades,
-                    icon: const Icon(Icons.link_rounded, size: 16),
-                    label: const Text('Attach all for this day'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: accent,
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),

@@ -180,7 +180,8 @@ class TradeApiConfig {
   final bool enabled;
 }
 
-/// Paper / live OMS (am-oms). Same gateway host; paths `/v1/wallets` and `/v1/orders`.
+/// Paper / live OMS (am-oms). The OMS ingress is rooted at the host; resources
+/// remain relative (`/v1/wallets`, `/v1/orders`, `/v1/prefs`).
 class OmsApiConfig {
   const OmsApiConfig({
     required this.baseUrl,

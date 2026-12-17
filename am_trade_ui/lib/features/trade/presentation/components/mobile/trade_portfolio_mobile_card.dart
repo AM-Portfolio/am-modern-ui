@@ -103,16 +103,18 @@ class TradePortfolioMobileCard extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: ModuleColors.trade.withOpacity(0.1),
+                                  color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade).withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(3),
-                                  border: Border.all(color: ModuleColors.trade.withOpacity(0.3)),
+                                  border: Border.all(
+                                    color: (ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade).withValues(alpha: 0.3),
+                                  ),
                                 ),
                                 child: Text(
                                   'TRADE',
                                   style: TextStyle(
                                     fontSize: 7,
                                     fontWeight: FontWeight.bold,
-                                    color: ModuleColors.trade,
+                                    color: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
                                     letterSpacing: 0.3,
                                   ),
                                 ),
@@ -173,11 +175,19 @@ class TradePortfolioMobileCard extends StatelessWidget {
               // Trade Metrics — equal Expanded columns (flat, no nested outline)
               Row(
                   children: [
-                    _buildMetric(context, portfolio.activityMetricLabel, portfolio.displayActivityMetric, Icons.swap_horiz, ModuleColors.trade),
+                    _buildMetric(
+                      context,
+                      portfolio.activityMetricLabel,
+                      portfolio.displayActivityMetric,
+                      Icons.swap_horiz,
+                      ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+                    ),
                     _buildMetric(
                       context,
                       'Realized',
-                      portfolio.displayNetProfitLoss,
+                      portfolio.hasOpenHoldings
+                          ? portfolio.displayNetProfitLoss
+                          : '—',
                       portfolio.isTradeProfit ? Icons.trending_up : Icons.trending_down,
                       portfolio.isTradeProfit ? context.marketPositive : context.marketNegative,
                     ),
@@ -191,7 +201,7 @@ class TradePortfolioMobileCard extends StatelessWidget {
                     _buildMetric(
                       context,
                       portfolio.hasClosedTradeSignal ? 'Win %' : 'Live Win',
-                      portfolio.displayWinRate,
+                      portfolio.hasOpenHoldings ? portfolio.displayWinRate : '—',
                       Icons.pie_chart,
                       (portfolio.winRate ?? 0) >= 0.5
                           ? context.marketPositive
@@ -207,23 +217,33 @@ class TradePortfolioMobileCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Portfolio Value',
-                        style: TextStyle(fontSize: 10, color: context.textSecondary, fontWeight: FontWeight.w500),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(portfolio.displayValue, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Portfolio Value',
+                          style: TextStyle(fontSize: 10, color: context.textSecondary, fontWeight: FontWeight.w500),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(portfolio.displayValue, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
                   ),
-                  Text(
-                    '${isPositive && !portfolio.isLiveSummaryLoading ? '+' : ''}${portfolio.displayGainLoss}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: isPositive ? context.marketPositive : context.marketNegative,
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Text(
+                      portfolio.hasOpenHoldings
+                          ? '${isPositive && !portfolio.isLiveSummaryLoading ? '+' : ''}${portfolio.displayGainLoss}'
+                          : portfolio.displayLivePnl,
+                      style: TextStyle(
+                        fontSize: portfolio.hasOpenHoldings ? 13 : 10,
+                        fontWeight: FontWeight.w600,
+                        color: portfolio.hasOpenHoldings
+                            ? (isPositive ? context.marketPositive : context.marketNegative)
+                            : context.textSecondary,
+                      ),
+                      textAlign: TextAlign.end,
                     ),
                   ),
                 ],

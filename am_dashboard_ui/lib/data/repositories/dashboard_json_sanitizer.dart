@@ -129,6 +129,8 @@ class DashboardJsonSanitizer {
       'currentValue',
       'profitLoss',
       'profitLossPercent',
+      'dayChange',
+      'dayChangePercent',
     ]) {
       final v = m[key];
       if (v == null) continue;

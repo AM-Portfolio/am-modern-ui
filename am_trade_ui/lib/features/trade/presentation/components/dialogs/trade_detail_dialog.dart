@@ -1,3 +1,4 @@
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/trade_holding_view_model.dart';
@@ -85,7 +86,7 @@ class _TradeDetailDialogState extends State<TradeDetailDialog> with SingleTicker
 
   Widget _buildHeader(BuildContext context, bool isSmallScreen) {
     final isProfit = widget.holding.isProfit;
-    final statusColor = _getStatusColor(widget.holding.status);
+    final statusColor = _getStatusColor(context, widget.holding.status);
 
     return Container(
       padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
@@ -98,7 +99,7 @@ class _TradeDetailDialogState extends State<TradeDetailDialog> with SingleTicker
             Theme.of(context).colorScheme.primaryContainer.withOpacity(0.7),
           ],
         ),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: context.shadow(0.1), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Row(
         children: [
@@ -167,10 +168,10 @@ class _TradeDetailDialogState extends State<TradeDetailDialog> with SingleTicker
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: isProfit ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2),
+              color: (isProfit ? context.colors.marketPositiveIndicator : context.colors.marketNegativeIndicator).withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isProfit ? Colors.green.withOpacity(0.5) : Colors.red.withOpacity(0.5),
+                color: (isProfit ? context.colors.marketPositiveIndicator : context.colors.marketNegativeIndicator).withValues(alpha: 0.5),
                 width: 2,
               ),
             ),
@@ -183,7 +184,7 @@ class _TradeDetailDialogState extends State<TradeDetailDialog> with SingleTicker
                   children: [
                     Icon(
                       isProfit ? Icons.trending_up : Icons.trending_down,
-                      color: isProfit ? Colors.green : Colors.red,
+                      color: isProfit ? context.colors.marketPositiveIndicator : context.colors.marketNegativeIndicator,
                       size: 16,
                     ),
                     const SizedBox(width: 4),
@@ -192,7 +193,7 @@ class _TradeDetailDialogState extends State<TradeDetailDialog> with SingleTicker
                       style: TextStyle(
                         fontSize: isSmallScreen ? 14 : 16,
                         fontWeight: FontWeight.bold,
-                        color: isProfit ? Colors.green : Colors.red,
+                        color: isProfit ? context.colors.marketPositiveIndicator : context.colors.marketNegativeIndicator,
                       ),
                     ),
                   ],
@@ -202,7 +203,7 @@ class _TradeDetailDialogState extends State<TradeDetailDialog> with SingleTicker
                   style: TextStyle(
                     fontSize: isSmallScreen ? 11 : 12,
                     fontWeight: FontWeight.w600,
-                    color: isProfit ? Colors.green : Colors.red,
+                    color: isProfit ? context.colors.marketPositiveIndicator : context.colors.marketNegativeIndicator,
                   ),
                 ),
               ],
@@ -224,7 +225,7 @@ class _TradeDetailDialogState extends State<TradeDetailDialog> with SingleTicker
   Widget _buildTabBar(BuildContext context) => Container(
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
-      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))],
+      boxShadow: [BoxShadow(color: context.shadow(0.05), blurRadius: 4, offset: const Offset(0, 2))],
     ),
     child: TabBar(
       controller: _tabController,
@@ -240,18 +241,19 @@ class _TradeDetailDialogState extends State<TradeDetailDialog> with SingleTicker
     ),
   );
 
-  Color _getStatusColor(String? status) {
+  Color _getStatusColor(BuildContext context, String? status) {
+    final c = context.colors;
     switch (status?.toUpperCase()) {
       case 'WIN':
-        return Colors.green;
+        return c.statusSuccess;
       case 'LOSS':
-        return Colors.red;
+        return c.statusError;
       case 'BREAK_EVEN':
-        return Colors.orange;
+        return c.statusWarning;
       case 'OPEN':
-        return Colors.blue;
+        return c.statusInfo;
       default:
-        return Colors.grey;
+        return c.statusNeutral;
     }
   }
 

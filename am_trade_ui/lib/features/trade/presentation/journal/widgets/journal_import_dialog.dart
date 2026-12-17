@@ -286,26 +286,19 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
         ),
       ),
       actions: [
-        TextButton(
+        AppButton(
+          text: 'Cancel',
+          type: AppButtonType.text,
+          textColor: colors.textSecondary,
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AppButton(
+          text: 'Create journal stubs',
+          isLoading: _busy,
+          height: 40,
+          backgroundColor: accent,
+          textColor: colors.actionPrimaryFg,
           onPressed: _busy || mergedCount == 0 ? null : _import,
-          style: FilledButton.styleFrom(
-            backgroundColor: accent,
-            foregroundColor: colors.actionPrimaryFg,
-          ),
-          child: _busy
-              ? SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colors.actionPrimaryFg,
-                  ),
-                )
-              : const Text('Create journal stubs'),
         ),
       ],
     );
@@ -348,14 +341,14 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
+              child: AppButton(
+                text: '${dateFmt.format(_range.start)} – ${dateFmt.format(_range.end)}',
+                icon: Icons.date_range,
+                type: AppButtonType.secondary,
+                isOutlined: true,
+                height: 40,
+                textColor: colors.textPrimary,
                 onPressed: _busy ? null : _pickRange,
-                style: _secondaryButtonStyle(colors),
-                icon: Icon(Icons.date_range, size: 16, color: accent),
-                label: Text(
-                  '${dateFmt.format(_range.start)} – ${dateFmt.format(_range.end)}',
-                  overflow: TextOverflow.ellipsis,
-                ),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -379,7 +372,10 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
         const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
-            TextButton(
+            AppButton(
+              text: 'Select all',
+              type: AppButtonType.text,
+              textColor: accent,
               onPressed: filtered.isEmpty
                   ? null
                   : () => setState(() {
@@ -389,13 +385,14 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
                           }
                         }
                       }),
-              child: const Text('Select all'),
             ),
-            TextButton(
+            AppButton(
+              text: 'Clear',
+              type: AppButtonType.text,
+              textColor: colors.textSecondary,
               onPressed: _selectedIds.isEmpty
                   ? null
                   : () => setState(_selectedIds.clear),
-              child: const Text('Clear'),
             ),
             const Spacer(),
             Text(
@@ -518,11 +515,14 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
         const SizedBox(height: AppSpacing.sm),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
+          child: AppButton(
+            text: 'Choose CSV file',
+            icon: Icons.upload_file,
+            type: AppButtonType.secondary,
+            isOutlined: true,
+            height: 40,
+            textColor: colors.textPrimary,
             onPressed: _busy ? null : _pickCsvFile,
-            style: _secondaryButtonStyle(colors),
-            icon: Icon(Icons.upload_file, size: 16, color: accent),
-            label: const Text('Choose CSV file'),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),

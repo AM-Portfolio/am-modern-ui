@@ -116,6 +116,7 @@ class PerformanceMetricsDto {
     profitFactor: profitFactor ?? 0.0,
     expectancy: expectancy ?? 0.0,
     annualizedReturn: annualizedReturn ?? 0.0,
+    yearToDateReturn: yearToDateReturn,
     averageWinningTrade: averageWinningTrade ?? 0.0,
     averageLosingTrade: averageLosingTrade ?? 0.0,
     largestWinningTrade: largestWinningTrade ?? 0.0,
@@ -126,6 +127,13 @@ class PerformanceMetricsDto {
     longestLosingStreak: longestLosingStreak ?? 0,
     returnOnCapital: returnOnCapital ?? 0.0,
     tradesPerDay: tradesPerDay ?? 0.0,
+    returnStandardDeviation: returnStandardDeviation,
+    profitConsistency: profitConsistency,
+    currentStreak: currentStreak,
+    bestDayDate: bestDayDate,
+    worstDayDate: worstDayDate,
+    bestDayProfit: bestDayProfit,
+    worstDayLoss: worstDayLoss,
     averageHoldingTimeMinutes: averageHoldingTimeMinutes,
     winningTradesCount: winningTradesCount,
     losingTradesCount: losingTradesCount,
@@ -136,6 +144,7 @@ class PerformanceMetricsDto {
 @JsonSerializable()
 class RiskMetricsDto {
   final double? maxDrawdown;
+  final double? maxDrawdownPercentage;
   final double? sharpeRatio;
   final double? sortinoRatio;
   final double? calmarRatio;
@@ -147,6 +156,7 @@ class RiskMetricsDto {
 
   RiskMetricsDto({
     this.maxDrawdown,
+    this.maxDrawdownPercentage,
     this.sharpeRatio,
     this.sortinoRatio,
     this.calmarRatio,
@@ -162,10 +172,15 @@ class RiskMetricsDto {
 
   RiskMetrics toEntity() => RiskMetrics(
     maxDrawdown: maxDrawdown ?? 0.0,
+    maxDrawdownPercentage: maxDrawdownPercentage,
     sharpeRatio: sharpeRatio ?? 0.0,
     sortinoRatio: sortinoRatio ?? 0.0,
-    valueAtRisk: valueAtRisk ?? 0.0,
+    calmarRatio: calmarRatio,
+    valueAtRisk: valueAtRisk,
     probabilityOfRuin: probabilityOfRuin ?? 0.0,
+    averagePositionSize: averagePositionSize,
+    largestPositionSize: largestPositionSize,
+    consecutiveLossesToRuin: consecutiveLossesToRuin,
   );
 }
 
@@ -442,7 +457,17 @@ class TradeDistributionMetricsDto {
         avgHoldMinutesBySession: _nullableDoubleMap(avgHoldMinutesBySession),
         riskRewardBySession: _nullableDoubleMap(riskRewardBySession),
         tradeCountByAssetClass: tradeCountByAssetClass ?? {},
+        profitByAssetClass: _nullableDoubleMap(profitByAssetClass),
+        winRateByAssetClass: _nullableDoubleMap(winRateByAssetClass),
         tradeCountByStrategy: tradeCountByStrategy ?? {},
+        profitByStrategy: _nullableDoubleMap(profitByStrategy),
+        winRateByStrategy: _nullableDoubleMap(winRateByStrategy),
+        tradesByDuration: tradesByDuration ?? {},
+        profitByDuration: _nullableDoubleMap(profitByDuration),
+        winRateByDuration: _nullableDoubleMap(winRateByDuration),
+        tradesByPositionSize: tradesByPositionSize ?? {},
+        profitByPositionSize: _nullableDoubleMap(profitByPositionSize),
+        winRateByPositionSize: _nullableDoubleMap(winRateByPositionSize),
         skippedMissingEntryCount: skippedMissingEntryCount ?? 0,
         openOrMissingPnlCount: openOrMissingPnlCount ?? 0,
         badTimestampCount: badTimestampCount ?? 0,
@@ -520,12 +545,18 @@ class StrategyPerformanceMetricsDto {
   final double totalProfitLoss;
   final double winRate;
   final double sharpeRatio;
+  final double? profitFactor;
+  final double? expectancy;
+  final double? maxDrawdown;
 
   StrategyPerformanceMetricsDto({
     required this.strategyName,
     required this.totalProfitLoss,
     required this.winRate,
     required this.sharpeRatio,
+    this.profitFactor,
+    this.expectancy,
+    this.maxDrawdown,
   });
 
   factory StrategyPerformanceMetricsDto.fromJson(Map<String, dynamic> json) {
@@ -534,6 +565,9 @@ class StrategyPerformanceMetricsDto {
       totalProfitLoss: _asNum(json['totalProfitLoss'])?.toDouble() ?? 0,
       winRate: _asNum(json['winRate'])?.toDouble() ?? 0,
       sharpeRatio: _asNum(json['sharpeRatio'])?.toDouble() ?? 0,
+      profitFactor: _asNum(json['profitFactor'])?.toDouble(),
+      expectancy: _asNum(json['expectancy'])?.toDouble(),
+      maxDrawdown: _asNum(json['maxDrawdown'])?.toDouble(),
     );
   }
 
@@ -544,6 +578,9 @@ class StrategyPerformanceMetricsDto {
     totalProfitLoss: totalProfitLoss,
     winRate: winRate,
     sharpeRatio: sharpeRatio,
+    profitFactor: profitFactor,
+    expectancy: expectancy,
+    maxDrawdown: maxDrawdown,
   );
 }
 
@@ -645,7 +682,6 @@ class TradeMetricsResponseDto {
       maxDrawdown: 0.0,
       sharpeRatio: 0.0,
       sortinoRatio: 0.0,
-      valueAtRisk: 0.0,
       probabilityOfRuin: 0.0,
     ),
     distributionMetrics: distributionMetrics?.toEntity() ??
@@ -717,7 +753,6 @@ class MetricsFilterRequestDto {
 
   Map<String, dynamic> toJson() {
     final json = _$MetricsFilterRequestDtoToJson(this);
-    // json_serializable emits DateRangeDto object; API expects nested map.
     json['dateRange'] = {
       'startDate': dateRange.startDate.toIso8601String().split('T').first,
       'endDate': dateRange.endDate.toIso8601String().split('T').first,

@@ -443,17 +443,26 @@ class TradeHoldingsViewModel {
     this.totalPages = 0,
     this.currentPage = 0,
     this.hasMore = false,
+    this.hasStaleValuations = false,
+    this.valuationAsOf,
   });
 
   /// Factory from domain entity
-  factory TradeHoldingsViewModel.fromEntity(TradeHoldings entity) => TradeHoldingsViewModel(
-    portfolioId: entity.portfolioId,
-    holdings: TradeHoldingViewModel.fromEntityList(entity.content),
-    totalElements: entity.totalElements,
-    totalPages: entity.totalPages,
-    currentPage: entity.number,
-    hasMore: !entity.last,
-  );
+  factory TradeHoldingsViewModel.fromEntity(
+    TradeHoldings entity, {
+    bool hasStaleValuations = false,
+    DateTime? valuationAsOf,
+  }) =>
+      TradeHoldingsViewModel(
+        portfolioId: entity.portfolioId,
+        holdings: TradeHoldingViewModel.fromEntityList(entity.content),
+        totalElements: entity.totalElements,
+        totalPages: entity.totalPages,
+        currentPage: entity.number,
+        hasMore: !entity.last,
+        hasStaleValuations: hasStaleValuations,
+        valuationAsOf: valuationAsOf,
+      );
 
   /// Empty state
   factory TradeHoldingsViewModel.empty(String portfolioId) =>
@@ -465,6 +474,8 @@ class TradeHoldingsViewModel {
   final int totalPages;
   final int currentPage;
   final bool hasMore;
+  final bool hasStaleValuations;
+  final DateTime? valuationAsOf;
 
   /// Computed properties
   int get displayCount => holdings.length;

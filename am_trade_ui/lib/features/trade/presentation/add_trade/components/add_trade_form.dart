@@ -194,7 +194,13 @@ class _AddTradeFormState extends State<AddTradeForm> {
 
   void _showValidationError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.red),
+      SnackBar(
+        content: Text(
+          message,
+          style: TextStyle(color: context.colors.actionPrimaryFg),
+        ),
+        backgroundColor: context.colors.statusError,
+      ),
     );
   }
 
@@ -717,37 +723,21 @@ class _AddTradeFormState extends State<AddTradeForm> {
     final primaryLabel = isLastStep ? 'Save Trade' : 'Next';
     final primaryIcon = isLastStep ? Icons.save_outlined : Icons.arrow_forward;
 
+    final accentColor = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+
     // Intrinsic-sized primary action — same pattern as web (never stretch full width).
-    final primaryButton = ElevatedButton(
+    final primaryButton = AppButton(
+      text: primaryLabel,
+      icon: isCompact ? null : primaryIcon,
+      isLoading: widget.isLoading,
+      height: 40,
+      backgroundColor: accentColor,
+      textColor: context.colors.actionPrimaryFg,
       onPressed: widget.isLoading
           ? null
           : isLastStep
               ? _saveTrade
               : _nextStep,
-      style: ElevatedButton.styleFrom(
-        minimumSize: const Size(0, 40),
-        visualDensity: isCompact ? VisualDensity.compact : VisualDensity.standard,
-        padding: EdgeInsets.symmetric(
-          horizontal: isCompact ? 16 : 20,
-          vertical: isCompact ? 10 : 12,
-        ),
-      ),
-      child: widget.isLoading
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!isCompact) ...[
-                  Icon(primaryIcon, size: 20),
-                  const SizedBox(width: 8),
-                ],
-                Text(primaryLabel, maxLines: 1),
-              ],
-            ),
     );
 
     return Container(
@@ -758,10 +748,10 @@ class _AddTradeFormState extends State<AddTradeForm> {
         verticalPad + bottomNavReserve,
       ),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+        color: context.colors.cardSurface,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: context.shadow(0.05),
             blurRadius: 8,
             offset: const Offset(0, -2),
           ),
@@ -770,32 +760,25 @@ class _AddTradeFormState extends State<AddTradeForm> {
       child: Row(
         children: [
           if (_currentStep > 0)
-            isCompact
-                ? OutlinedButton(
-                    onPressed: widget.isLoading ? null : _previousStep,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                    child: const Text('Previous'),
-                  )
-                : OutlinedButton.icon(
-                    onPressed: widget.isLoading ? null : _previousStep,
-                    icon: const Icon(Icons.arrow_back),
-                    label: const Text('Previous'),
-                  )
+            AppButton(
+              text: 'Previous',
+              icon: isCompact ? null : Icons.arrow_back,
+              type: AppButtonType.secondary,
+              isOutlined: true,
+              height: 40,
+              textColor: accentColor,
+              onPressed: widget.isLoading ? null : _previousStep,
+            )
           else
             const Spacer(),
           if (_currentStep > 0) const Spacer(),
           if (widget.onCancel != null)
-            TextButton(
+            AppButton(
+              text: 'Cancel',
+              type: AppButtonType.text,
+              height: 40,
+              textColor: context.colors.textSecondary,
               onPressed: widget.isLoading ? null : widget.onCancel,
-              style: TextButton.styleFrom(
-                visualDensity: isCompact ? VisualDensity.compact : null,
-                padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 12),
-              ),
-              child: const Text('Cancel'),
             ),
           SizedBox(width: gap),
           primaryButton,

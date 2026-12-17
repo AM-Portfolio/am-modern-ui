@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -25,6 +25,7 @@ import '../search/search_context_registry.dart';
 import '../search/search_discovery_hint.dart';
 import '../search/unified_search_engine.dart';
 import 'global_add_action_request.dart';
+import 'global_portfolio_import_bar.dart';
 
 part 'shell_nav.dart';
 part 'shell_session.dart';
@@ -305,7 +306,12 @@ class _AppShellState extends State<AppShell>
                           isAdmin: isAdmin,
                           isDark: isDark,
                           isDesktop: isDesktop,
-                          child: widget.child,
+                          child: Column(
+                            children: [
+                              const GlobalPortfolioImportBar(),
+                              Expanded(child: widget.child),
+                            ],
+                          ),
                         ),
                       ),
                     ),

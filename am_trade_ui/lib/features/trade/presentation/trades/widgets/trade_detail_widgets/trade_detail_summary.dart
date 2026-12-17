@@ -37,7 +37,7 @@ class TradeDetailSummary extends StatelessWidget {
             _buildMetricBlock(
               context,
               icon: Icons.swap_vert,
-              iconColor: ModuleColors.trade,
+              iconColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
               title: 'Position',
               value: trade.tradePositionType ?? 'N/A',
             ),

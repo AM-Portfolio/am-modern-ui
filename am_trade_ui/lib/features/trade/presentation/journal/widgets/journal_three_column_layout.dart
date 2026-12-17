@@ -403,16 +403,17 @@ class _JournalThreeColumnLayoutState extends State<JournalThreeColumnLayout> {
         title: const Text('Delete journal?'),
         content: Text('“$title” will be removed.'),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: ctx.colors.textSecondary,
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppButton(
+            text: 'Delete',
+            backgroundColor: ctx.statusError,
+            textColor: ctx.colors.actionPrimaryFg,
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.statusError,
-            ),
-            child: const Text('Delete'),
           ),
         ],
       ),
@@ -440,8 +441,12 @@ class _JournalThreeColumnLayoutState extends State<JournalThreeColumnLayout> {
         setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Applied "${selection.name}" template'),
-            backgroundColor: ModuleColors.trade,
+            content: Text(
+              'Applied "${selection.name}" template',
+              style: TextStyle(color: context.colors.actionPrimaryFg),
+            ),
+            backgroundColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
             behavior: SnackBarBehavior.floating,
             margin: const EdgeInsets.all(AppSpacing.md),
           ),

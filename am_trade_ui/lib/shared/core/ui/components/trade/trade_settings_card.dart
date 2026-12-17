@@ -22,6 +22,7 @@ class TradeSettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
 
@@ -37,8 +38,8 @@ class TradeSettingsCard extends StatelessWidget {
           if (!isMobile) ...[
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: ModuleColors.trade.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-              child: Icon(Icons.tune, size: 16, color: ModuleColors.trade),
+              decoration: BoxDecoration(color: accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+              child: Icon(Icons.tune, size: 16, color: accent),
             ),
             const SizedBox(width: 8),
             Text(

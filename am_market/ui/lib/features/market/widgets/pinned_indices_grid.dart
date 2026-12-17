@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -175,7 +176,13 @@ class _IndicesStripState extends State<_IndicesStrip>
   }
 
   void _warmSparklines() {
-    if (!mounted || !_surfaceActive || !_appVisible || widget.indices.isEmpty) {
+    // Mobile cards intentionally omit sparklines; avoid fetching data that is
+    // not rendered and keep the strip responsive to the user's horizontal drag.
+    if (!widget.desktop ||
+        !mounted ||
+        !_surfaceActive ||
+        !_appVisible ||
+        widget.indices.isEmpty) {
       return;
     }
     final provider = context.read<MarketProvider>();
@@ -229,7 +236,12 @@ class _IndicesStripState extends State<_IndicesStrip>
 
   void _evaluateMarquee() {
     if (!mounted) return;
-    if (_reduceMotion || _baseCount == 0 || !_controller.hasClients) {
+    // The cards are horizontally scrollable on every surface. Keep the
+    // marquee independent from sparkline loading: mobile hides sparklines but
+    // still needs the same rolling index strip as web.
+    if (_reduceMotion ||
+        _baseCount == 0 ||
+        !_controller.hasClients) {
       _stopTicker();
       if (_marqueeEnabled) {
         _marqueeEnabled = false;
@@ -325,7 +337,9 @@ class _IndicesStripState extends State<_IndicesStrip>
     if (notification is ScrollStartNotification &&
         (widget.desktop || notification.dragDetails != null)) {
       _pauseInteraction();
-    } else if (widget.desktop && notification is ScrollEndNotification) {
+    } else if (notification is ScrollEndNotification) {
+      // Mobile drag-start pauses the ticker too; resume after the same idle
+      // window as desktop so the marquee cannot remain permanently stopped.
       _scheduleResume();
     }
     return false;
@@ -357,25 +371,38 @@ class _IndicesStripState extends State<_IndicesStrip>
           },
           child: NotificationListener<ScrollNotification>(
             onNotification: _onScrollNotification,
-            child: ListView.separated(
-              controller: _controller,
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: display.length,
-              separatorBuilder: (_, __) => SizedBox(width: _separator),
-              itemBuilder: (context, index) {
-                final data = display[index];
-                final isSelected =
-                    data.indexSymbol == widget.selectedIndexSymbol;
-                return SizedBox(
-                  key: ValueKey('idx-$index-${data.indexSymbol}'),
-                  width: widget.cardWidth,
-                  height: _cardHeight,
-                  child: IndexCard(
-                    data: data,
-                    isSelected: isSelected,
-                    onTap: () => _onIndexTap(data),
-                  ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final contentWidth = (_baseCount * widget.cardWidth) +
+                    (math.max(0, _baseCount - 1) * _separator);
+                final centerInset =
+                    !widget.desktop && contentWidth < constraints.maxWidth
+                        ? (constraints.maxWidth - contentWidth) / 2
+                        : 0.0;
+                final leadingInset = widget.desktop ? 0.0 : centerInset;
+
+                return ListView.separated(
+                  controller: _controller,
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.symmetric(horizontal: leadingInset),
+                  itemCount: display.length,
+                  separatorBuilder: (_, __) => SizedBox(width: _separator),
+                  itemBuilder: (context, index) {
+                    final data = display[index];
+                    final isSelected =
+                        data.indexSymbol == widget.selectedIndexSymbol;
+                    return SizedBox(
+                      key: ValueKey('idx-$index-${data.indexSymbol}'),
+                      width: widget.cardWidth,
+                      height: _cardHeight,
+                      child: IndexCard(
+                        data: data,
+                        isSelected: isSelected,
+                        onTap: () => _onIndexTap(data),
+                      ),
+                    );
+                  },
                 );
               },
             ),

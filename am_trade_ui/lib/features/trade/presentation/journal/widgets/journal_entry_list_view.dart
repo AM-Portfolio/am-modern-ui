@@ -133,7 +133,7 @@ class JournalEntryListView extends StatelessWidget {
   }
 }
 
-/// Full-width Log day | Trade journal toggle (pill track). Shared by web + mobile.
+/// Full-width Log day | Trade journal action row using design-system [AppButton]s.
 class JournalCreateModeToggle extends StatelessWidget {
   const JournalCreateModeToggle({
     required this.onLogDay,
@@ -150,107 +150,51 @@ class JournalCreateModeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent =
         ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final logSelected = selected == false;
+    final tradeSelected = selected == true;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xxs),
-      decoration: BoxDecoration(
-        borderRadius: AppRadii.input,
-        color: colors.textPrimary.withValues(alpha: isDark ? 0.06 : 0.05),
-        border: Border.all(color: colors.border.withValues(alpha: 0.45)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _CreateModeSegment(
-              label: 'Log day',
-              icon: Icons.add_rounded,
-              selected: selected == false,
-              accent: accent,
-              onTap: onLogDay,
-            ),
-          ),
-          Expanded(
-            child: _CreateModeSegment(
-              label: 'Trade journal',
-              icon: Icons.candlestick_chart_outlined,
-              selected: selected == true,
-              accent: accent,
-              onTap: onTradeJournal,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CreateModeSegment extends StatelessWidget {
-  const _CreateModeSegment({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.accent,
-    this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final Color accent;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final enabled = onTap != null;
-    final fg = !enabled
-        ? colors.textTertiary
-        : selected
-            ? colors.actionPrimaryFg
-            : colors.textSecondary;
-    final clear = colors.cardSurface.withValues(alpha: 0);
-
-    return Material(
-      color: clear,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadii.button,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(
-            vertical: AppSpacing.sm + AppSpacing.xxs,
-            horizontal: AppSpacing.sm - AppSpacing.xxs,
-          ),
-          decoration: BoxDecoration(
-            color: selected ? accent : clear,
-            borderRadius: AppRadii.button,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: AppSpacing.md - AppSpacing.xxs, color: fg),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: context.text.label(compact: true).copyWith(
-                        color: fg,
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w600,
-                      ),
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 430;
+        final hPad = compact ? AppSpacing.xs : AppSpacing.sm;
+        return Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                text: 'Log day',
+                icon: compact ? null : Icons.add_rounded,
+                height: 40,
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                type: logSelected
+                    ? AppButtonType.primary
+                    : AppButtonType.secondary,
+                isOutlined: !logSelected,
+                backgroundColor: logSelected ? accent : null,
+                textColor: logSelected ? colors.actionPrimaryFg : accent,
+                onPressed: onLogDay,
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: AppButton(
+                text: 'Trade journal',
+                icon: compact ? null : Icons.candlestick_chart_outlined,
+                height: 40,
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                type: tradeSelected
+                    ? AppButtonType.primary
+                    : AppButtonType.secondary,
+                isOutlined: !tradeSelected,
+                backgroundColor: tradeSelected ? accent : null,
+                textColor: tradeSelected ? colors.actionPrimaryFg : accent,
+                onPressed: onTradeJournal,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

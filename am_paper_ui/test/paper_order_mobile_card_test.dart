@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('tap reveals shared swipe-style actions and second tap hides them',
-      (tester) async {
+  testWidgets('tap reveals inline Cancel and Edit actions', (tester) async {
     var expanded = false;
     await tester.pumpWidget(
       MaterialApp(
@@ -35,19 +34,18 @@ void main() {
       ),
     );
 
-    expect(find.text('Cancel'), findsNothing);
-    expect(find.text('Edit'), findsNothing);
-
-    await tester.tap(find.text('ADANIENT'));
-    await tester.pumpAndSettle();
-    expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Cancel order'), findsNothing);
     expect(find.text('Edit order'), findsNothing);
 
     await tester.tap(find.text('ADANIENT'));
     await tester.pumpAndSettle();
-    expect(find.text('Cancel'), findsNothing);
-    expect(find.text('Edit'), findsNothing);
+
+    expect(find.text('Cancel order'), findsOneWidget);
+    expect(find.text('Edit order'), findsOneWidget);
+
+    await tester.tap(find.text('ADANIENT'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel order'), findsNothing);
+    expect(find.text('Edit order'), findsNothing);
   });
 }

@@ -1,0 +1,23 @@
+{{- /* Empty values are left out: this file is merged over config.<env>.json. */}}
+{{- $google := dict }}
+{{- with .Values.appConfig.googleWebClientId }}{{ $_ := set $google "webClientId" . }}{{ end }}
+{{- with .Values.appConfig.googleIosClientId }}{{ $_ := set $google "iosClientId" . }}{{ end }}
+{{- with .Values.appConfig.googleAndroidClientId }}{{ $_ := set $google "androidClientId" . }}{{ end }}
+{{- $growthbook := dict "enabled" (.Values.appConfig.growthbook.enabled | default false) "apiHost" (.Values.appConfig.growthbook.apiHost | default "https://api.growthbook.asrax.in") }}
+{{- with .Values.appConfig.growthbook.clientKey }}{{ $_ := set $growthbook "clientKey" . }}{{ end }}
+{{- $prefixes := list "/qa/ui" "/mkt-portal" "/corp" }}
+{{- if hasKey .Values.appConfig "allowedPortalPrefixes" }}{{ $prefixes = .Values.appConfig.allowedPortalPrefixes }}{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "universal-chart.fullname" . }}-config
+data:
+  config.json: |
+    {
+      "domain": {{ .Values.appConfig.domain | quote }},
+      "env": {{ .Values.environment | default "dev" | quote }},
+      "google": {{ $google | toJson }},
+      "growthbook": {{ $growthbook | toJson }},
+      "allowedPortalPrefixes": {{ $prefixes | toJson }},
+      "allowedPortalOrigins": {{ .Values.appConfig.allowedPortalOrigins | default (list) | toJson }}
+    }

@@ -741,13 +741,16 @@ class _EnhancedTemplateDialogState
             text: 'Cancel',
             type: AppButtonType.secondary,
             isOutlined: true,
+            textColor: colors.textSecondary,
             onPressed: () => Navigator.pop(context),
             height: 44,
           ),
           const SizedBox(width: AppSpacing.sm),
           AppButton(
             text: 'Use ${_selected.name}',
-            backgroundColor: ModuleColors.trade,
+            backgroundColor:
+                ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
+            textColor: colors.actionPrimaryFg,
             onPressed: _useSelected,
             height: 44,
           ),

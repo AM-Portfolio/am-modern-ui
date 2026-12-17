@@ -18,6 +18,7 @@ import '../journal/pages/journal_web_page.dart';
 import '../journal/utils/journal_this_trade.dart';
 import '../models/trade_portfolio_view_model.dart';
 import '../models/visible_trade_portfolios.dart';
+import '../../internal/data/portfolio_book_merge.dart';
 import '../trades/pages/trade_list_web_page.dart';
 import '../analysis/trade_analysis_page.dart';
 import 'package:am_market_ui/shared/widgets/trading_view_chart_widget.dart';
@@ -295,13 +296,15 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
   }
 
   List<NavigationItem> _buildNavigationItems() {
+    final accentColor =
+        ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
     return [
       NavigationItem(
         title: 'Portfolios',
         subtitle: 'Portfolio Discovery',
         icon: Icons.folder_open_outlined,
         page: _buildPortfoliosView(context),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Holdings',
@@ -320,7 +323,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 onSelectTrade: _onHoldingSelected,
                 onJournalThis: _onJournalHolding,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Calendar',
@@ -336,7 +339,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 key: ValueKey('calendar_$_currentPortfolioId'),
                 portfolioId: _currentPortfolioId!,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Trades',
@@ -355,7 +358,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 initialTradeId: _selectedTradeIdForTrades,
                 onNavigateToChart: null,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Journal',
@@ -393,7 +396,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                   }
                 },
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Analysis',
@@ -412,7 +415,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 onOpenCalendar: () => _swipeController.navigateTo(2),
                 onOpenJournalInsights: _openJournalInsights,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: 'Unified',
@@ -428,7 +431,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                 key: ValueKey('unified_$_currentPortfolioId'),
                 portfolioId: _currentPortfolioId!,
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
       NavigationItem(
         title: addTradeTitle,
@@ -488,7 +491,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                   );
                 },
               ),
-        accentColor: ModuleColors.trade,
+        accentColor: accentColor,
       ),
     ];
   }
@@ -626,6 +629,17 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
     Widget tree(List<TradePortfolioViewModel> portfolios, OmsWallet? paper) {
       final isPaperSelected =
           paper != null && _currentPortfolioId == paper.portfolioUuid;
+      final selectedDemoWasHidden = isDemoBookName(_currentPortfolioName) &&
+          portfolios.every((book) => book.id != _currentPortfolioId);
+      if (selectedDemoWasHidden && portfolios.isNotEmpty) {
+        final replacement = portfolios.first;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && isDemoBookName(_currentPortfolioName)) {
+            _onPortfolioSelected(replacement.id, replacement.name,
+                autoSelect: true);
+          }
+        });
+      }
 
       // Automatically select the first portfolio if none is selected
       if (portfolios.isNotEmpty &&
@@ -828,7 +842,7 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
       onPortfolioSelected: _onPortfolioSelected,
       idExtractor: (p) => p.id,
       nameExtractor: (p) => p.name,
-      accentColor: ModuleColors.trade,
+      accentColor: ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade,
     );
   }
 
@@ -969,18 +983,18 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
                     ],
                   ),
                   actions: [
-                    TextButton(
+                    AppButton(
+                      text: 'Cancel',
+                      type: AppButtonType.text,
+                      textColor: colors.textSecondary,
                       onPressed: () => Navigator.of(ctx).pop(false),
-                      child: const Text('Cancel'),
                     ),
-                    FilledButton.icon(
+                    AppButton(
+                      text: 'Delete',
+                      icon: Icons.delete_rounded,
+                      backgroundColor: colors.statusError,
+                      textColor: colors.actionPrimaryFg,
                       onPressed: () => Navigator.of(ctx).pop(true),
-                      icon: const Icon(Icons.delete_rounded, size: 18),
-                      label: const Text('Delete'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: colors.statusError,
-                        foregroundColor: colors.actionPrimaryFg,
-                      ),
                     ),
                   ],
                 ),
@@ -1001,6 +1015,12 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
               final repository = ref.read(tradeRepositoryProvider).value;
               repository?.removeCachedPortfolio(portfolio.id);
               refreshPortfolios();
+              // Trade deletion is completed locally before the portfolio service
+              // consumes its Kafka delete event. Re-fetch after that propagation
+              // window so its just-deleted list cache cannot re-add the card.
+              Future<void>.delayed(const Duration(seconds: 2), () {
+                if (mounted) refreshPortfolios();
+              });
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Portfolio deleted successfully'),
@@ -1130,13 +1150,18 @@ class TradeWebScreenState extends ConsumerState<TradeWebScreen> {
           'You can have one paper wallet.',
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            type: AppButtonType.text,
+            textColor: ctx.colors.textSecondary,
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppButton(
+            text: 'Create',
+            backgroundColor:
+                ModuleColorProvider.maybeOf(ctx) ?? ModuleColors.trade,
+            textColor: ctx.colors.actionPrimaryFg,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Create'),
           ),
         ],
       ),

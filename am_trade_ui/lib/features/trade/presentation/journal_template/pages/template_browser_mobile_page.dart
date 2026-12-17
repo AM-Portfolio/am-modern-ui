@@ -366,6 +366,7 @@ class TemplateBrowserMobilePageState
               text: 'Retry',
               icon: Icons.refresh,
               backgroundColor: _accent,
+              textColor: context.colors.actionPrimaryFg,
               onPressed: () async {
                 setState(() => _selectedCategory = null);
                 final cubit =
