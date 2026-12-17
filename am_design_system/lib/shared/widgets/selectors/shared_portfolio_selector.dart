@@ -438,37 +438,37 @@ class _HoverablePortfolioMenuRowState
       onEnter: muted ? null : (_) => setState(() => _hovered = true),
       onExit: muted ? null : (_) => setState(() => _hovered = false),
       cursor: muted ? SystemMouseCursors.basic : SystemMouseCursors.click,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: muted
-              ? Colors.transparent
-              : (_hovered
-                  ? widget.accent.withValues(alpha: 0.16)
-                  : (widget.isSelected
-                      ? widget.accent.withValues(alpha: 0.12)
-                      : Colors.transparent)),
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: !muted && _hovered
-              ? [
-                  BoxShadow(
-                    color: widget.accent.withValues(alpha: 0.22),
-                    blurRadius: 10,
-                    spreadRadius: -2,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.onSelect,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onSelect,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            color: muted
+                ? Colors.transparent
+                : (_hovered
+                    ? widget.accent.withValues(alpha: 0.16)
+                    : (widget.isSelected
+                        ? widget.accent.withValues(alpha: 0.12)
+                        : Colors.transparent)),
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: !muted && _hovered
+                ? [
+                    BoxShadow(
+                      color: widget.accent.withValues(alpha: 0.22),
+                      blurRadius: 10,
+                      spreadRadius: -2,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            children: [
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -503,7 +503,6 @@ class _HoverablePortfolioMenuRowState
                   ],
                 ),
               ),
-            ),
             if (widget.showNoHoldingsBadge)
               Container(
                 margin: const EdgeInsets.only(right: 6),
@@ -551,6 +550,7 @@ class _HoverablePortfolioMenuRowState
             if (widget.isSelected)
               Icon(Icons.check, size: 16, color: widget.accent),
           ],
+        ),
         ),
       ),
     );
