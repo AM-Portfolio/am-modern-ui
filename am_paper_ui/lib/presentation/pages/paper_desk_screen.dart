@@ -1,4 +1,6 @@
 import 'package:am_design_system/am_design_system.dart';
+import 'package:am_market_ui/features/f_o/presentation/pages/fo_page.dart';
+import 'package:am_market_ui/features/f_o/presentation/pages/option_chain_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -34,6 +36,8 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   static const _watchlistWidth = 420.0;
 
   String _symbol = '';
+  String? _fnoUnderlying;
+  PaperOrderContract? _ticketContract;
   String _side = 'BUY';
   _MidTab _midTab = _MidTab.wallet;
   bool _orderOpen = false;
@@ -56,8 +60,20 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
     if (sym.isEmpty) return;
     setState(() {
       _symbol = sym;
+      _fnoUnderlying = null;
       _midTab = _MidTab.overview;
     });
+  }
+
+  void _openFno(String underlying) {
+    final value = underlying.trim().toUpperCase();
+    if (value.isEmpty) return;
+    setState(() {
+      _fnoUnderlying = value;
+      _midTab = _MidTab.overview;
+      _narrowShowDesk = true;
+    });
+    _narrowTabs.currentState?.showDesk();
   }
 
   void _openFundamentalAnalysis([String? symbol]) {
@@ -72,7 +88,8 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
     _narrowTabs.currentState?.showDesk();
   }
 
-  void _buySell(String symbol, String side, {String? quantity}) {
+  void _buySell(String symbol, String side,
+      {String? quantity, PaperOrderContract? contract}) {
     final sym = symbol.trim().toUpperCase();
     if (sym.isEmpty) return;
     final nextSide = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
@@ -82,6 +99,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
         _symbol = sym;
         _side = nextSide;
         _ticketInitialQty = quantity;
+        _ticketContract = contract;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -90,6 +108,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
           symbol: sym,
           side: nextSide,
           initialQuantity: quantity,
+          contract: contract,
           onSymbolChanged: (s) {
             final next = s.trim().toUpperCase();
             if (next.isEmpty) return;
@@ -106,6 +125,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
       _symbol = sym;
       _side = nextSide;
       _ticketInitialQty = quantity;
+      _ticketContract = contract;
       _orderOpen = true;
       if (_ticketOffset == Offset.zero && _deskSize != Size.zero) {
         _placement = _TicketPlacement.floatTopRight;
@@ -116,6 +136,30 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
       }
     });
   }
+
+  PaperOrderContract _optionContract(FnoOrderSelection selection) =>
+      PaperOrderContract.option(
+        instrumentKey: selection.instrumentKey,
+        underlying: selection.underlying,
+        expiry: selection.expiry,
+        strike: selection.strike.toString(),
+        optionType: selection.optionType,
+        lotSize: selection.lotSize,
+      );
+
+  void _fnoBuy(FnoOrderSelection selection) => _buySell(
+        selection.instrumentKey,
+        'BUY',
+        quantity: '${selection.lotSize}',
+        contract: _optionContract(selection),
+      );
+
+  void _fnoSell(FnoOrderSelection selection) => _buySell(
+        selection.instrumentKey,
+        'SELL',
+        quantity: '${selection.lotSize}',
+        contract: _optionContract(selection),
+      );
 
   void _reorderOrder(OmsOrder order) {
     _buySell(order.symbol, order.side, quantity: order.quantity);
@@ -198,6 +242,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
       symbol: _symbol,
       side: _side,
       initialQuantity: _ticketInitialQty,
+      contract: _ticketContract,
       onSymbolChanged: (s) {
         final sym = s.trim().toUpperCase();
         if (sym.isEmpty) return;
@@ -289,7 +334,13 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
             ),
           );
         }
-        return PaperAnalyserPane(symbol: _symbol);
+        return _fnoUnderlying == null
+            ? PaperAnalyserPane(symbol: _symbol)
+            : FoPage(
+                initialSymbol: _fnoUnderlying,
+                onFnoBuy: _fnoBuy,
+                onFnoSell: _fnoSell,
+              );
       case _MidTab.orders:
         return PaperOrdersPane(onReorder: _reorderOrder);
       case _MidTab.positions:
@@ -322,6 +373,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
               onSelectSymbol: _selectSymbol,
               onBuySell: _buySell,
               onOpenFundamentals: _openFundamentalAnalysis,
+              onFnoSelected: _openFno,
               midTabBar: (ctx) => _midPane(
                 ctx,
                 onBack: () => setState(() => _narrowShowDesk = false),
@@ -373,6 +425,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                                     selectedSymbol: _symbol,
                                     onSelectSymbol: _selectSymbol,
                                     onBuySell: _buySell,
+                                    onFnoSelected: _openFno,
                                     onOpenFundamentals:
                                         _openFundamentalAnalysis,
                                     showSearch: false,
@@ -442,6 +495,7 @@ class _NarrowDeskBody extends StatefulWidget {
     required this.onSelectSymbol,
     required this.onBuySell,
     required this.onOpenFundamentals,
+    required this.onFnoSelected,
     required this.midTabBar,
   });
 
@@ -454,6 +508,7 @@ class _NarrowDeskBody extends StatefulWidget {
   final ValueChanged<String> onSelectSymbol;
   final void Function(String symbol, String side) onBuySell;
   final ValueChanged<String> onOpenFundamentals;
+  final ValueChanged<String> onFnoSelected;
   final Widget Function(BuildContext context) midTabBar;
 
   @override
@@ -481,6 +536,7 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
         selectedSymbol: widget.symbol,
         onSelectSymbol: widget.onSelectSymbol,
         onBuySell: widget.onBuySell,
+        onFnoSelected: widget.onFnoSelected,
         onOpenFundamentals: widget.onOpenFundamentals,
         compactChrome: true,
         showSearch: false,
