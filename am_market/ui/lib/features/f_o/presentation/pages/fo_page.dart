@@ -24,6 +24,8 @@ class FoPage extends ConsumerStatefulWidget {
     this.embedSection = FoEmbedSection.optionChain,
     this.onFnoBuy,
     this.onFnoSell,
+    this.onFutureBuy,
+    this.onFutureSell,
   });
 
   /// When set (e.g. chart terminal), selects this F&O underlier on open.
@@ -36,6 +38,8 @@ class FoPage extends ConsumerStatefulWidget {
   final FoEmbedSection embedSection;
   final ValueChanged<FnoOrderSelection>? onFnoBuy;
   final ValueChanged<FnoOrderSelection>? onFnoSell;
+  final ValueChanged<Map<String, dynamic>>? onFutureBuy;
+  final ValueChanged<Map<String, dynamic>>? onFutureSell;
 
   @override
   ConsumerState<FoPage> createState() => FoPageState();
@@ -281,9 +285,12 @@ class FoPageState extends ConsumerState<FoPage>
   Widget _buildActiveTab(bool isMobile) {
     switch (_tabController.index) {
       case 1:
-        return const KeyedSubtree(
+        return KeyedSubtree(
           key: ValueKey('futures-tab'),
-          child: FuturesView(),
+          child: FuturesView(
+            onFutureBuy: widget.onFutureBuy,
+            onFutureSell: widget.onFutureSell,
+          ),
         );
       case 2:
         return const KeyedSubtree(
@@ -311,7 +318,10 @@ class FoPageState extends ConsumerState<FoPage>
           onBuy: widget.onFnoBuy,
           onSell: widget.onFnoSell,
         ),
-      FoEmbedSection.futures => const FuturesView(),
+      FoEmbedSection.futures => FuturesView(
+          onFutureBuy: widget.onFutureBuy,
+          onFutureSell: widget.onFutureSell,
+        ),
       FoEmbedSection.margin => const MarginCalculatorView(),
     };
     return child;
