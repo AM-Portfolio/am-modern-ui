@@ -346,39 +346,6 @@ class _TradeHoldingsAdvancedTemplateState
                         color: colors.textPrimary,
                       ),
                 ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 240, minWidth: 96),
-            child: SizedBox(
-              height: 36,
-              child: TextField(
-            onChanged: (value) => setState(() {
-              _searchQuery = value;
-              _currentPage = 0; // Reset pagination on search
-            }),
-            decoration: InputDecoration(
-              hintText: 'Search symbol or company...',
-              hintStyle: TextStyle(fontSize: 13, color: Colors.grey.withOpacity(0.6)),
-              prefixIcon: Icon(Icons.search, size: 16, color: Colors.grey.withOpacity(0.6)),
-              contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-              filled: true,
-              fillColor: Colors.grey.withOpacity(0.08),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Colors.grey.withOpacity(0.2), width: 1),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Colors.grey.withOpacity(0.2), width: 1),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: _accent, width: 1.5),
               ),
             ),
           ),
