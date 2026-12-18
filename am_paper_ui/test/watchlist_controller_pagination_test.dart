@@ -19,6 +19,12 @@ class _FakePaperMarketClient extends PaperMarketClient {
 }
 
 void main() {
+  test('F&O source ids resolve to supported underlyings', () {
+    expect(isPaperFnoSourceId('fno:NIFTY 50'), isTrue);
+    expect(paperFnoUnderlying('fno:NIFTY BANK'), 'NIFTY BANK');
+    expect(isPaperFnoSourceId('index:NIFTY BANK'), isFalse);
+  });
+
   test('WatchlistController dynamic on-the-fly pagination & single-batch enrichment', () async {
     final client = _FakePaperMarketClient();
     final testWatchlistApi = WatchlistApiClient(

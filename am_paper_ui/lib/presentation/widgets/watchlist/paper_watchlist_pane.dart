@@ -19,6 +19,7 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
     required this.selectedSymbol,
     required this.onSelectSymbol,
     required this.onBuySell,
+    this.onFnoSelected,
     this.onOpenFundamentals,
     this.compactChrome = false,
     this.showRecentHistory = false,
@@ -30,6 +31,7 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
   final String selectedSymbol;
   final ValueChanged<String> onSelectSymbol;
   final WatchlistSideCallback onBuySell;
+  final ValueChanged<String>? onFnoSelected;
 
   /// Opens Equity Insider / fundamental analysis for the symbol.
   final ValueChanged<String>? onOpenFundamentals;
@@ -67,8 +69,10 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
       next.whenData(_controller.applyLiveQuotes);
     });
     if (widget.controller == null) {
-      _internalController =
-          WatchlistController(onSelectSymbol: widget.onSelectSymbol);
+      _internalController = WatchlistController(
+        onSelectSymbol: widget.onSelectSymbol,
+        onFnoSelected: widget.onFnoSelected,
+      );
       _internalController.bootstrap();
     }
   }

@@ -13,6 +13,7 @@ class PaperOrderTicket extends StatefulWidget {
   const PaperOrderTicket({
     super.key,
     required this.symbol,
+    this.contract,
     this.side = 'BUY',
     this.initialQuantity,
     this.onSymbolChanged,
@@ -28,6 +29,7 @@ class PaperOrderTicket extends StatefulWidget {
   });
 
   final String symbol;
+  final PaperOrderContract? contract;
   final String side;
   final String? initialQuantity;
   final ValueChanged<String>? onSymbolChanged;
@@ -67,6 +69,7 @@ class _PaperOrderTicketState extends State<PaperOrderTicket> {
         side: widget.side,
         symbol: widget.symbol,
         initialQuantity: widget.initialQuantity,
+        contract: widget.contract,
       );
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {

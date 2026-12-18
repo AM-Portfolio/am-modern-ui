@@ -25,6 +25,23 @@ class QuoteChange {
   final double? previousClose;
   final double? change;
   final double? changePercent;
+  // Optional derivative metadata. Equity/index payloads remain unchanged.
+  final String? instrumentKey;
+  final String? segment;
+  final String? expiry;
+  final double? strike;
+  final String? optionType;
+  final double? oi;
+  final double? previousOi;
+  final double? volume;
+  final double? averagePrice;
+  final double? totalBuyQuantity;
+  final double? totalSellQuantity;
+  final Map<String, dynamic>? marketDepth;
+  final Map<String, dynamic>? greeks;
+  final String? quoteTimestamp;
+  final bool? live;
+  final String? source;
 
   QuoteChange({
     this.lastPrice,
@@ -35,6 +52,22 @@ class QuoteChange {
     this.previousClose,
     this.change,
     this.changePercent,
+    this.instrumentKey,
+    this.segment,
+    this.expiry,
+    this.strike,
+    this.optionType,
+    this.oi,
+    this.previousOi,
+    this.volume,
+    this.averagePrice,
+    this.totalBuyQuantity,
+    this.totalSellQuantity,
+    this.marketDepth,
+    this.greeks,
+    this.quoteTimestamp,
+    this.live,
+    this.source,
   });
 
   factory QuoteChange.fromJson(Map<String, dynamic> json) =>

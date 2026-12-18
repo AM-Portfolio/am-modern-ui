@@ -14,6 +14,7 @@ Future<void> showPaperOrderTicketSheet({
   required ValueChanged<String> onSymbolChanged,
   required ValueChanged<String> onSideChanged,
   String? initialQuantity,
+  PaperOrderContract? contract,
   VoidCallback? onOrderPlaced,
   OmsOrder? editOrder,
 }) async {
@@ -61,6 +62,7 @@ Future<void> showPaperOrderTicketSheet({
                         symbol: symbol,
                         side: side,
                         initialQuantity: initialQuantity,
+                        contract: contract,
                         editOrder: editOrder,
                         compact: true,
                         floating: false,

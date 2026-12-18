@@ -28,11 +28,15 @@ class FuturesContractsTableWidget extends ConsumerWidget {
   const FuturesContractsTableWidget({
     required this.contracts,
     required this.activeSymbol,
+    this.onFutureBuy,
+    this.onFutureSell,
     super.key,
   });
 
   final List<Object?> contracts;
   final String activeSymbol;
+  final ValueChanged<Map<String, dynamic>>? onFutureBuy;
+  final ValueChanged<Map<String, dynamic>>? onFutureSell;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -197,6 +201,12 @@ class FuturesContractsTableWidget extends ConsumerWidget {
                     onTap: () => ref
                         .read(selectedFutureContractProvider.notifier)
                         .state = built.enriched,
+                    onBuy: onFutureBuy == null
+                        ? null
+                        : () => onFutureBuy!(built.enriched),
+                    onSell: onFutureSell == null
+                        ? null
+                        : () => onFutureSell!(built.enriched),
                   );
                 })
               else
@@ -456,6 +466,24 @@ class FuturesContractsTableWidget extends ConsumerWidget {
                                                 Icons.chevron_right_rounded,
                                                 size: 18,
                                                 color: colors.textSecondary,
+                                              ),
+                                            if (!isCompact &&
+                                                onFutureBuy != null)
+                                              IconButton(
+                                                tooltip: 'Paper buy future',
+                                                onPressed: () => onFutureBuy!(
+                                                    built.enriched),
+                                                icon: const Icon(
+                                                    Icons.add_circle_outline),
+                                              ),
+                                            if (!isCompact &&
+                                                onFutureSell != null)
+                                              IconButton(
+                                                tooltip: 'Paper sell future',
+                                                onPressed: () => onFutureSell!(
+                                                    built.enriched),
+                                                icon: const Icon(Icons
+                                                    .remove_circle_outline),
                                               ),
                                           ],
                                         ),

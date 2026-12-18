@@ -227,6 +227,32 @@ class _CreateTemplateDialogState extends ConsumerState<CreateTemplateDialog> {
     );
   }
 
+  InputDecoration _dropdownDecoration(
+    BuildContext context, {
+    required Color fillColor,
+    String? labelText,
+    bool isDense = false,
+  }) {
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.trade;
+    final enabledBorder = OutlineInputBorder(
+      borderRadius: AppRadii.input,
+      borderSide: BorderSide(color: colors.border.withValues(alpha: 0.4)),
+    );
+    return InputDecoration(
+      labelText: labelText,
+      isDense: isDense,
+      border: enabledBorder,
+      enabledBorder: enabledBorder,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: AppRadii.input,
+        borderSide: BorderSide(color: accent, width: 1.5),
+      ),
+      filled: true,
+      fillColor: fillColor,
+    );
+  }
+
   Widget _buildCategoryDropdown(BuildContext context) {
     final colors = context.colors;
     return Column(

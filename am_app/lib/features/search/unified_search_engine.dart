@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:am_common/am_common.dart';
+import 'package:am_market_ui/features/watchlists/presentation/widgets/market_watchlist_star.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -136,13 +137,12 @@ class UnifiedSearchEngine {
 
     _timer = Timer(debounce, () async {
       final nav = SearchNavigationHandler(navContext, container: container);
-      final secCategory =
-          (context == SearchContext.equityInsider ||
-                  context == SearchContext.paper ||
-                  context == SearchContext.paperOrders ||
-                  context == SearchContext.portfolio)
-              ? 'STOCKS'
-              : 'ALL';
+      final secCategory = (context == SearchContext.equityInsider ||
+              context == SearchContext.paper ||
+              context == SearchContext.paperOrders ||
+              context == SearchContext.portfolio)
+          ? 'STOCKS'
+          : 'ALL';
 
       var securitiesItems = <CommandItem>[];
       var basketItems = <CommandItem>[];
@@ -202,9 +202,8 @@ class UnifiedSearchEngine {
           }
         }
 
-        final holdingSymbols = holdingItems
-            .map((h) => h.title.trim().toUpperCase())
-            .toSet();
+        final holdingSymbols =
+            holdingItems.map((h) => h.title.trim().toUpperCase()).toSet();
         final marketDeduped = securitiesItems.where(
           (i) => !holdingSymbols.contains(i.title.trim().toUpperCase()),
         );
@@ -216,7 +215,8 @@ class UnifiedSearchEngine {
           ...basketItems,
           ...actions,
         ];
-        final ranked = List<CommandItem>.generate(merged.length, (i) => merged[i]);
+        final ranked =
+            List<CommandItem>.generate(merged.length, (i) => merged[i]);
         ranked.sort((a, b) {
           return SearchRelevance.compare(
             context: context,
@@ -246,8 +246,7 @@ class UnifiedSearchEngine {
       try {
         final securitiesFuture = () async {
           try {
-            final hits =
-                await _securities.search(query, category: secCategory);
+            final hits = await _securities.search(query, category: secCategory);
             securitiesItems = hits
                 .map(
                   (h) => CommandItem(
@@ -255,6 +254,8 @@ class UnifiedSearchEngine {
                     subtitle: h.name,
                     icon: Icons.show_chart,
                     category: 'Market',
+                    trailingBuilder: (context) =>
+                        MarketWatchlistStar(symbol: h.symbol),
                     onSelected: () {
                       rememberSymbol(h.symbol);
                       nav.openSecurity(h.symbol, context);
@@ -304,9 +305,8 @@ class UnifiedSearchEngine {
                       .map(
                         (h) => CommandItem(
                           title: h.title,
-                          subtitle: h.subtitle.isEmpty
-                              ? 'ETF / Basket'
-                              : h.subtitle,
+                          subtitle:
+                              h.subtitle.isEmpty ? 'ETF / Basket' : h.subtitle,
                           icon: Icons.pie_chart_outline,
                           category: 'Baskets',
                           onSelected: () => nav.openEtfOrBasket(h.result),
@@ -319,7 +319,9 @@ class UnifiedSearchEngine {
                   lastError = 'Baskets search unavailable';
                 } finally {
                   basketsDone = true;
-                  emit(loading: !(securitiesDone && basketsDone && holdingsDone));
+                  emit(
+                      loading:
+                          !(securitiesDone && basketsDone && holdingsDone));
                 }
               }()
             : Future<void>.value();

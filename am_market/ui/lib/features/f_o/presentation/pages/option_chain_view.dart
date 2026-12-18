@@ -18,11 +18,38 @@ enum OptionChainColumnGroup {
 
 enum _OptionSideFocus { calls, puts }
 
+/// Contract identity passed to an optional paper-trading action. Keeping this
+/// in the market package avoids coupling the market UI to the paper OMS.
+class FnoOrderSelection {
+  const FnoOrderSelection({
+    required this.underlying,
+    required this.instrumentKey,
+    required this.expiry,
+    required this.strike,
+    required this.optionType,
+    required this.lotSize,
+  });
+
+  final String underlying;
+  final String instrumentKey;
+  final String expiry;
+  final double strike;
+  final String optionType;
+  final int lotSize;
+}
+
 class OptionChainView extends ConsumerStatefulWidget {
-  const OptionChainView({super.key, this.showExpiryInToolbar = true});
+  const OptionChainView({
+    super.key,
+    this.showExpiryInToolbar = true,
+    this.onBuy,
+    this.onSell,
+  });
 
   /// The full mobile F&O page hosts its compact expiry control in the tab row.
   final bool showExpiryInToolbar;
+  final ValueChanged<FnoOrderSelection>? onBuy;
+  final ValueChanged<FnoOrderSelection>? onSell;
 
   @override
   ConsumerState<OptionChainView> createState() => OptionChainViewState();
@@ -539,6 +566,9 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
                                                             maxOi,
                                                             colors,
                                                             marketTheme,
+                                                            onBuy: widget.onBuy,
+                                                            onSell:
+                                                                widget.onSell,
                                                             isMobileLayout:
                                                                 isMobileLayout,
                                                             reserveStrike:
@@ -1223,6 +1253,39 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     return cols;
   }
 
+  FnoOrderSelection? _selectionFor(
+    Map<String, dynamic> contract,
+    double strikePrice,
+    String optionType,
+  ) {
+    final key = (contract['instrumentKey'] ?? contract['instrument_key'])
+        ?.toString()
+        .trim();
+    final underlying = ref.read(foActiveSymbolProvider)?.trim() ?? '';
+    final expiry = (contract['expiry'] ??
+            contract['expiryDate'] ??
+            ref.read(foSelectedExpiryProvider))
+        ?.toString()
+        .trim();
+    if (key == null ||
+        key.isEmpty ||
+        underlying.isEmpty ||
+        expiry == null ||
+        expiry.isEmpty) {
+      return null;
+    }
+    final lotSize =
+        ((contract['lotSize'] ?? contract['lot_size']) as num?)?.toInt() ?? 1;
+    return FnoOrderSelection(
+      underlying: underlying,
+      instrumentKey: key,
+      expiry: expiry,
+      strike: strikePrice,
+      optionType: optionType,
+      lotSize: lotSize > 0 ? lotSize : 1,
+    );
+  }
+
   List<Widget> _buildRowColumns(
     BuildContext context,
     double strikePrice,
@@ -1232,6 +1295,8 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     double maxOi,
     AppColorsTheme colors,
     MarketThemeExtension marketTheme, {
+    ValueChanged<FnoOrderSelection>? onBuy,
+    ValueChanged<FnoOrderSelection>? onSell,
     required bool isMobileLayout,
     required bool reserveStrike,
   }) {
@@ -1291,6 +1356,9 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     final putBreakevenPct = underlyingLtp > 0
         ? ((underlyingLtp - putBreakeven) / underlyingLtp) * 100
         : 0.0;
+
+    final callSelection = _selectionFor(callMap, strikePrice, 'CE');
+    final putSelection = _selectionFor(putMap, strikePrice, 'PE');
 
     final callOiRatio = (callOi / maxOi).clamp(0.0, 1.0);
     final putOiRatio = (putOi / maxOi).clamp(0.0, 1.0);
@@ -1431,37 +1499,42 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     cols.add(
       Expanded(
         flex: isMobileLayout ? 4 : 3,
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '₹${callLtp.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: ltpFont,
-                  ),
-                ),
-                if (isMobileLayout || callChgPct != 0) ...[
-                  const SizedBox(width: 4),
+        child: InkWell(
+          onTap: callSelection == null || onBuy == null
+              ? null
+              : () => onBuy(callSelection),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    '${callChgPct > 0 ? '+' : ''}${callChgPct.toStringAsFixed(1)}%',
+                    '₹${callLtp.toStringAsFixed(2)}',
                     style: TextStyle(
-                      color: callChgPct > 0
-                          ? marketTheme.positive
-                          : (callChgPct < 0
-                              ? marketTheme.negative
-                              : colors.textSecondary),
-                      fontSize: chgFont,
-                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: ltpFont,
                     ),
                   ),
+                  if (isMobileLayout || callChgPct != 0) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      '${callChgPct > 0 ? '+' : ''}${callChgPct.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        color: callChgPct > 0
+                            ? marketTheme.positive
+                            : (callChgPct < 0
+                                ? marketTheme.negative
+                                : colors.textSecondary),
+                        fontSize: chgFont,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -1488,37 +1561,42 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     cols.add(
       Expanded(
         flex: isMobileLayout ? 4 : 3,
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '₹${putLtp.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: ltpFont,
-                  ),
-                ),
-                if (isMobileLayout || putChgPct != 0) ...[
-                  const SizedBox(width: 4),
+        child: InkWell(
+          onTap: putSelection == null || onSell == null
+              ? null
+              : () => onSell(putSelection),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    '${putChgPct > 0 ? '+' : ''}${putChgPct.toStringAsFixed(1)}%',
+                    '₹${putLtp.toStringAsFixed(2)}',
                     style: TextStyle(
-                      color: putChgPct > 0
-                          ? marketTheme.positive
-                          : (putChgPct < 0
-                              ? marketTheme.negative
-                              : colors.textSecondary),
-                      fontSize: chgFont,
-                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: ltpFont,
                     ),
                   ),
+                  if (isMobileLayout || putChgPct != 0) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      '${putChgPct > 0 ? '+' : ''}${putChgPct.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        color: putChgPct > 0
+                            ? marketTheme.positive
+                            : (putChgPct < 0
+                                ? marketTheme.negative
+                                : colors.textSecondary),
+                        fontSize: chgFont,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

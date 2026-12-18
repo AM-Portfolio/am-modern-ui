@@ -10,6 +10,32 @@ import '../../../data/watchlist_models.dart';
 
 const kNifty50Id = 'nifty-50';
 const kDefaultWatchlistPageSize = 15;
+const kPaperFnoSourcePrefix = 'fno:';
+
+/// F&O roots are sourced from the same configured universe as market-data.
+/// Keep this small allowlist here only as the UI fallback until the shared
+/// config endpoint is exposed to the client; arbitrary portfolio symbols must
+/// not silently enable derivative subscriptions.
+const List<String> kPaperFnoUnderlyings = [
+  'NIFTY 50',
+  'NIFTY BANK',
+  'SENSEX',
+  'NIFTY FIN SERVICES',
+  'HDFCBANK',
+  'RELIANCE',
+  'WIPRO',
+  'INFY',
+];
+
+bool isPaperFnoSourceId(String id) => id.trim().toUpperCase().startsWith(
+      kPaperFnoSourcePrefix.toUpperCase(),
+    );
+
+String paperFnoUnderlying(String id) {
+  final value = id.trim();
+  if (!isPaperFnoSourceId(value)) return '';
+  return value.substring(kPaperFnoSourcePrefix.length).trim().toUpperCase();
+}
 
 class WatchlistSource {
   const WatchlistSource({required this.id, required this.name});
@@ -20,12 +46,14 @@ class WatchlistSource {
 class WatchlistController extends ChangeNotifier {
   WatchlistController({
     required this.onSelectSymbol,
+    this.onFnoSelected,
     PaperMarketClient? client,
     WatchlistApiClient? watchlistApi,
   })  : _client = client ?? PaperMarketClient(),
         _watchlistApi = watchlistApi ?? WatchlistApiClient();
 
   final ValueChanged<String> onSelectSymbol;
+  final ValueChanged<String>? onFnoSelected;
   final PaperMarketClient _client;
   final WatchlistApiClient _watchlistApi;
 
@@ -37,6 +65,14 @@ class WatchlistController extends ChangeNotifier {
     WatchlistSource(id: 'index:NIFTY 100', name: 'Nifty 100'),
     WatchlistSource(id: 'index:NIFTY 500', name: 'Nifty 500'),
     WatchlistSource(id: 'index:NIFTY MIDCAP 100', name: 'Nifty Midcap 100'),
+  ];
+
+  static final List<WatchlistSource> defaultFnoSources = [
+    for (final underlying in kPaperFnoUnderlyings)
+      WatchlistSource(
+        id: '$kPaperFnoSourcePrefix$underlying',
+        name: '$underlying F&O',
+      ),
   ];
 
   final List<WatchlistSource> sources = List.of(defaultIndexSources);
@@ -70,6 +106,8 @@ class WatchlistController extends ChangeNotifier {
   bool get isNifty => selectedSourceId == kNifty50Id;
   bool get isIndex =>
       selectedSourceId == kNifty50Id || selectedSourceId.startsWith('index:');
+
+  bool get isFno => isPaperFnoSourceId(selectedSourceId);
 
   bool get pageNeedsQuoteSpinner {
     final page = pageRows;
@@ -163,6 +201,7 @@ class WatchlistController extends ChangeNotifier {
       sources
         ..clear()
         ..addAll(defaultIndexSources)
+        ..addAll(defaultFnoSources)
         ..addAll(currentCustom);
       for (final w in lists) {
         if (w.id.isEmpty) continue;
@@ -173,7 +212,8 @@ class WatchlistController extends ChangeNotifier {
       if (_disposed) return;
       sources
         ..clear()
-        ..addAll(defaultIndexSources);
+        ..addAll(defaultIndexSources)
+        ..addAll(defaultFnoSources);
       _notify();
     }
   }
@@ -205,6 +245,15 @@ class WatchlistController extends ChangeNotifier {
     _notify();
 
     try {
+      if (isPaperFnoSourceId(id)) {
+        // F&O is rendered by the existing OptionChain/FoPage. It is not a
+        // watchlist constituent list, so never call the equity quote batch.
+        allRows = [];
+        loadingList = false;
+        _notify();
+        onFnoSelected?.call(paperFnoUnderlying(id));
+        return;
+      }
       List<WatchlistStock> rows;
       if (id == kNifty50Id || id.startsWith('index:')) {
         final symbol = id == kNifty50Id ? 'NIFTY 50' : id.substring(6);

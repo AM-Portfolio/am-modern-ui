@@ -42,6 +42,7 @@ class OrderTicketController extends ChangeNotifier {
   bool _disposed = false;
   bool _favoriteLoaded = false;
   OmsOrder? editOrder;
+  PaperOrderContract? contract;
 
   String get ctaLabel {
     final isBuy = side == 'BUY';
@@ -62,10 +63,12 @@ class OrderTicketController extends ChangeNotifier {
     required String side,
     required String symbol,
     String? initialQuantity,
+    PaperOrderContract? contract,
   }) {
     _lastSyncedSymbol = symbol.trim().toUpperCase();
     this.side = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
     displayName = symbol;
+    this.contract = contract;
     bookProfitsOpen = !compact;
     orderType = 'MARKET';
     if (compact) {
@@ -361,6 +364,7 @@ class OrderTicketController extends ChangeNotifier {
             triggerPrice: showTrigger && trigger.text.trim().isNotEmpty
                 ? trigger.text.trim()
                 : null,
+            contract: contract,
           );
       if (order != null && !order.isRejected) {
         onOrderPlaced?.call();

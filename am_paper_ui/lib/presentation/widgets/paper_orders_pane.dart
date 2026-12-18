@@ -98,10 +98,17 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           }
         }
         if (match != null) {
-          // Search focus should reveal the same inline actions as a direct tap;
-          // opening a bottom sheet here made the mobile and desktop behaviours
-          // diverge and blocked the order list behind a modal.
-          setState(() => _expandedOrderId = match!.isWorking ? match.orderId : null);
+          // Capture the promoted value before entering the post-frame callback;
+          // Dart cannot retain promotion of a mutable nullable local in a closure.
+          final matchedOrder = match;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            if (matchedOrder.isWorking) {
+              setState(() => _expandedOrderId = matchedOrder.orderId);
+            } else {
+              _showActionsSheet(context, state, matchedOrder);
+            }
+          });
         }
       },
     );
@@ -684,15 +691,17 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
       orderId: r.order.orderId,
       onTap: canActInline
           ? () => setState(() {
-                _expandedOrderId =
-                    _expandedOrderId == r.order.orderId ? null : r.order.orderId;
+                _expandedOrderId = _expandedOrderId == r.order.orderId
+                    ? null
+                    : r.order.orderId;
               })
-          : null,
+          : () => _showActionsSheet(context, state, r.order),
       actionsExpanded: _expandedOrderId == r.order.orderId,
       onToggleActions: canActInline
           ? () => setState(() {
-                _expandedOrderId =
-                    _expandedOrderId == r.order.orderId ? null : r.order.orderId;
+                _expandedOrderId = _expandedOrderId == r.order.orderId
+                    ? null
+                    : r.order.orderId;
               })
           : null,
       enableSwipe: MediaQuery.sizeOf(context).width < 720 && r.order.isWorking,
