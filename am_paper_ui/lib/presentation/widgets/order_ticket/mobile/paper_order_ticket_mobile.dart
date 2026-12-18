@@ -63,6 +63,7 @@ class PaperOrderTicketMobile extends StatelessWidget {
                     priceColor: priceColor,
                     fmt: fmt,
                     isBuy: isBuy,
+                    instrumentSide: c.optionSideLabel,
                     compact: compact,
                     exchange: c.exchange,
                     onExchangeChanged:
@@ -107,7 +108,7 @@ class PaperOrderTicketMobile extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         OrderTicketFieldRow(
-                          label: 'Shares',
+                          label: c.isDerivative ? 'Lots' : 'Shares',
                           compact: compact,
                           child: OrderTicketPriceStepper(
                             controller: c.qty,
@@ -117,6 +118,19 @@ class PaperOrderTicketMobile extends StatelessWidget {
                             compact: compact,
                           ),
                         ),
+                        if (c.isDerivative) ...[
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '${c.lotCount} lot${c.lotCount == 1 ? '' : 's'}: LTP ₹${fmt.format(ltp)} × ${c.contractLotSize} units = ₹${fmt.format(c.estimatedPremium)}',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: colors.textSecondary),
+                            ),
+                          ),
+                        ],
                         if (c.orderType == 'LIMIT' ||
                             (c.orderType == 'SUPER' && c.useLimit)) ...[
                           const SizedBox(height: 8),
@@ -139,6 +153,24 @@ class PaperOrderTicketMobile extends StatelessWidget {
                                       compact: compact,
                                     )
                                   : null,
+                            )
+                          else if (c.isDerivative)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'Limit Price',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 6),
+                                OrderTicketFullWidthPriceField(
+                                  controller: c.limit,
+                                  compact: true,
+                                ),
+                              ],
                             )
                           else
                             OrderTicketFieldRow(

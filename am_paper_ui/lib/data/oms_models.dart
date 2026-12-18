@@ -8,6 +8,9 @@ dynamic _envelope(dynamic raw) {
 class PaperOrderContract {
   const PaperOrderContract.option({
     this.instrumentKey,
+    this.initialPrice = 0,
+    this.initialChange = 0,
+    this.initialChangePercent = 0,
     required this.underlying,
     required this.expiry,
     required this.strike,
@@ -18,16 +21,22 @@ class PaperOrderContract {
 
   const PaperOrderContract.future({
     this.instrumentKey,
+    this.initialPrice = 0,
     required this.underlying,
     required this.expiry,
     this.lotSize = 1,
   })  : instrumentType = 'FUTURE',
+        initialChange = 0,
+        initialChangePercent = 0,
         optionType = null,
         strike = null,
         future = true;
 
   final String instrumentType;
   final String? instrumentKey;
+  final double initialPrice;
+  final double initialChange;
+  final double initialChangePercent;
   final String underlying;
   final String expiry;
   final String? strike;

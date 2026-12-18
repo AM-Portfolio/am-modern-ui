@@ -12,6 +12,10 @@ import '../../../data/oms_models.dart';
 class OrderTicketController extends ChangeNotifier {
   static const _favoritePrefKey = 'paper_order_type_favorite';
 
+  OrderTicketController() {
+    qty.addListener(_onQuantityChanged);
+  }
+
   final _client = PaperMarketClient();
   final qty = TextEditingController(text: '1');
   final limit = TextEditingController();
@@ -43,6 +47,26 @@ class OrderTicketController extends ChangeNotifier {
   bool _favoriteLoaded = false;
   OmsOrder? editOrder;
   PaperOrderContract? contract;
+
+  bool get isDerivative => contract != null;
+  String? get optionSideLabel => switch (contract?.optionType?.toUpperCase()) {
+        'CE' => 'CALL · CE',
+        'PE' => 'PUT · PE',
+        _ => null,
+      };
+  int get contractLotSize => contract?.lotSize ?? 1;
+  int get lotCount => int.tryParse(qty.text.trim()) ?? 0;
+  double get estimatedPremium => (quote?.ltp ?? 0) * contractLotSize * lotCount;
+
+  String? get omsQuantity {
+    final parsed = int.tryParse(qty.text.trim());
+    if (parsed == null || parsed < 1) return null;
+    return '${isDerivative ? parsed * contractLotSize : parsed}';
+  }
+
+  void _onQuantityChanged() {
+    if (!_disposed) notifyListeners();
+  }
 
   String get ctaLabel {
     final isBuy = side == 'BUY';
@@ -130,11 +154,28 @@ class OrderTicketController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void syncFromWidget({required String symbol, required String side}) {
+  void syncFromWidget({
+    required String symbol,
+    required String side,
+    PaperOrderContract? contract,
+    String? initialQuantity,
+  }) {
     final sym = symbol.trim().toUpperCase();
     if (sym.isNotEmpty && sym != _lastSyncedSymbol) {
       _lastSyncedSymbol = sym;
       loadQuote(symbol);
+    }
+    final oldContract = this.contract;
+    if (oldContract?.instrumentKey != contract?.instrumentKey ||
+        oldContract?.instrumentType != contract?.instrumentType ||
+        oldContract?.optionType != contract?.optionType) {
+      this.contract = contract;
+      qty.text = initialQuantity?.trim().isNotEmpty == true
+          ? initialQuantity!.trim()
+          : '1';
+      limit.clear();
+      seedPricesFromLtp(force: true);
+      notifyListeners();
     }
     final next = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
     if (next != this.side) {
@@ -144,6 +185,7 @@ class OrderTicketController extends ChangeNotifier {
   }
 
   void disposeControllers() {
+    qty.removeListener(_onQuantityChanged);
     qty.dispose();
     limit.dispose();
     target.dispose();
@@ -165,7 +207,49 @@ class OrderTicketController extends ChangeNotifier {
       forceRefresh: false,
     );
     if (_disposed) return;
-    quote = detail;
+    final chainPrice = contract?.initialPrice ?? 0;
+    final quoteLtp = detail != null && detail.ltp > 0 ? detail.ltp : chainPrice;
+    final initialChange = contract?.initialChange ?? 0;
+    final initialChangePct = contract?.initialChangePercent ?? 0;
+    final previousClose = detail?.previousClose;
+    final quoteChange = previousClose != null && previousClose > 0
+        ? quoteLtp - previousClose
+        : initialChange;
+    final quoteChangePct = previousClose != null && previousClose > 0
+        ? quoteChange / previousClose * 100
+        : initialChangePct;
+    quote = detail != null && detail.ltp > 0
+        ? QuoteDetail(
+            symbol: detail.symbol,
+            name: detail.name,
+            exchange: detail.exchange,
+            ltp: detail.ltp,
+            change: quoteChange,
+            changePercent: quoteChangePct,
+            open: detail.open,
+            high: detail.high,
+            low: detail.low,
+            previousClose: detail.previousClose,
+            volume: detail.volume,
+            marketDepthLive: detail.marketDepthLive,
+            quoteTimestamp: detail.quoteTimestamp,
+            quoteTradeDate: detail.quoteTradeDate,
+            buyDepth: detail.buyDepth,
+            sellDepth: detail.sellDepth,
+          )
+        : chainPrice > 0
+            ? QuoteDetail(
+                symbol: sym,
+                name: displayName,
+                exchange: 'NSE',
+                ltp: chainPrice,
+                change: quoteChange,
+                changePercent: quoteChangePct,
+                previousClose: previousClose,
+                buyDepth: const [],
+                sellDepth: const [],
+              )
+            : detail;
     quoteLoading = false;
     if (detail?.name != null && detail!.name!.isNotEmpty) {
       displayName = detail.name!;
@@ -277,9 +361,14 @@ class OrderTicketController extends ChangeNotifier {
 
   Future<void> submit(BuildContext context, {required String symbol}) async {
     final sym = symbol.trim().toUpperCase();
-    if (sym.isEmpty || qty.text.trim().isEmpty) {
+    final submittedQuantity = omsQuantity;
+    if (sym.isEmpty || submittedQuantity == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a symbol and enter quantity')),
+        SnackBar(
+          content: Text(isDerivative
+              ? 'Enter a whole number of lots'
+              : 'Select a symbol and enter quantity'),
+        ),
       );
       return;
     }
@@ -354,7 +443,7 @@ class OrderTicketController extends ChangeNotifier {
             symbol: sym,
             side: side,
             orderType: orderType,
-            quantity: qty.text.trim(),
+            quantity: submittedQuantity,
             limitPrice: needsLimit ? limit.text.trim() : null,
             targetPrice: targetPrice,
             stopLoss: stopLoss,

@@ -31,6 +31,16 @@ class WatchlistSourceDropdown extends StatelessWidget {
     final accent = _watchlistAccent(context);
     final isIndex =
         selected.id == 'nifty-50' || selected.id.startsWith('index:');
+    final indexSources = sources
+        .where((source) =>
+            source.id == 'nifty-50' || source.id.startsWith('index:'))
+        .toList();
+    final otherSources = sources
+        .where((source) =>
+            source.id != kPaperFnoSourceId &&
+            source.id != 'nifty-50' &&
+            !source.id.startsWith('index:'))
+        .toList();
     return PopupMenuButton<String>(
       tooltip: 'Choose watchlist or index',
       onSelected: (val) {
@@ -44,7 +54,7 @@ class WatchlistSourceDropdown extends StatelessWidget {
       },
       offset: const Offset(0, 40),
       itemBuilder: (context) => [
-        for (final s in sources)
+        for (final s in indexSources)
           PopupMenuItem(
             value: s.id,
             child: Row(
@@ -56,6 +66,53 @@ class WatchlistSourceDropdown extends StatelessWidget {
                   size: 16,
                   color: s.id == selected.id ? accent : null,
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.name,
+                    style: TextStyle(
+                      fontWeight: s.id == selected.id
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: s.id == selected.id ? accent : null,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (sources.any((source) => source.id == kPaperFnoSourceId))
+          PopupMenuItem<String>(
+            value: kPaperFnoSourceId,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.bookmark_outline,
+                  size: 16,
+                  color: selected.id == kPaperFnoSourceId ? accent : null,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'F&O',
+                    style: TextStyle(
+                      fontWeight: selected.id == kPaperFnoSourceId
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: selected.id == kPaperFnoSourceId ? accent : null,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        for (final s in otherSources)
+          PopupMenuItem(
+            value: s.id,
+            child: Row(
+              children: [
+                Icon(Icons.bookmark,
+                    size: 16, color: s.id == selected.id ? accent : null),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -297,6 +354,9 @@ class WatchlistRow extends StatelessWidget {
     required this.showActions,
     required this.depthExpanded,
     required this.enableHover,
+    this.actionsEnabled = true,
+    this.derivativeOnly = false,
+    this.showRemove = true,
     required this.onHover,
     required this.onTap,
     required this.onBuy,
@@ -311,6 +371,9 @@ class WatchlistRow extends StatelessWidget {
   final bool showActions;
   final bool depthExpanded;
   final bool enableHover;
+  final bool actionsEnabled;
+  final bool derivativeOnly;
+  final bool showRemove;
   final ValueChanged<bool> onHover;
   final VoidCallback onTap;
   final VoidCallback onBuy;
@@ -361,7 +424,7 @@ class WatchlistRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (enableHover)
+              if (showRemove && actionsEnabled && enableHover)
                 SizedBox(
                   width: 144,
                   child: AnimatedOpacity(
@@ -376,17 +439,19 @@ class WatchlistRow extends StatelessWidget {
                         onSell: onSell,
                         onFundamentals: onFundamentals,
                         onAddToWatchlist: onAddToWatchlist,
+                        derivativeOnly: derivativeOnly,
                       ),
                     ),
                   ),
                 )
-              else if (showActions) ...[
+              else if (actionsEnabled && showActions) ...[
                 WatchlistActionToolbar(
                   symbol: stock.symbol,
                   onBuy: onBuy,
                   onSell: onSell,
                   onFundamentals: onFundamentals,
                   onAddToWatchlist: onAddToWatchlist,
+                  derivativeOnly: derivativeOnly,
                 ),
                 const SizedBox(width: 8),
               ],
@@ -427,7 +492,7 @@ class WatchlistRow extends StatelessWidget {
                   ),
                 ],
               ),
-              if (enableHover)
+              if (showRemove && actionsEnabled && enableHover)
                 SizedBox(
                   width: 28,
                   child: AnimatedOpacity(
@@ -451,7 +516,7 @@ class WatchlistRow extends StatelessWidget {
                     ),
                   ),
                 )
-              else if (showActions)
+              else if (showRemove && actionsEnabled && showActions)
                 IconButton(
                   tooltip: 'Remove',
                   iconSize: 18,
@@ -485,6 +550,7 @@ class WatchlistActionToolbar extends StatelessWidget {
     required this.onSell,
     required this.onFundamentals,
     this.onAddToWatchlist,
+    this.derivativeOnly = false,
   });
 
   final String symbol;
@@ -492,6 +558,7 @@ class WatchlistActionToolbar extends StatelessWidget {
   final VoidCallback onSell;
   final VoidCallback onFundamentals;
   final VoidCallback? onAddToWatchlist;
+  final bool derivativeOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -510,22 +577,24 @@ class WatchlistActionToolbar extends StatelessWidget {
           bg: colors.marketNegativeIndicator,
           onTap: onSell,
         ),
-        const SizedBox(width: 2),
-        IconButton(
-          tooltip: 'Fundamental analysis',
-          iconSize: 18,
-          visualDensity: VisualDensity.compact,
-          onPressed: onFundamentals,
-          icon: Icon(
-            Icons.analytics_outlined,
-            color: _watchlistAccent(context),
+        if (!derivativeOnly) ...[
+          const SizedBox(width: 2),
+          IconButton(
+            tooltip: 'Fundamental analysis',
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            onPressed: onFundamentals,
+            icon: Icon(
+              Icons.analytics_outlined,
+              color: _watchlistAccent(context),
+            ),
           ),
-        ),
-        const SizedBox(width: 2),
-        MarketWatchlistStar(
-          symbol: symbol,
-          onTap: onAddToWatchlist,
-        ),
+          const SizedBox(width: 2),
+          MarketWatchlistStar(
+            symbol: symbol,
+            onTap: onAddToWatchlist,
+          ),
+        ],
       ],
     );
   }

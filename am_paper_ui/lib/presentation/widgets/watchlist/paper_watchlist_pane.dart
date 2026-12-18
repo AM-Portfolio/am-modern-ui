@@ -20,6 +20,7 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
     required this.onSelectSymbol,
     required this.onBuySell,
     this.onFnoSelected,
+    this.onFnoTradeRequested,
     this.onOpenFundamentals,
     this.compactChrome = false,
     this.showRecentHistory = false,
@@ -32,6 +33,7 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
   final ValueChanged<String> onSelectSymbol;
   final WatchlistSideCallback onBuySell;
   final ValueChanged<String>? onFnoSelected;
+  final void Function(String symbol, String side)? onFnoTradeRequested;
 
   /// Opens Equity Insider / fundamental analysis for the symbol.
   final ValueChanged<String>? onOpenFundamentals;
@@ -72,6 +74,7 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
       _internalController = WatchlistController(
         onSelectSymbol: widget.onSelectSymbol,
         onFnoSelected: widget.onFnoSelected,
+        onFnoTradeRequested: widget.onFnoTradeRequested,
       );
       _internalController.bootstrap();
     }
@@ -114,7 +117,8 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
         final visibleInstruments = _controller.pageRows
             .map((row) => MarketStreamInstrument(
                   symbol: row.symbol,
-                  isIndexSymbol: false,
+                  isIndexSymbol: _controller.isFno &&
+                      kPaperFnoIndexUnderlyings.contains(row.symbol),
                 ))
             .toList(growable: false);
         final streamKey = visibleInstruments.map((i) => i.symbol).join('|');

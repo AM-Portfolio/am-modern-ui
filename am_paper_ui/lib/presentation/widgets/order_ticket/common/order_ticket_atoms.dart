@@ -15,6 +15,7 @@ class OrderTicketHeaderBlock extends StatelessWidget {
     required this.isBuy,
     required this.onBuy,
     required this.onSell,
+    this.instrumentSide,
     this.compact = false,
     this.exchange = 'NSE',
     this.onExchangeChanged,
@@ -35,6 +36,7 @@ class OrderTicketHeaderBlock extends StatelessWidget {
   final bool isBuy;
   final VoidCallback onBuy;
   final VoidCallback onSell;
+  final String? instrumentSide;
   final bool compact;
   final String exchange;
   final ValueChanged<String>? onExchangeChanged;
@@ -64,6 +66,26 @@ class OrderTicketHeaderBlock extends StatelessWidget {
             ),
           ),
         ),
+        if (instrumentSide != null) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: ModuleColors.market.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: ModuleColors.market.withValues(alpha: 0.55),
+              ),
+            ),
+            child: Text(
+              instrumentSide!,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: ModuleColors.market,
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+          ),
+        ],
         if (!compact && onToggleFloat != null)
           IconButton(
             tooltip: floating ? 'Cycle float position' : 'Float order ticket',
@@ -664,6 +686,52 @@ class OrderTicketPriceStepper extends AmNumericStepper {
           keyboardType: keyboardType,
           compact: compact,
         );
+}
+
+class OrderTicketFullWidthPriceField extends StatelessWidget {
+  const OrderTicketFullWidthPriceField({
+    super.key,
+    required this.controller,
+    this.compact = false,
+  });
+
+  final TextEditingController controller;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return SizedBox(
+      height: compact ? 42 : 46,
+      child: TextField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textAlign: TextAlign.left,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: compact ? 15 : null,
+            ),
+        decoration: InputDecoration(
+          prefixText: '₹ ',
+          hintText: 'Enter limit premium',
+          filled: true,
+          fillColor: colors.scaffoldBackground,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: compact ? 9 : 11,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(compact ? 9 : 10),
+            borderSide: BorderSide(color: colors.marketBorderDefault),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(compact ? 9 : 10),
+            borderSide: BorderSide(color: ModuleColors.market),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class OrderTicketLegChip extends StatelessWidget {

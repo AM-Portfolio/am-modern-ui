@@ -97,7 +97,7 @@ class MarketProvider with ChangeNotifier {
   static const String futuresOptionsSurface = 'market.futures-options';
   static const String stockDetailSurface = 'market.stock-detail';
   static const String _priceScopeOwner = 'market-ui';
-  final Map<String, Map<String, bool>> _surfaceSymbols = {};
+  final Map<String, Map<String, MarketStreamInstrument>> _surfaceSymbols = {};
   String _activeSurface = dashboardSurface;
   int _surfaceGeneration = 0;
   DateTime? _lastNotify;
@@ -219,11 +219,14 @@ class MarketProvider with ChangeNotifier {
         .map((symbol) => symbol.trim().toUpperCase())
         .where((symbol) => symbol.isNotEmpty)
         .toSet();
-    final next = <String, bool>{};
+    final next = <String, MarketStreamInstrument>{};
     for (final symbol in symbols) {
       final normalized = symbol.trim().toUpperCase();
       if (normalized.isNotEmpty) {
-        next[normalized] = indexSet.contains(normalized);
+        next[normalized] = MarketStreamInstrument(
+          symbol: normalized,
+          isIndexSymbol: indexSet.contains(normalized),
+        );
       }
     }
     _surfaceSymbols[surface] = next;
@@ -234,10 +237,16 @@ class MarketProvider with ChangeNotifier {
     String surface,
     Iterable<MarketStreamInstrument> instruments,
   ) async {
-    final next = <String, bool>{};
+    final next = <String, MarketStreamInstrument>{};
     for (final instrument in instruments) {
       final symbol = instrument.symbol.trim().toUpperCase();
-      if (symbol.isNotEmpty) next[symbol] = instrument.isIndexSymbol;
+      if (symbol.isNotEmpty) {
+        next[symbol] = MarketStreamInstrument(
+          symbol: symbol,
+          isIndexSymbol: instrument.isIndexSymbol,
+          isDerivative: instrument.isDerivative,
+        );
+      }
     }
     _surfaceSymbols[surface] = next;
     if (surface == _activeSurface) await _publishActiveSurface();
@@ -247,13 +256,9 @@ class MarketProvider with ChangeNotifier {
     final service = _priceService;
     if (service == null) return;
     final generation = ++_surfaceGeneration;
-    final desired = _surfaceSymbols[_activeSurface] ?? const <String, bool>{};
-    final instruments = desired.entries
-        .map((entry) => MarketStreamInstrument(
-              symbol: entry.key,
-              isIndexSymbol: entry.value,
-            ))
-        .toList();
+    final desired = _surfaceSymbols[_activeSurface] ??
+        const <String, MarketStreamInstrument>{};
+    final instruments = desired.values.toList();
     await service.replaceScope(_priceScopeOwner, instruments);
     if (generation != _surfaceGeneration) return;
     _subscribedSymbols
@@ -265,10 +270,15 @@ class MarketProvider with ChangeNotifier {
       {bool isIndexSymbol = false}) async {
     final normalized = symbol.trim();
     if (normalized.isEmpty) return;
-    final current = Map<String, bool>.from(
-      _surfaceSymbols[stockDetailSurface] ?? const <String, bool>{},
+    final current = Map<String, MarketStreamInstrument>.from(
+      _surfaceSymbols[stockDetailSurface] ??
+          const <String, MarketStreamInstrument>{},
     );
-    current[normalized.toUpperCase()] = isIndexSymbol;
+    final key = normalized.toUpperCase();
+    current[key] = MarketStreamInstrument(
+      symbol: key,
+      isIndexSymbol: isIndexSymbol,
+    );
     _surfaceSymbols[stockDetailSurface] = current;
     await activateSurface(stockDetailSurface);
   }
@@ -276,8 +286,9 @@ class MarketProvider with ChangeNotifier {
   Future<void> unsubscribeLiveSymbol(String symbol) async {
     final normalized = symbol.trim();
     if (normalized.isEmpty) return;
-    final current = Map<String, bool>.from(
-      _surfaceSymbols[stockDetailSurface] ?? const <String, bool>{},
+    final current = Map<String, MarketStreamInstrument>.from(
+      _surfaceSymbols[stockDetailSurface] ??
+          const <String, MarketStreamInstrument>{},
     )..remove(normalized.toUpperCase());
     _surfaceSymbols[stockDetailSurface] = current;
     await _publishActiveSurface();
@@ -430,6 +441,7 @@ class MarketProvider with ChangeNotifier {
     }
     return cached;
   }
+
   bool _isLoadingSparklines = false;
   String? _sparklineRange;
   List<String>? _pendingSparklineSymbols;
