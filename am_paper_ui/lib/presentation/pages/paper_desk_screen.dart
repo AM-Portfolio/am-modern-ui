@@ -146,6 +146,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
         initialPrice: selection.ltp,
         initialChange: selection.change,
         initialChangePercent: selection.changePercent,
+        underlyingLtp: selection.underlyingLtp,
         underlying: selection.underlying,
         expiry: selection.expiry,
         strike: selection.strike.toString(),
@@ -529,14 +530,18 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                               left: _ticketOffset.dx,
                               top: _ticketOffset.dy,
                               width: _ticketWidth,
-                              height: (deskSize.height * 0.92)
-                                  .clamp(320.0, deskSize.height),
-                              child: Material(
-                                elevation: 12,
-                                borderRadius: BorderRadius.circular(10),
-                                clipBehavior: Clip.antiAlias,
-                                color: context.colors.scaffoldBackground,
-                                child: _ticket(floating: true),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: (deskSize.height * 0.92)
+                                      .clamp(320.0, deskSize.height),
+                                ),
+                                child: Material(
+                                  elevation: 12,
+                                  borderRadius: BorderRadius.circular(10),
+                                  clipBehavior: Clip.antiAlias,
+                                  color: context.colors.scaffoldBackground,
+                                  child: _ticket(floating: true),
+                                ),
                               ),
                             ),
                         ],

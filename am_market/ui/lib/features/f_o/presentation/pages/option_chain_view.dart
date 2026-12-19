@@ -32,6 +32,7 @@ class FnoOrderSelection {
     this.ltp = 0,
     this.change = 0,
     this.changePercent = 0,
+    this.underlyingLtp = 0,
   });
 
   final String underlying;
@@ -43,6 +44,7 @@ class FnoOrderSelection {
   final double ltp;
   final double change;
   final double changePercent;
+  final double underlyingLtp;
 }
 
 class OptionChainView extends ConsumerStatefulWidget {
@@ -1338,7 +1340,8 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
         expiry.isEmpty) {
       return null;
     }
-    final chainData = ref.read(optionChainProvider).asData?.value;
+    final chainData = ref.read(liveOptionChainProvider).asData?.value ??
+        ref.read(optionChainProvider).asData?.value;
     final lotSize = FoLotSizeConfig.resolveLotSize(
       symbol: underlying,
       contract: contract,
@@ -1375,6 +1378,7 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
       ltp: ltp,
       change: change,
       changePercent: changePercent,
+      underlyingLtp: (chainData?['underlyingLtp'] as num?)?.toDouble() ?? 0,
     );
   }
 

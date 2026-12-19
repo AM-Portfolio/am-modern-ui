@@ -11,6 +11,7 @@ class PaperOrderContract {
     this.initialPrice = 0,
     this.initialChange = 0,
     this.initialChangePercent = 0,
+    this.underlyingLtp = 0,
     required this.underlying,
     required this.expiry,
     required this.strike,
@@ -22,6 +23,7 @@ class PaperOrderContract {
   const PaperOrderContract.future({
     this.instrumentKey,
     this.initialPrice = 0,
+    this.underlyingLtp = 0,
     required this.underlying,
     required this.expiry,
     this.lotSize = 1,
@@ -37,6 +39,7 @@ class PaperOrderContract {
   final double initialPrice;
   final double initialChange;
   final double initialChangePercent;
+  final double underlyingLtp;
   final String underlying;
   final String expiry;
   final String? strike;

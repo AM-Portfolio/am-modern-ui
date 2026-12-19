@@ -53,8 +53,10 @@ class PaperOrderTicketWeb extends StatelessWidget {
     return Material(
       color: colors.scaffoldBackground,
       child: Column(
+        mainAxisSize: floating ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Expanded(
+          Flexible(
+            fit: floating ? FlexFit.loose : FlexFit.tight,
             child: SingleChildScrollView(
               padding: pad,
               child: Column(
@@ -63,7 +65,10 @@ class PaperOrderTicketWeb extends StatelessWidget {
                   OrderTicketHeaderBlock(
                     title: sym.isEmpty
                         ? 'Select a stock'
-                        : (c.displayName.isNotEmpty ? c.displayName : sym),
+                        : (c.isDerivative
+                            ? c.ticketDisplayName
+                            : (c.displayName.isNotEmpty ? c.displayName : sym)),
+                    subtitle: c.underlyingSpotLabel,
                     loading: c.quoteLoading,
                     ltp: ltp,
                     change: change,
@@ -71,7 +76,7 @@ class PaperOrderTicketWeb extends StatelessWidget {
                     priceColor: priceColor,
                     fmt: fmt,
                     isBuy: isBuy,
-                    instrumentSide: c.optionSideLabel,
+                    instrumentSide: c.isDerivative ? null : c.optionSideLabel,
                     compact: compact,
                     exchange: c.exchange,
                     onExchangeChanged:

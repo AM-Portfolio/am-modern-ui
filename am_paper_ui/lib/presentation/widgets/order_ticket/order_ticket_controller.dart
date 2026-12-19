@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../data/paper_market_client.dart';
@@ -49,6 +50,41 @@ class OrderTicketController extends ChangeNotifier {
   PaperOrderContract? contract;
 
   bool get isDerivative => contract != null;
+  String get ticketDisplayName {
+    final selectedContract = contract;
+    if (selectedContract == null) return displayName;
+
+    final parsedExpiry = DateTime.tryParse(selectedContract.expiry);
+    final expiryLabel = parsedExpiry != null
+        ? DateFormat('d MMM').format(parsedExpiry)
+        : selectedContract.expiry;
+    final underlyingSymbol = selectedContract.underlying.trim().toUpperCase();
+    final underlying = switch (underlyingSymbol) {
+      'NIFTY' => 'NIFTY 50',
+      'BANKNIFTY' || 'NIFTYBANK' => 'NIFTY BANK',
+      'FINNIFTY' => 'NIFTY FIN',
+      'MIDCPNIFTY' => 'NIFTY MIDCAP',
+      _ => underlyingSymbol,
+    };
+    if (selectedContract.instrumentType == 'OPTION') {
+      final parsedStrike = double.tryParse(selectedContract.strike ?? '');
+      final strike =
+          parsedStrike != null && parsedStrike == parsedStrike.roundToDouble()
+              ? parsedStrike.toInt().toString()
+              : selectedContract.strike ?? '';
+      final optionSide =
+          selectedContract.optionType?.toUpperCase() == 'PE' ? 'Put' : 'Call';
+      return '$underlying $expiryLabel $strike $optionSide'.trim();
+    }
+    return '$underlying $expiryLabel Future'.trim();
+  }
+
+  String? get underlyingSpotLabel {
+    final spot = contract?.underlyingLtp ?? 0;
+    if (spot <= 0) return null;
+    return 'Spot ₹${NumberFormat('#,##0.00').format(spot)}';
+  }
+
   String? get optionSideLabel => switch (contract?.optionType?.toUpperCase()) {
         'CE' => 'CALL · CE',
         'PE' => 'PUT · PE',

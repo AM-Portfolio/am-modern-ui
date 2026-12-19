@@ -15,6 +15,7 @@ class OrderTicketHeaderBlock extends StatelessWidget {
     required this.isBuy,
     required this.onBuy,
     required this.onSell,
+    this.subtitle,
     this.instrumentSide,
     this.compact = false,
     this.exchange = 'NSE',
@@ -36,6 +37,7 @@ class OrderTicketHeaderBlock extends StatelessWidget {
   final bool isBuy;
   final VoidCallback onBuy;
   final VoidCallback onSell;
+  final String? subtitle;
   final String? instrumentSide;
   final bool compact;
   final String exchange;
@@ -124,6 +126,16 @@ class OrderTicketHeaderBlock extends StatelessWidget {
             child: titleRow,
           ),
         ),
+        if (subtitle != null && subtitle!.isNotEmpty) ...[
+          SizedBox(height: compact ? 2 : 4),
+          Text(
+            subtitle!,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.textSecondary,
+                  fontSize: compact ? 11 : null,
+                ),
+          ),
+        ],
         SizedBox(height: compact ? 4 : 8),
         if (loading)
           LinearProgressIndicator(
