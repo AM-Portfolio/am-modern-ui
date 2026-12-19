@@ -21,6 +21,8 @@ class FoPage extends ConsumerStatefulWidget {
     super.key,
     this.initialSymbol,
     this.embed = false,
+    this.showFullPageInEmbed = false,
+    this.paperOrderSide,
     this.embedSection = FoEmbedSection.optionChain,
     this.onFnoBuy,
     this.onFnoSell,
@@ -33,6 +35,14 @@ class FoPage extends ConsumerStatefulWidget {
 
   /// Compact embed for chart bottom panel (no outer Scaffold, no symbol tile).
   final bool embed;
+
+  /// Renders the regular F&O header, section tabs, and selected section inside
+  /// a constrained host pane without adding a nested Scaffold.
+  final bool showFullPageInEmbed;
+
+  /// In Paper Trading, a watchlist B/S shortcut sets the order side and the
+  /// user chooses the exact CE/PE contract from the chain.
+  final String? paperOrderSide;
 
   /// Chart bottom: which of the three main F&O sections to show.
   final FoEmbedSection embedSection;
@@ -50,7 +60,43 @@ class FoPageState extends ConsumerState<FoPage>
   late final TabController _tabController;
   final GlobalKey<OptionChainViewState> _optionChainKey =
       GlobalKey<OptionChainViewState>();
-  String? _lastPublishedStreamSymbol;
+  String? _lastPublishedStreamKey;
+
+  static bool _isIndexUnderlying(String symbol) => const {
+        'NIFTY',
+        'NIFTY 50',
+        'BANKNIFTY',
+        'NIFTY BANK',
+        'FINNIFTY',
+        'NIFTY FIN SERVICES',
+        'SENSEX',
+      }.contains(symbol.toUpperCase());
+
+  static String _spotStreamSymbol(String symbol) => switch (symbol) {
+        'NIFTY' => 'NIFTY 50',
+        'BANKNIFTY' => 'NIFTY BANK',
+        'FINNIFTY' => 'NIFTY FIN SERVICES',
+        _ => symbol,
+      };
+
+  static Set<String> _optionContractKeys(Map<String, dynamic>? chain) {
+    final keys = <String>{};
+    final strikes = chain?['strikes'];
+    if (strikes is! List) return keys;
+    for (final strike in strikes) {
+      if (strike is! Map) continue;
+      for (final side in const ['call', 'put']) {
+        final contract = strike[side];
+        if (contract is! Map) continue;
+        final rawKey = (contract['instrumentKey'] ?? contract['instrument_key'])
+            ?.toString()
+            .trim()
+            .toUpperCase();
+        if (rawKey != null && rawKey.contains('_FO|')) keys.add(rawKey);
+      }
+    }
+    return keys;
+  }
 
   @override
   void initState() {
@@ -60,14 +106,18 @@ class FoPageState extends ConsumerState<FoPage>
     if (initial != null && initial.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ref.read(recentlyViewedFoSymbolsProvider.notifier).add(initial);
-        ref.read(foSelectedExpiryProvider.notifier).state = null;
-        ref.read(selectedFutureContractProvider.notifier).state = null;
-        ref.read(futuresShowAllUnderlyingsProvider.notifier).state = false;
-        ref.read(futuresExpiryFilterProvider.notifier).state = 'All';
-        ref.read(foActiveSymbolProvider.notifier).state = initial;
+        _activateInitialSymbol(initial);
       });
     }
+  }
+
+  void _activateInitialSymbol(String symbol) {
+    ref.read(recentlyViewedFoSymbolsProvider.notifier).add(symbol);
+    ref.read(foSelectedExpiryProvider.notifier).state = null;
+    ref.read(selectedFutureContractProvider.notifier).state = null;
+    ref.read(futuresShowAllUnderlyingsProvider.notifier).state = false;
+    ref.read(futuresExpiryFilterProvider.notifier).state = 'All';
+    ref.read(foActiveSymbolProvider.notifier).state = symbol;
   }
 
   /// Called by the parent market navigator whenever it enters F&O. The page is
@@ -92,12 +142,28 @@ class FoPageState extends ConsumerState<FoPage>
     final next = widget.initialSymbol?.trim().toUpperCase();
     final prev = oldWidget.initialSymbol?.trim().toUpperCase();
     if (next != null && next.isNotEmpty && next != prev) {
-      ref.read(recentlyViewedFoSymbolsProvider.notifier).add(next);
-      ref.read(foSelectedExpiryProvider.notifier).state = null;
-      ref.read(selectedFutureContractProvider.notifier).state = null;
-      ref.read(futuresShowAllUnderlyingsProvider.notifier).state = false;
-      ref.read(futuresExpiryFilterProvider.notifier).state = 'All';
-      ref.read(foActiveSymbolProvider.notifier).state = next;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.initialSymbol?.trim().toUpperCase() != next) {
+          return;
+        }
+        _activateInitialSymbol(next);
+      });
+      resetToOptionChain();
+    } else if (widget.paperOrderSide != null &&
+        widget.paperOrderSide != oldWidget.paperOrderSide) {
+      // A watchlist BUY/SELL shortcut may be selected while this embedded page
+      // already has the same key. Reassert its paper-selected underlying in
+      // case another retained market F&O surface updated the shared provider.
+      if (next != null && next.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              widget.paperOrderSide == null ||
+              widget.initialSymbol?.trim().toUpperCase() != next) {
+            return;
+          }
+          ref.read(foActiveSymbolProvider.notifier).state = next;
+        });
+      }
       resetToOptionChain();
     }
   }
@@ -128,21 +194,25 @@ class FoPageState extends ConsumerState<FoPage>
   Widget build(BuildContext context) {
     final activeSymbol = ref.watch(foActiveSymbolProvider);
     final normalizedSymbol = activeSymbol?.trim().toUpperCase() ?? '';
-    if (normalizedSymbol != _lastPublishedStreamSymbol) {
-      _lastPublishedStreamSymbol = normalizedSymbol;
+    final chainData = ref.watch(optionChainProvider).asData?.value;
+    final streamInstruments = <MarketStreamInstrument>[
+      if (normalizedSymbol.isNotEmpty)
+        MarketStreamInstrument(
+          symbol: _spotStreamSymbol(normalizedSymbol),
+          isIndexSymbol: _isIndexUnderlying(normalizedSymbol),
+        ),
+      ..._optionContractKeys(chainData).map((key) => MarketStreamInstrument(
+            symbol: key,
+            isIndexSymbol: false,
+            isDerivative: true,
+          )),
+    ];
+    final streamKey = streamInstruments.map((item) => item.symbol).join(',');
+    if (streamKey != _lastPublishedStreamKey) {
+      _lastPublishedStreamKey = streamKey;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        MarketStreamSurfaceScope.publish(
-          context,
-          normalizedSymbol.isEmpty
-              ? const <MarketStreamInstrument>[]
-              : [
-                  MarketStreamInstrument(
-                    symbol: normalizedSymbol,
-                    isIndexSymbol: true,
-                  ),
-                ],
-        );
+        MarketStreamSurfaceScope.publish(context, streamInstruments);
       });
     }
     final colors = context.colors;
@@ -152,11 +222,28 @@ class FoPageState extends ConsumerState<FoPage>
     final body = activeSymbol == null
         ? FoEmptyLandingView(onSelected: _onSymbolSelected)
         : widget.embed
-            ? _buildEmbedDetailView()
+            ? widget.showFullPageInEmbed
+                ? LayoutBuilder(
+                    builder: (context, constraints) => _buildTabDetailView(
+                      activeSymbol,
+                      colors,
+                      availableWidth: constraints.maxWidth,
+                      embedded: true,
+                    ),
+                  )
+                : _buildEmbedDetailView()
             : _buildTabDetailView(activeSymbol, colors);
 
     if (widget.embed) {
-      return ColoredBox(color: Colors.transparent, child: body);
+      // The full-page Paper embed sits inside the Market PageView. It must
+      // paint an opaque surface so neighbouring retained pages (including the
+      // standalone F&O page) cannot bleed through the option chain.
+      return ColoredBox(
+        color: widget.showFullPageInEmbed
+            ? colors.scaffoldBackground
+            : Colors.transparent,
+        child: body,
+      );
     }
 
     return Scaffold(
@@ -179,12 +266,17 @@ class FoPageState extends ConsumerState<FoPage>
   }
 
   /// Full Market F&O page — header + TabBar for Option Chain / Futures / Margin.
-  Widget _buildTabDetailView(String symbol, AppColorsTheme colors) {
-    final width = MediaQuery.sizeOf(context).width;
+  Widget _buildTabDetailView(
+    String symbol,
+    AppColorsTheme colors, {
+    double? availableWidth,
+    bool embedded = false,
+  }) {
+    final width = availableWidth ?? MediaQuery.sizeOf(context).width;
     final isMobile = width < AmBreakpoints.mobile;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final bottomInset = embedded ? 0.0 : MediaQuery.paddingOf(context).bottom;
     final chainData =
-        isMobile ? ref.watch(optionChainProvider).asData?.value : null;
+        isMobile ? ref.watch(liveOptionChainProvider).asData?.value : null;
     final expiries = (chainData?['expiries'] as List<dynamic>?)
             ?.map((expiry) => expiry.toString())
             .toList() ??
@@ -203,6 +295,18 @@ class FoPageState extends ConsumerState<FoPage>
           symbol: symbol,
           onBack: _onBackToLanding,
         ),
+        if (widget.paperOrderSide != null) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Text(
+              '${widget.paperOrderSide!.toUpperCase()} paper order: choose a CALL or PUT premium (LTP) in the chain below to pick that exact strike and open its order ticket.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
         const SizedBox(height: AppSpacing.xs),
         Builder(
           builder: (tabContext) {
@@ -274,7 +378,10 @@ class FoPageState extends ConsumerState<FoPage>
             padding: EdgeInsets.only(bottom: isMobile ? bottomInset : 0),
             child: AnimatedBuilder(
               animation: _tabController,
-              builder: (context, _) => _buildActiveTab(isMobile),
+              builder: (context, _) => _buildActiveTab(
+                isMobile,
+                availableWidth: width,
+              ),
             ),
           ),
         ),
@@ -282,11 +389,11 @@ class FoPageState extends ConsumerState<FoPage>
     );
   }
 
-  Widget _buildActiveTab(bool isMobile) {
+  Widget _buildActiveTab(bool isMobile, {double? availableWidth}) {
     switch (_tabController.index) {
       case 1:
         return KeyedSubtree(
-          key: ValueKey('futures-tab'),
+          key: const ValueKey('futures-tab'),
           child: FuturesView(
             onFutureBuy: widget.onFutureBuy,
             onFutureSell: widget.onFutureSell,
@@ -304,6 +411,9 @@ class FoPageState extends ConsumerState<FoPage>
           child: OptionChainView(
             key: _optionChainKey,
             showExpiryInToolbar: !isMobile,
+            layoutWidth: availableWidth,
+            paperTradingActions:
+                widget.onFnoBuy != null || widget.onFnoSell != null,
             onBuy: widget.onFnoBuy,
             onSell: widget.onFnoSell,
           ),

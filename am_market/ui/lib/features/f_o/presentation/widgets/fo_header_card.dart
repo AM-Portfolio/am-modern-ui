@@ -45,7 +45,7 @@ class _FoHeaderCardState extends ConsumerState<FoHeaderCard> {
     final statusColor =
         isMarketOpen ? context.statusSuccess : context.statusError;
 
-    final chainAsync = ref.watch(optionChainProvider);
+    final chainAsync = ref.watch(liveOptionChainProvider);
     final chainData = chainAsync.maybeWhen(data: (d) => d, orElse: () => null);
 
     // Use the same symbol-validated contract identity as Futures and Margin.

@@ -27,6 +27,12 @@ Future<void> configureCoreDependencies() async {
   );
 
   _registerAuthDependencies();
+  // ApiClient (including Paper Trading OMS calls) uses package:http rather than
+  // Dio, so Dio's AuthInterceptor cannot refresh its requests. Reuse the same
+  // single-flight refresh service for those clients as well.
+  ApiClient.configureAuthTokenRefresh(
+    auth_ui.AuthProviders.tokenRefreshService.refreshAccessToken,
+  );
   _registerDashboardDependencies();
 
   getIt.registerFactory<auth_ui.AuthCubit>(() {
@@ -49,6 +55,8 @@ Future<void> configureCoreDependencies() async {
   getIt.registerLazySingleton<common.StompConnectionCubit>(
     () => common.StompConnectionCubit(
       stompClient: getIt<common.AmStompClient>(),
+      refreshAuthToken:
+          auth_ui.AuthProviders.tokenRefreshService.refreshAccessToken,
     ),
   );
 
