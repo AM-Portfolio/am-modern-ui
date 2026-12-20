@@ -559,8 +559,10 @@ class PriceService {
 
     try {
       final json = jsonDecode(body) as Map<String, dynamic>;
-      final symbol =
-          (json['instrumentKey'] ?? json['symbol'])?.toString().trim();
+      final symbol = (json['instrumentKey'] ?? json['symbol'])
+          ?.toString()
+          .trim()
+          .toUpperCase();
       if (symbol == null || symbol.isEmpty) return;
 
       final sentAt = _topicSubscribeSentAt.remove(symbol.toUpperCase());
@@ -648,8 +650,9 @@ class PriceService {
   }
 
   void _applyQuote(String symbol, QuoteChange quote) {
-    _priceCache[symbol] = quote;
-    _updatesSubject.add(MarketDataUpdate(quotes: {symbol: quote}));
+    final normalized = symbol.trim().toUpperCase();
+    _priceCache[normalized] = quote;
+    _updatesSubject.add(MarketDataUpdate(quotes: {normalized: quote}));
     _pricesSubject.add(Map.from(_priceCache));
   }
 

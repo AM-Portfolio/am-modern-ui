@@ -79,6 +79,14 @@ Map<String, dynamic> mergeLiveOptionChain(
       if (quote.averagePrice != null) {
         updated['averagePrice'] = quote.averagePrice;
       }
+      if (quote.previousClose != null) {
+        updated['previousClose'] = quote.previousClose;
+        updated['closePrice'] = quote.previousClose;
+      }
+      if (quote.change != null) updated['change'] = quote.change;
+      if (quote.changePercent != null) {
+        updated['changePercent'] = quote.changePercent;
+      }
       if (quote.greeks != null) updated['greeks'] = quote.greeks;
       final depth = quote.marketDepth;
       if (depth != null) {

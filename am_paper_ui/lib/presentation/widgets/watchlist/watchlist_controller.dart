@@ -43,6 +43,7 @@ class WatchlistController extends ChangeNotifier {
   WatchlistController({
     required this.onSelectSymbol,
     this.onFnoSelected,
+    this.onFnoQuoteSelected,
     this.onFnoTradeRequested,
     PaperMarketClient? client,
     WatchlistApiClient? watchlistApi,
@@ -51,6 +52,8 @@ class WatchlistController extends ChangeNotifier {
 
   final ValueChanged<String> onSelectSymbol;
   final ValueChanged<String>? onFnoSelected;
+  final void Function(String symbol, double? change, double? changePercent)?
+      onFnoQuoteSelected;
   final void Function(String symbol, String side)? onFnoTradeRequested;
   final PaperMarketClient _client;
   final WatchlistApiClient _watchlistApi;
@@ -413,6 +416,7 @@ class WatchlistController extends ChangeNotifier {
     actionSymbol = stock.symbol;
     _notify();
     if (isFno) {
+      onFnoQuoteSelected?.call(stock.symbol, stock.change, stock.changePercent);
       onFnoSelected?.call(stock.symbol);
       return;
     }
@@ -427,6 +431,13 @@ class WatchlistController extends ChangeNotifier {
   void requestFnoTrade(String symbol, String side) {
     if (!isFno) return;
     final normalizedSide = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
+    final match = allRows.where(
+      (row) => row.symbol.toUpperCase() == symbol.trim().toUpperCase(),
+    );
+    if (match.isNotEmpty) {
+      final stock = match.first;
+      onFnoQuoteSelected?.call(stock.symbol, stock.change, stock.changePercent);
+    }
     onFnoTradeRequested?.call(symbol, normalizedSide);
   }
 

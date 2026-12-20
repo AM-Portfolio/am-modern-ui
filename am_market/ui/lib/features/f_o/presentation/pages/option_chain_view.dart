@@ -1438,9 +1438,19 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     final chgFont = isMobileLayout ? 11.0 : 10.0;
     // Call metrics
     final callLtp = (callMap['ltp'] as num?)?.toDouble() ?? 0.0;
-    final callClose = (callMap['closePrice'] as num?)?.toDouble() ?? 0.0;
-    final callChgPct =
-        callClose > 0 ? ((callLtp - callClose) / callClose) * 100 : 0.0;
+    final callClose = (callMap['closePrice'] ??
+            callMap['previousClose'] ??
+            callMap['close_price']) is num
+        ? ((callMap['closePrice'] ??
+                callMap['previousClose'] ??
+                callMap['close_price']) as num)
+            .toDouble()
+        : 0.0;
+    final callDirectPct =
+        (callMap['changePercent'] ?? callMap['change_percent']) as num?;
+    final callChgPct = callDirectPct != null
+        ? callDirectPct.toDouble()
+        : (callClose > 0 ? ((callLtp - callClose) / callClose) * 100 : 0.0);
     final callOi = (callMap['oi'] as num?)?.toDouble() ?? 0.0;
     final callIv = ((callMap['greeks'] as Map<String, dynamic>?)?['iv'] as num?)
             ?.toDouble() ??
@@ -1465,9 +1475,19 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
 
     // Put metrics
     final putLtp = (putMap['ltp'] as num?)?.toDouble() ?? 0.0;
-    final putClose = (putMap['closePrice'] as num?)?.toDouble() ?? 0.0;
-    final putChgPct =
-        putClose > 0 ? ((putLtp - putClose) / putClose) * 100 : 0.0;
+    final putClose = (putMap['closePrice'] ??
+            putMap['previousClose'] ??
+            putMap['close_price']) is num
+        ? ((putMap['closePrice'] ??
+                putMap['previousClose'] ??
+                putMap['close_price']) as num)
+            .toDouble()
+        : 0.0;
+    final putDirectPct =
+        (putMap['changePercent'] ?? putMap['change_percent']) as num?;
+    final putChgPct = putDirectPct != null
+        ? putDirectPct.toDouble()
+        : (putClose > 0 ? ((putLtp - putClose) / putClose) * 100 : 0.0);
     final putOi = (putMap['oi'] as num?)?.toDouble() ?? 0.0;
     final putIv = ((putMap['greeks'] as Map<String, dynamic>?)?['iv'] as num?)
             ?.toDouble() ??

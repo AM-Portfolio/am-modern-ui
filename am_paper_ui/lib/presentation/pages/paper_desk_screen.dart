@@ -38,6 +38,8 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   String _symbol = '';
   String? _fnoUnderlying;
   String? _fnoOrderSide;
+  double? _fnoFallbackChange;
+  double? _fnoFallbackChangePercent;
   PaperOrderContract? _ticketContract;
   String _side = 'BUY';
   _MidTab _midTab = _MidTab.wallet;
@@ -65,6 +67,17 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
       _fnoOrderSide = null;
       _midTab = _MidTab.overview;
     });
+  }
+
+  void _onFnoQuoteSelected(
+    String underlying,
+    double? change,
+    double? changePercent,
+  ) {
+    final value = underlying.trim().toUpperCase();
+    if (value.isEmpty) return;
+    _fnoFallbackChange = change;
+    _fnoFallbackChangePercent = changePercent;
   }
 
   void _openFno(String underlying, {String? orderSide}) {
@@ -390,6 +403,8 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
             embed: true,
             showFullPageInEmbed: true,
             paperOrderSide: _fnoOrderSide,
+            fallbackChange: _fnoFallbackChange,
+            fallbackChangePercent: _fnoFallbackChangePercent,
             onFnoBuy: _fnoBuy,
             onFnoSell: _fnoSell,
             onFutureBuy: _futureBuy,
@@ -444,6 +459,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
               onBuySell: _buySell,
               onOpenFundamentals: _openFundamentalAnalysis,
               onFnoSelected: _openFno,
+              onFnoQuoteSelected: _onFnoQuoteSelected,
               onFnoTradeRequested: (symbol, side) =>
                   _openFno(symbol, orderSide: side),
               midTabBar: (ctx) => _midPane(
@@ -498,6 +514,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                                     onSelectSymbol: _selectSymbol,
                                     onBuySell: _buySell,
                                     onFnoSelected: _openFno,
+                                    onFnoQuoteSelected: _onFnoQuoteSelected,
                                     onFnoTradeRequested: (symbol, side) =>
                                         _openFno(symbol, orderSide: side),
                                     onOpenFundamentals:
@@ -574,6 +591,7 @@ class _NarrowDeskBody extends StatefulWidget {
     required this.onBuySell,
     required this.onOpenFundamentals,
     required this.onFnoSelected,
+    this.onFnoQuoteSelected,
     required this.onFnoTradeRequested,
     required this.midTabBar,
   });
@@ -588,6 +606,8 @@ class _NarrowDeskBody extends StatefulWidget {
   final void Function(String symbol, String side) onBuySell;
   final ValueChanged<String> onOpenFundamentals;
   final ValueChanged<String> onFnoSelected;
+  final void Function(String symbol, double? change, double? changePercent)?
+      onFnoQuoteSelected;
   final void Function(String symbol, String side) onFnoTradeRequested;
   final Widget Function(BuildContext context) midTabBar;
 
@@ -617,6 +637,7 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
         onSelectSymbol: widget.onSelectSymbol,
         onBuySell: widget.onBuySell,
         onFnoSelected: widget.onFnoSelected,
+        onFnoQuoteSelected: widget.onFnoQuoteSelected,
         onFnoTradeRequested: widget.onFnoTradeRequested,
         onOpenFundamentals: widget.onOpenFundamentals,
         compactChrome: true,

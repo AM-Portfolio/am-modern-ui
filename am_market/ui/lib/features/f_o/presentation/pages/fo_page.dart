@@ -8,10 +8,12 @@ import 'package:am_market_ui/features/f_o/presentation/widgets/fo_expiry_picker.
 import 'package:am_market_ui/features/f_o/providers/fo_provider.dart';
 import 'package:am_market_ui/features/f_o/providers/option_chain_provider.dart';
 import 'package:am_market_ui/features/f_o/providers/futures_provider.dart';
+import 'package:am_market_ui/features/market/widgets/market_colors.dart';
 import 'package:am_common/am_common.dart';
 import 'package:am_market_ui/shared/widgets/market_stream_surface_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 /// Which F&O body to show when [FoPage.embed] is true (chart bottom chips).
 enum FoEmbedSection { optionChain, futures, margin }
@@ -23,6 +25,8 @@ class FoPage extends ConsumerStatefulWidget {
     this.embed = false,
     this.showFullPageInEmbed = false,
     this.paperOrderSide,
+    this.fallbackChange,
+    this.fallbackChangePercent,
     this.embedSection = FoEmbedSection.optionChain,
     this.onFnoBuy,
     this.onFnoSell,
@@ -43,6 +47,8 @@ class FoPage extends ConsumerStatefulWidget {
   /// In Paper Trading, a watchlist B/S shortcut sets the order side and the
   /// user chooses the exact CE/PE contract from the chain.
   final String? paperOrderSide;
+  final double? fallbackChange;
+  final double? fallbackChangePercent;
 
   /// Chart bottom: which of the three main F&O sections to show.
   final FoEmbedSection embedSection;
@@ -294,6 +300,8 @@ class FoPageState extends ConsumerState<FoPage>
         FoHeaderCard(
           symbol: symbol,
           onBack: _onBackToLanding,
+          fallbackChange: widget.fallbackChange,
+          fallbackChangePercent: widget.fallbackChangePercent,
         ),
         if (widget.paperOrderSide != null) ...[
           Padding(
@@ -423,6 +431,51 @@ class FoPageState extends ConsumerState<FoPage>
 
   /// Chart bottom embed — no symbol tile; body only for the selected main tag.
   Widget _buildEmbedDetailView() {
+    final activeSymbol = ref.watch(foActiveSymbolProvider) ?? '';
+    final chainData = ref.watch(liveOptionChainProvider).asData?.value;
+    final liveQuotes = ref.watch(priceStreamProvider).asData?.value ??
+        const <String, QuoteChange>{};
+    final spotQuote = _findSpotQuote(activeSymbol, liveQuotes);
+    final activeContract = ref.watch(activeFutureContractWithQuoteProvider);
+
+    final chainLtp = _positiveNum(chainData?['underlyingLtp']);
+    final spotLtp = _positiveNum(spotQuote?.lastPrice);
+    final contractLtp = _positiveNum(activeContract?['ltp']);
+    final ltp = spotLtp ?? chainLtp ?? contractLtp;
+
+    final chainChange = _readNum(chainData, const [
+      'underlyingChange',
+      'change',
+    ]);
+    final chainPChange = _readNum(chainData, const [
+      'underlyingPChange',
+      'pChange',
+    ]);
+    final contractChange = _readNum(activeContract, const ['change']);
+    final contractPChange = _readNum(activeContract, const ['pChange']);
+    final prevClose = _positiveNum(spotQuote?.previousClose) ??
+        _positiveNum(chainData?['previousClose']) ??
+        _positiveNum(chainData?['underlyingPreviousClose']) ??
+        _positiveNum(activeContract?['previousClose']);
+    final derivedChange =
+        (ltp != null && prevClose != null) ? ltp - prevClose : null;
+    final derivedPChange = (derivedChange != null && prevClose != null)
+        ? (derivedChange / prevClose) * 100
+        : null;
+
+    final change =
+        spotQuote?.change ?? chainChange ?? contractChange ?? derivedChange;
+    final pChange = spotQuote?.changePercent ??
+        chainPChange ??
+        contractPChange ??
+        derivedPChange;
+
+    final isPositive = (change ?? 0) >= 0;
+    final deltaColor = isPositive
+        ? MarketColors.positive(context)
+        : MarketColors.negative(context);
+    final inr = NumberFormat('#,##,##0.00', 'en_IN');
+
     final child = switch (widget.embedSection) {
       FoEmbedSection.optionChain => OptionChainView(
           onBuy: widget.onFnoBuy,
@@ -434,6 +487,94 @@ class FoPageState extends ConsumerState<FoPage>
         ),
       FoEmbedSection.margin => const MarginCalculatorView(),
     };
-    return child;
+
+    if (ltp == null && change == null) return child;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xxs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                ltp == null ? '—' : '₹${inr.format(ltp)}',
+                style: context.text.sectionTitle(compact: true).copyWith(
+                      color: context.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              if (change != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  isPositive ? Icons.arrow_upward : Icons.arrow_downward,
+                  size: AppTypeScale.sm,
+                  color: deltaColor,
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                Text(
+                  _formatChange(change, pChange),
+                  style: context.text.label(compact: true).copyWith(
+                        color: deltaColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+
+  static QuoteChange? _findSpotQuote(
+    String activeSymbol,
+    Map<String, QuoteChange> quotes,
+  ) {
+    final symbol = activeSymbol.trim().toUpperCase();
+    final aliases = switch (symbol) {
+      'NIFTY' || 'NIFTY 50' => const ['NIFTY 50', 'NIFTY'],
+      'BANKNIFTY' || 'NIFTY BANK' => const ['NIFTY BANK', 'BANKNIFTY'],
+      'FINNIFTY' || 'NIFTY FIN SERVICES' || 'NIFTY FIN SERVICE' => const [
+          'NIFTY FIN SERVICES',
+          'NIFTY FIN SERVICE',
+          'FINNIFTY',
+        ],
+      _ => [symbol],
+    };
+    for (final alias in aliases) {
+      final quote = quotes[alias];
+      if (quote != null) return quote;
+    }
+    return null;
+  }
+
+  static double? _positiveNum(dynamic raw) {
+    if (raw is! num) return null;
+    final v = raw.toDouble();
+    return v > 0 ? v : null;
+  }
+
+  static double? _readNum(Map<String, dynamic>? data, List<String> keys) {
+    if (data == null) return null;
+    for (final key in keys) {
+      if (!data.containsKey(key) || data[key] == null) continue;
+      final raw = data[key];
+      if (raw is num) return raw.toDouble();
+    }
+    return null;
+  }
+
+  static String _formatChange(double change, double? pChange) {
+    final sign = change > 0 ? '+' : '';
+    final amount = '$sign${change.toStringAsFixed(2)}';
+    if (pChange == null) return amount;
+    final pSign = pChange > 0 ? '+' : '';
+    return '$amount ($pSign${pChange.toStringAsFixed(2)}%)';
   }
 }
