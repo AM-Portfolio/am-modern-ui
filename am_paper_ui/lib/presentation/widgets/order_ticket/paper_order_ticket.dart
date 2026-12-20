@@ -108,6 +108,8 @@ class _PaperOrderTicketState extends State<PaperOrderTicket> {
   Widget build(BuildContext context) {
     return BlocBuilder<PaperOmsCubit, PaperOmsState>(
       builder: (context, state) {
+        _controller.availableBalance =
+            state.wallet == null ? null : double.tryParse(state.wallet!.available);
         return ListenableBuilder(
           listenable: _controller,
           builder: (context, _) {

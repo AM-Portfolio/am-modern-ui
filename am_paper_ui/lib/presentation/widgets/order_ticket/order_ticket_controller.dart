@@ -48,6 +48,15 @@ class OrderTicketController extends ChangeNotifier {
   bool _favoriteLoaded = false;
   OmsOrder? editOrder;
   PaperOrderContract? contract;
+  double? availableBalance;
+
+  static const _indexUnderlyings = {
+    'NIFTY',
+    'BANKNIFTY',
+    'NIFTYBANK',
+    'FINNIFTY',
+    'MIDCPNIFTY',
+  };
 
   bool get isDerivative => contract != null;
   String get ticketDisplayName {
@@ -92,7 +101,47 @@ class OrderTicketController extends ChangeNotifier {
       };
   int get contractLotSize => contract?.lotSize ?? 1;
   int get lotCount => int.tryParse(qty.text.trim()) ?? 0;
+  int get totalUnits =>
+      lotCount < 1 ? 0 : (isDerivative ? lotCount * contractLotSize : lotCount);
+  double get effectiveOrderPrice {
+    final usesLimit = orderType == 'LIMIT' ||
+        (orderType == 'SUPER' && useLimit && entryType == 'LIMIT');
+    if (usesLimit) {
+      final parsed = double.tryParse(limit.text.trim());
+      if (parsed != null && parsed > 0) return parsed;
+    }
+    return quote?.ltp ?? 0;
+  }
+
   double get estimatedPremium => (quote?.ltp ?? 0) * contractLotSize * lotCount;
+  bool get isDerivativeSell => isDerivative && side == 'SELL';
+  double get requiredCash => effectiveOrderPrice * totalUnits;
+  double get _marginRate {
+    final underlying = contract?.underlying.trim().toUpperCase() ?? '';
+    // Phase 1 paper margin: 10% SPAN + 2% exposure for index, 15% + 5% for stock.
+    return _indexUnderlyings.contains(underlying) ? 0.12 : 0.20;
+  }
+
+  double get requiredMargin {
+    if (!isDerivativeSell || totalUnits <= 0) return 0;
+    final underlyingSpot = contract?.underlyingLtp ?? 0;
+    final spot = underlyingSpot > 0 ? underlyingSpot : (quote?.ltp ?? 0);
+    return spot * totalUnits * _marginRate;
+  }
+
+  double get premiumCredit =>
+      isDerivativeSell ? effectiveOrderPrice * totalUnits : 0;
+  double get requiredAmount =>
+      isDerivativeSell ? requiredMargin : (side == 'BUY' ? requiredCash : 0);
+
+  double shortfallFor(double? available) {
+    if (available == null) return 0;
+    final diff = requiredAmount - available;
+    return diff > 0 ? diff : 0;
+  }
+
+  bool hasInsufficientBalance(double? available) =>
+      shortfallFor(available) > 0;
 
   String? get omsQuantity {
     final parsed = int.tryParse(qty.text.trim());
@@ -395,7 +444,11 @@ class OrderTicketController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> submit(BuildContext context, {required String symbol}) async {
+  Future<void> submit(
+    BuildContext context, {
+    required String symbol,
+    double? availableBalance,
+  }) async {
     final sym = symbol.trim().toUpperCase();
     final submittedQuantity = omsQuantity;
     if (sym.isEmpty || submittedQuantity == null) {
@@ -474,6 +527,31 @@ class OrderTicketController extends ChangeNotifier {
             );
         if (order != null) onOrderPlaced?.call();
         return;
+      }
+
+      final available = availableBalance ?? this.availableBalance;
+      if (available != null) {
+        final fmt = NumberFormat('#,##0.00');
+        if (side == 'BUY' && requiredCash > available) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Insufficient balance — need ₹${fmt.format(requiredCash)}, available ₹${fmt.format(available)}',
+              ),
+            ),
+          );
+          return;
+        }
+        if (isDerivativeSell && requiredMargin > available) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Insufficient margin — need ₹${fmt.format(requiredMargin)}, available ₹${fmt.format(available)}',
+              ),
+            ),
+          );
+          return;
+        }
       }
       final order = await context.read<PaperOmsCubit>().placeOrder(
             symbol: sym,

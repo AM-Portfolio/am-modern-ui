@@ -775,3 +775,81 @@ class OrderTicketLegChip extends StatelessWidget {
     );
   }
 }
+
+class OrderTicketDerivativeSellSummary extends StatelessWidget {
+  const OrderTicketDerivativeSellSummary({
+    super.key,
+    required this.requiredMargin,
+    required this.premiumCredit,
+    required this.shortfall,
+    required this.fmt,
+    this.compact = false,
+  });
+
+  final double requiredMargin;
+  final double premiumCredit;
+  final double shortfall;
+  final NumberFormat fmt;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final labelStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: colors.textSecondary,
+        );
+    final valueStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: colors.textPrimary,
+          fontWeight: FontWeight.w700,
+        );
+
+    Widget row(String label, String value, {Color? valueColor}) => Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: labelStyle),
+            Text(
+              value,
+              style: valueColor != null
+                  ? valueStyle?.copyWith(color: valueColor)
+                  : valueStyle,
+            ),
+          ],
+        );
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 6 : 8,
+      ),
+      decoration: BoxDecoration(
+        color: colors.scaffoldBackground,
+        borderRadius: BorderRadius.circular(compact ? 8 : 10),
+        border: Border.all(
+          color: shortfall > 0
+              ? colors.marketNegativeIndicator.withValues(alpha: 0.45)
+              : colors.divider,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row('Required Margin', '₹${fmt.format(requiredMargin)}'),
+          const SizedBox(height: 3),
+          row(
+            'Premium Credit',
+            '₹${fmt.format(premiumCredit)}',
+            valueColor: colors.marketPositiveIndicator,
+          ),
+          if (shortfall > 0) ...[
+            const SizedBox(height: 3),
+            row(
+              'Shortfall',
+              '₹${fmt.format(shortfall)}',
+              valueColor: colors.marketNegativeIndicator,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

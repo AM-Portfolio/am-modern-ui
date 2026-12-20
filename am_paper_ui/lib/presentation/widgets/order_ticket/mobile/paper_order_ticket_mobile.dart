@@ -433,6 +433,18 @@ class PaperOrderTicketMobile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (c.isDerivativeSell) ...[
+                  OrderTicketDerivativeSellSummary(
+                    requiredMargin: c.requiredMargin,
+                    premiumCredit: c.premiumCredit,
+                    shortfall: c.shortfallFor(
+                      wallet == null ? null : double.tryParse(wallet!.available),
+                    ),
+                    fmt: fmt,
+                    compact: compact,
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 if (wallet != null) ...[
                   OrderTicketBalanceBar(
                     available: wallet!.available,
@@ -451,7 +463,13 @@ class PaperOrderTicketMobile extends StatelessWidget {
                   ),
                   onPressed: submitting || c.localSubmitting || sym.isEmpty
                       ? null
-                      : () => c.submit(context, symbol: symbol),
+                      : () => c.submit(
+                            context,
+                            symbol: symbol,
+                            availableBalance: wallet == null
+                                ? null
+                                : double.tryParse(wallet!.available),
+                          ),
                   child: Text(
                     submitting || c.localSubmitting
                         ? 'Submitting…'
