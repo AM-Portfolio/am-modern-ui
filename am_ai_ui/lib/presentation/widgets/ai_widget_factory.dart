@@ -7,6 +7,7 @@ import 'package:am_design_system/am_design_system.dart';
 import '../../data/ai_intent_response.dart';
 import '../providers/ai_chat_provider.dart';
 import '../theme/ai_chat_theme.dart';
+import 'ai_action_confirm_card.dart';
 import 'ai_message_format.dart';
 
 /// Maps widgetId strings from AiIntentResponse to rendered Flutter widgets.
@@ -128,6 +129,8 @@ class AiWidgetFactory {
         );
       case 'ORDER_PREVIEW':
         return _OrderPreviewCard(widgetParams: response.widgetParams);
+      case 'ACTION_CONFIRM':
+        return AiActionConfirmCard(widgetParams: response.widgetParams);
       case 'BASKET_CARD':
         return _BasketCard(widgetParams: response.widgetParams);
       case 'HOLDINGS_TABLE':
