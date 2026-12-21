@@ -34,11 +34,13 @@ class AuthRedirect {
 
   static List<String>? _runtimePortalPrefixes;
   static Set<String>? _runtimePortalOrigins;
+  static bool _allowLocalhostPortalOrigins = false;
 
   /// Configure allowed portal prefixes/origins at runtime (e.g. from /config.json).
   static void configureRuntime({
     List<String>? portalPrefixes,
     List<String>? portalOrigins,
+    bool? allowLocalhost,
   }) {
     if (portalPrefixes != null) {
       _runtimePortalPrefixes = portalPrefixes
@@ -51,6 +53,9 @@ class AuthRedirect {
           .map((s) => s.trim().toLowerCase().replaceAll(RegExp(r'/$'), ''))
           .where((s) => s.isNotEmpty)
           .toSet();
+    }
+    if (allowLocalhost != null) {
+      _allowLocalhostPortalOrigins = allowLocalhost;
     }
   }
 
@@ -75,11 +80,19 @@ class AuthRedirect {
     return '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}$portPart';
   }
 
+  static bool _isLocalhostHost(String host) {
+    final h = host.toLowerCase();
+    return h == 'localhost' || h == '127.0.0.1';
+  }
+
   static bool isAllowedPortalOrigin(Uri uri) =>
       uri.hasScheme &&
       (uri.scheme == 'https' || uri.scheme == 'http') &&
       !uri.path.startsWith('/app') &&
       (_allowedPortalOrigins.contains(_originOf(uri)) ||
+          (_allowLocalhostPortalOrigins &&
+              uri.scheme == 'http' &&
+              _isLocalhostHost(uri.host)) ||
           (uri.scheme == 'https' &&
               uri.host.toLowerCase().endsWith('.asrax.in')));
 

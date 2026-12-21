@@ -34,9 +34,13 @@ Future<void> _loadPortalRedirectsFromConfig() async {
         (data['allowedPortalPrefixes'] as List?)?.whereType<String>().toList();
     final origins =
         (data['allowedPortalOrigins'] as List?)?.whereType<String>().toList();
+    final env = (data['env'] as String?)?.trim().toLowerCase() ?? '';
+    final isLocalHost =
+        Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1';
     AuthRedirect.configureRuntime(
       portalPrefixes: prefixes,
       portalOrigins: origins,
+      allowLocalhost: env == 'dev' || env == 'local' || isLocalHost,
     );
   } catch (_) {}
 }
