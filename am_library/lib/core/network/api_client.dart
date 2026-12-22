@@ -32,6 +32,25 @@ class ApiClient {
     _refreshAuthToken = refreshAuthToken;
   }
 
+  /// Optional callback invoked once when auth refresh fails so the host app
+  /// can clear tokens and redirect to login without coupling this shared
+  /// networking package to the auth UI or router packages.
+  static void Function()? _onSessionExpired;
+
+  /// Single-flight guard so parallel 401/expired-token requests trigger
+  /// [_onSessionExpired] only once until a valid token is attached again.
+  static bool _sessionExpiredNotified = false;
+
+  static void configureSessionExpired(void Function() onSessionExpired) {
+    _onSessionExpired = onSessionExpired;
+  }
+
+  static void _notifySessionExpiredOnce() {
+    if (_sessionExpiredNotified) return;
+    _sessionExpiredNotified = true;
+    _onSessionExpired?.call();
+  }
+
   static String _resolveBaseUrl(String? baseUrl) {
     if (baseUrl != null && baseUrl.isNotEmpty) return baseUrl;
     if (kIsWeb) {
@@ -100,13 +119,20 @@ class ApiClient {
       final storedToken = await storage.getAccessToken(checkExpiry: false);
       if (storedToken == null || _shouldAttachBearer(storedToken)) {
         final refreshed = await _refreshAuthToken?.call() ?? false;
-        if (refreshed) token = await _getAuthToken();
+        if (refreshed) {
+          token = await _getAuthToken();
+        } else if (_refreshAuthToken != null) {
+          // Single-flight guard prevents parallel unauthenticated calls from
+          // spamming session-expired redirects.
+          _notifySessionExpiredOnce();
+        }
       }
     }
     final attach =
         token != null && token.isNotEmpty && _shouldAttachBearer(token);
 
     if (attach) {
+      _sessionExpiredNotified = false;
       AppLogger.debug('Attach token to header (length: ${token.length})');
     } else {
       AppLogger.debug(
