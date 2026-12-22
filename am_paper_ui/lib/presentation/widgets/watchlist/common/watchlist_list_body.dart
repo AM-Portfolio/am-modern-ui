@@ -68,8 +68,8 @@ class WatchlistListBody extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 12),
                                 TextButton(
-                                  onPressed: () => controller
-                                      .selectSource(controller.selectedSourceId),
+                                  onPressed: () => controller.selectSource(
+                                      controller.selectedSourceId),
                                   child: const Text('Retry'),
                                 ),
                               ],
@@ -110,15 +110,17 @@ class WatchlistListBody extends StatelessWidget {
                         itemCount: pageRows.length,
                         itemBuilder: (context, index) {
                           final stock = pageRows[index];
-                          final selected = stock.symbol ==
-                              selectedSymbol.toUpperCase();
+                          final selected =
+                              stock.symbol == selectedSymbol.toUpperCase();
                           final hovered = !compact &&
                               controller.hoveredSymbol == stock.symbol;
                           final expanded =
                               controller.expandedDepthSymbol == stock.symbol;
-                          final showActions = compact
-                              ? controller.actionSymbol == stock.symbol
-                              : hovered;
+                          final showActions = controller.isFno
+                              ? (compact || hovered)
+                              : (compact
+                                  ? controller.actionSymbol == stock.symbol
+                                  : hovered);
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -134,14 +136,23 @@ class WatchlistListBody extends StatelessWidget {
                                 showActions: showActions,
                                 depthExpanded: expanded,
                                 enableHover: !compact,
+                                actionsEnabled: true,
+                                derivativeOnly: controller.isFno,
+                                showRemove: false,
                                 onHover: (h) => controller.setHoveredSymbol(
                                   h ? stock.symbol : null,
                                 ),
                                 onTap: () {
                                   unawaited(controller.onCardTap(stock));
                                 },
-                                onBuy: () => onBuySell(stock.symbol, 'BUY'),
-                                onSell: () => onBuySell(stock.symbol, 'SELL'),
+                                onBuy: () => controller.isFno
+                                    ? controller.requestFnoTrade(
+                                        stock.symbol, 'BUY')
+                                    : onBuySell(stock.symbol, 'BUY'),
+                                onSell: () => controller.isFno
+                                    ? controller.requestFnoTrade(
+                                        stock.symbol, 'SELL')
+                                    : onBuySell(stock.symbol, 'SELL'),
                                 onFundamentals: () {
                                   final cb = onOpenFundamentals;
                                   if (cb != null) {
@@ -151,7 +162,8 @@ class WatchlistListBody extends StatelessWidget {
                                   }
                                 },
                                 onAddToWatchlist: () async {
-                                  final saved = await AddToWatchlistPopup.show(context, stock.symbol);
+                                  final saved = await AddToWatchlistPopup.show(
+                                      context, stock.symbol);
                                   if (saved == true) {
                                     await controller.loadSources();
                                     await controller.refreshVisibleQuotes();
@@ -163,7 +175,8 @@ class WatchlistListBody extends StatelessWidget {
                                 firstChild: const SizedBox.shrink(),
                                 secondChild: WatchlistDepthExpandPanel(
                                   loading: controller.depthLoading && expanded,
-                                  quote: expanded ? controller.depthQuote : null,
+                                  quote:
+                                      expanded ? controller.depthQuote : null,
                                 ),
                                 crossFadeState: expanded
                                     ? CrossFadeState.showSecond

@@ -45,7 +45,7 @@ class _PaperWatchlistWebState extends State<PaperWatchlistWeb> {
             child: Row(
               children: [
                 Text(
-                  'Watchlist',
+                  'Paper List',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const Spacer(),

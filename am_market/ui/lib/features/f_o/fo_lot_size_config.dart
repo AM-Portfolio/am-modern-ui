@@ -43,6 +43,7 @@ class FoLotSizeConfig {
     required String symbol,
     dynamic contract,
     Map<String, dynamic>? chainData,
+    bool allowConfiguredFallback = true,
   }) {
     // 1. Check selected or active contract from API response
     if (contract is Map) {
@@ -72,12 +73,14 @@ class FoLotSizeConfig {
         final call = first['call'] is Map ? first['call'] as Map : null;
         final put = first['put'] is Map ? first['put'] as Map : null;
         final strikeLot = (call?['lotSize'] ??
-                call?['lot_size'] ??
-                put?['lotSize'] ??
-                put?['lot_size']) as num?;
+            call?['lot_size'] ??
+            put?['lotSize'] ??
+            put?['lot_size']) as num?;
         if (strikeLot != null && strikeLot > 0) return strikeLot.toInt();
       }
     }
+
+    if (!allowConfiguredFallback) return 0;
 
     // 4. Check configurable index mapping
     final normalized = symbol.toUpperCase().trim();

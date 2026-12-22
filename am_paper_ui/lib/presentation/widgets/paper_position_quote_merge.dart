@@ -5,6 +5,9 @@
 /// one place prevents a valid tick from being written under an unused map key.
 String canonicalPaperPositionSymbol(String raw) {
   var value = raw.trim().toUpperCase();
+  // Preserve F&O instrument keys (e.g. NSE_FO|58626) so stream ticks and
+  // /topic/fno/{instrumentKey} subscriptions match the exact contract key.
+  if (value.contains('_FO|')) return value;
   final pipe = value.lastIndexOf('|');
   if (pipe >= 0) value = value.substring(pipe + 1);
   final colon = value.lastIndexOf(':');

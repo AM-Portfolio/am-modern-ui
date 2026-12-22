@@ -33,32 +33,40 @@ Future<void> showPaperOrderTicketSheet({
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.lg)),
       ),
       builder: (sheetContext) {
-        final height = MediaQuery.sizeOf(sheetContext).height;
+        final media = MediaQuery.of(sheetContext);
+        final height = media.size.height;
+        final keyboardInset = media.viewInsets.bottom;
+        final maxSheetHeight =
+            (height - keyboardInset - 16).clamp(0.0, height * 0.9).toDouble();
         return BlocProvider<PaperOmsCubit>.value(
           value: cubit,
           child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-            ),
+            padding: EdgeInsets.only(bottom: keyboardInset),
             child: SafeArea(
               top: false,
-              child: SizedBox(
-                // Half page; user can scroll inside the compact ticket.
-                height: height * 0.52,
-                child: Column(
-                  children: [
-                    const SizedBox(height: AppSpacing.sm),
-                    Container(
-                      width: 36,
-                      height: AppSpacing.xs,
-                      decoration: BoxDecoration(
-                        color: colors.divider,
-                        borderRadius: BorderRadius.circular(AppRadii.pill),
+              child: AnimatedSize(
+                alignment: Alignment.bottomCenter,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxSheetHeight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppSpacing.sm),
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: AppSpacing.xs,
+                          decoration: BoxDecoration(
+                            color: colors.divider,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Expanded(
-                      child: PaperOrderTicket(
+                      const SizedBox(height: AppSpacing.xxs),
+                      PaperOrderTicket(
                         symbol: symbol,
                         side: side,
                         initialQuantity: initialQuantity,
@@ -76,8 +84,8 @@ Future<void> showPaperOrderTicketSheet({
                           }
                         },
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

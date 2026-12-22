@@ -9,6 +9,12 @@ void main() {
     expect(canonicalPaperPositionSymbol('RELIANCE'), 'RELIANCE');
   });
 
+  test('preserves F&O instrument keys intact and uppercased', () {
+    expect(canonicalPaperPositionSymbol('NSE_FO|58626'), 'NSE_FO|58626');
+    expect(canonicalPaperPositionSymbol(' nse_fo|58626 '), 'NSE_FO|58626');
+    expect(canonicalPaperPositionSymbol('BSE_FO|12345'), 'BSE_FO|12345');
+  });
+
   test('does not let a REST snapshot overwrite a live quote', () {
     final live = <String, double>{'RELIANCE': 1290.7};
     final liveKeys = <String>{'RELIANCE'};

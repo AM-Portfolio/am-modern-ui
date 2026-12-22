@@ -22,6 +22,16 @@ class ApiClient {
         category = category ?? 'API',
         _client = client ?? platform_http.createPlatformHttpClient();
 
+  /// Auth package can register its refresh flow without making this shared
+  /// networking package depend on the auth UI package.
+  static Future<bool> Function()? _refreshAuthToken;
+
+  static void configureAuthTokenRefresh(
+    Future<bool> Function() refreshAuthToken,
+  ) {
+    _refreshAuthToken = refreshAuthToken;
+  }
+
   static String _resolveBaseUrl(String? baseUrl) {
     if (baseUrl != null && baseUrl.isNotEmpty) return baseUrl;
     if (kIsWeb) {
@@ -81,7 +91,18 @@ class ApiClient {
     Map<String, String>? additionalHeaders,
     bool requireAuth = true,
   }) async {
-    final token = requireAuth ? await _getAuthToken() : null;
+    var token = requireAuth ? await _getAuthToken() : null;
+    // An expired JWT is intentionally returned as null by getAccessToken().
+    // Detect that case and refresh before sending the request, so authenticated
+    // calls never go out without Authorization and fail immediately with 401.
+    if (requireAuth && (token == null || token.isEmpty)) {
+      final storage = SecureStorageService();
+      final storedToken = await storage.getAccessToken(checkExpiry: false);
+      if (storedToken == null || _shouldAttachBearer(storedToken)) {
+        final refreshed = await _refreshAuthToken?.call() ?? false;
+        if (refreshed) token = await _getAuthToken();
+      }
+    }
     final attach =
         token != null && token.isNotEmpty && _shouldAttachBearer(token);
 

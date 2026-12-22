@@ -84,12 +84,26 @@ class PaperPositionMobileCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    '₹${fmt.format(unrealized)}',
-                    style: textTheme.titleSmall?.copyWith(
-                      color: pnlColor,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '₹${fmt.format(unrealized)}',
+                        style: textTheme.titleSmall?.copyWith(
+                          color: pnlColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      // Show P&L % beside absolute P&L using the same design-token palette.
+                      Text(
+                        '(${unrealizedPct.toStringAsFixed(2)}%)',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: _pnlColor(context, unrealizedPct),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
