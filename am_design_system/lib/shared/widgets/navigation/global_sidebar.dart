@@ -37,6 +37,7 @@ class GlobalSidebar extends StatelessWidget {
     this.isDarkMode = false,
     this.moduleShareUrls,
     this.addActions,
+    this.notificationAction,
   });
 
   final String activeNavItem;
@@ -61,6 +62,9 @@ class GlobalSidebar extends StatelessWidget {
 
   /// Global "+ Sync" quick actions (above theme). One place for the whole app.
   final List<FloatingMenuAction>? addActions;
+
+  /// The notification bell, supplied by the app (above theme).
+  final Widget? notificationAction;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +157,10 @@ class GlobalSidebar extends StatelessWidget {
                           triggerColor: themeAccent,
                           actions: actions,
                         ),
+                        const SizedBox(height: 16),
+                      ],
+                      if (notificationAction != null) ...[
+                        notificationAction!,
                         const SizedBox(height: 16),
                       ],
                       if (onThemeToggle != null) ...[

@@ -233,9 +233,6 @@ class AuthRepositoryImpl implements AuthRepository {
       CommonLogger.info(
         '🟢 [GOOGLE OAUTH] Step 5: ID token obtained (length: ${idToken.length})',
       );
-      CommonLogger.debug(
-        '🟢 [GOOGLE OAUTH] ID Token preview: ${idToken.substring(0, 50)}...',
-      );
 
       // Step 3: Exchange ID token with backend for JWT
       CommonLogger.info(
@@ -289,6 +286,10 @@ class AuthRepositoryImpl implements AuthRepository {
       }
       await _storageService.saveUserId(result.user.id);
       await _storageService.saveUserEmail(result.user.email);
+      if (result.user.displayName != null &&
+          result.user.displayName!.isNotEmpty) {
+        await _storageService.saveUserDisplayName(result.user.displayName!);
+      }
       if (result.user.photoUrl != null && result.user.photoUrl!.isNotEmpty) {
         await _storageService.saveUserPhotoUrl(result.user.photoUrl!);
       }
@@ -471,12 +472,17 @@ class AuthRepositoryImpl implements AuthRepository {
         tag: 'AuthRepository',
       );
 
+      final resolvedDisplayName =
+          (displayName != null && displayName.trim().isNotEmpty)
+              ? displayName
+              : _nameFromIdToken(accessToken);
+
       // Reconstruct user and auth result from stored data
       final userEntity = _userWithRolesFromToken(
         UserEntity(
           id: userId,
           email: email,
-          displayName: displayName,
+          displayName: resolvedDisplayName,
           photoUrl: storedPhotoUrl ?? _pictureFromIdToken(accessToken),
           authMethod: 'stored', // Could be tracked separately if needed
         ),
@@ -539,6 +545,24 @@ class AuthRepositoryImpl implements AuthRepository {
       return picture is String && picture.trim().isNotEmpty
           ? picture.trim()
           : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _nameFromIdToken(String? token) {
+    if (token == null || token.isEmpty) return null;
+    try {
+      final parts = token.split('.');
+      if (parts.length < 2) return null;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      if (payload is! Map<String, dynamic>) return null;
+      final name = payload['name'] ??
+          payload['full_name'] ??
+          payload['preferred_username'];
+      return name is String && name.trim().isNotEmpty ? name.trim() : null;
     } catch (_) {
       return null;
     }

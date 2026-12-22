@@ -160,7 +160,7 @@ class PortfolioWealthHistoricalProvider implements HistoricalDataProvider {
       );
 
       if (value == null || !value.isFinite || value <= 0) {
-        if (lastValid != null && lastValid! > 0) {
+        if (lastValid != null && lastValid > 0) {
           value = lastValid;
         } else {
           continue;
@@ -207,9 +207,13 @@ class PortfolioWealthHistoricalProvider implements HistoricalDataProvider {
             ? portfolioId.toLowerCase()
             : null;
 
-    // 1) Same path as Portfolio overview (single book history).
-    // 2) Fall back to all-books history and pick the series (dashboard overlay).
+    final isIntraday = apiTf == '1D';
+
+    // 1) For 1D, use intraday candle series first; for multi-day, use history.
+    // 2) Fall back to all-books history/intraday and pick the series.
     final attempts = <String>[
+      if (isIntraday && singleId != null) '/v1/portfolios/$singleId/intraday',
+      if (isIntraday) '/v1/portfolios/intraday',
       if (singleId != null) '/v1/portfolios/$singleId/history?timeFrame=$apiTf',
       '/v1/portfolios/history?timeFrame=$apiTf',
     ];
@@ -221,18 +225,22 @@ class PortfolioWealthHistoricalProvider implements HistoricalDataProvider {
           path,
           parser: (data) => data,
         );
-        var bars = barsFromHistoryRows(raw, portfolioId: singleId);
+        final pathIsIntraday = path.endsWith('/intraday');
+        var bars = pathIsIntraday
+            ? const <ChartBar>[]
+            : barsFromHistoryRows(raw, portfolioId: singleId);
         if (bars.isEmpty) {
           // Overlay pivot (carry-forward) as a second parse of the same payload.
-          final history = parsePortfolioOverlayHistory(raw, isIntraday: false);
+          final history =
+              parsePortfolioOverlayHistory(raw, isIntraday: pathIsIntraday);
           final points = resolveOverlayPoints(history, portfolioId: singleId);
           bars = [
             for (final p in points)
-              if (_parseLabel(p.xLabel, isIntraday: false) != null &&
+              if (_parseLabel(p.xLabel, isIntraday: pathIsIntraday) != null &&
                   p.value.isFinite &&
                   p.value > 0)
                 ChartBar(
-                  time: _parseLabel(p.xLabel, isIntraday: false)!,
+                  time: _parseLabel(p.xLabel, isIntraday: pathIsIntraday)!,
                   open: p.value,
                   high: p.value,
                   low: p.value,

@@ -19,7 +19,53 @@ class _FakePaperMarketClient extends PaperMarketClient {
 }
 
 void main() {
-  test('WatchlistController dynamic on-the-fly pagination & single-batch enrichment', () async {
+  test('F&O is one top-level paper watchlist source', () {
+    final controller = WatchlistController(onSelectSymbol: (_) {});
+    expect(
+      controller.sources.map((source) => source.id),
+      contains(kPaperFnoSourceId),
+    );
+    expect(
+      controller.sources.where((source) => source.id == kPaperFnoSourceId),
+      hasLength(1),
+    );
+    controller.dispose();
+  });
+
+  test('F&O source shows roots; tapping a root opens its option chain',
+      () async {
+    final client = _FakePaperMarketClient();
+    final selectedSymbols = <String>[];
+    final selectedFnoUnderlyings = <String>[];
+    final fnoTradeRequests = <String>[];
+    final controller = WatchlistController(
+      onSelectSymbol: selectedSymbols.add,
+      onFnoSelected: selectedFnoUnderlyings.add,
+      onFnoTradeRequested: (symbol, side) =>
+          fnoTradeRequests.add('$symbol:$side'),
+      client: client,
+    );
+
+    await controller.selectSource(kPaperFnoSourceId);
+
+    expect(controller.isFno, isTrue);
+    expect(controller.selectedSource.name, 'F&O');
+    expect(controller.allRows.map((row) => row.symbol), kPaperFnoUnderlyings);
+    expect(client.enrichCalls, hasLength(1));
+
+    await controller.onCardTap(controller.allRows[1]);
+
+    expect(selectedFnoUnderlyings, ['NIFTY BANK']);
+    expect(selectedSymbols, isEmpty);
+    expect(controller.expandedDepthSymbol, isNull);
+    controller.requestFnoTrade('NIFTY BANK', 'sell');
+    expect(fnoTradeRequests, ['NIFTY BANK:SELL']);
+    controller.dispose();
+  });
+
+  test(
+      'WatchlistController dynamic on-the-fly pagination & single-batch enrichment',
+      () async {
     final client = _FakePaperMarketClient();
     final testWatchlistApi = WatchlistApiClient(
       dio: Dio(BaseOptions(baseUrl: 'https://example.com/market')),

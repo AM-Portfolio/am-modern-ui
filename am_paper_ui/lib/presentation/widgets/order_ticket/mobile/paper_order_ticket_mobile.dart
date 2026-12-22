@@ -40,344 +40,381 @@ class PaperOrderTicketMobile extends StatelessWidget {
             : colors.textPrimary;
     final sym = symbol.trim().toUpperCase();
     const compact = true;
-    const pad = EdgeInsets.fromLTRB(12, 6, 12, 4);
-
+    final availableHeight = MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom;
+    // Keep the form content-fit for short modes, but cap it so long modes can
+    // scroll without pushing the wallet/submit footer off screen.
+    final maxFormHeight =
+        (availableHeight * 0.9 - 300).clamp(0.0, availableHeight).toDouble();
     return Material(
       color: colors.scaffoldBackground,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: pad,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OrderTicketHeaderBlock(
-                    title: sym.isEmpty
-                        ? 'Select a stock'
-                        : (c.displayName.isNotEmpty ? c.displayName : sym),
-                    loading: c.quoteLoading,
-                    ltp: ltp,
-                    change: change,
-                    changePct: changePct,
-                    priceColor: priceColor,
-                    fmt: fmt,
-                    isBuy: isBuy,
-                    compact: compact,
-                    exchange: c.exchange,
-                    onExchangeChanged:
-                        c.editOrder == null ? c.setExchange : null,
-                    onBuy: c.editOrder == null ? () => c.setSide('BUY') : () {},
-                    onSell:
-                        c.editOrder == null ? () => c.setSide('SELL') : () {},
-                    floating: false,
-                    onCloseFloat: onCloseFloat,
-                  ),
-                  const SizedBox(height: 8),
-                  OrderTicketOrderCard(
-                    compact: compact,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        IgnorePointer(
-                          ignoring: c.editOrder != null,
-                          child: Row(
-                            children: [
-                              for (final t in const [
-                                ('MARKET', 'Market', 'M', false),
-                                ('LIMIT', 'Limit', 'L', false),
-                                ('SUPER', 'SUPER', 'S', true),
-                                ('TRAIL', 'Trail', 'T', false),
-                              ]) ...[
-                                if (t.$1 != 'MARKET') const SizedBox(width: 4),
-                                Expanded(
-                                  child: OrderTicketTypeTab(
-                                    label: t.$2,
-                                    badge: t.$3,
-                                    selected: c.orderType == t.$1,
-                                    superStyle: t.$4,
-                                    compact: compact,
-                                    onTap: () =>
-                                        c.setOrderType(t.$1, context: context),
-                                  ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            child: OrderTicketHeaderBlock(
+              title: sym.isEmpty
+                  ? 'Select a stock'
+                  : (c.ticketDisplayName.isNotEmpty
+                      ? c.ticketDisplayName
+                      : sym),
+              loading: c.quoteLoading,
+              ltp: ltp,
+              change: change,
+              changePct: changePct,
+              priceColor: priceColor,
+              fmt: fmt,
+              isBuy: isBuy,
+              subtitle: c.underlyingSpotLabel,
+              instrumentSide: c.isDerivative ? null : c.optionSideLabel,
+              compact: compact,
+              exchange: c.exchange,
+              onExchangeChanged: c.editOrder == null ? c.setExchange : null,
+              onBuy: c.editOrder == null ? () => c.setSide('BUY') : () {},
+              onSell: c.editOrder == null ? () => c.setSide('SELL') : () {},
+              floating: false,
+              onCloseFloat: onCloseFloat,
+            ),
+          ),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxFormHeight),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              children: [
+                OrderTicketOrderCard(
+                  compact: compact,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      IgnorePointer(
+                        ignoring: c.editOrder != null,
+                        child: Row(
+                          children: [
+                            for (final t in const [
+                              ('MARKET', 'Market', 'M', false),
+                              ('LIMIT', 'Limit', 'L', false),
+                              ('SUPER', 'SUPER', 'S', true),
+                              ('TRAIL', 'Trail', 'T', false),
+                            ]) ...[
+                              if (t.$1 != 'MARKET') const SizedBox(width: 4),
+                              Expanded(
+                                child: OrderTicketTypeTab(
+                                  label: t.$2,
+                                  badge: t.$3,
+                                  selected: c.orderType == t.$1,
+                                  superStyle: t.$4,
+                                  compact: compact,
+                                  onTap: () =>
+                                      c.setOrderType(t.$1, context: context),
                                 ),
-                              ],
+                              ),
                             ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        OrderTicketFieldRow(
-                          label: 'Shares',
-                          compact: compact,
-                          child: OrderTicketPriceStepper(
-                            controller: c.qty,
-                            onMinus: () => c.bumpQty(-1),
-                            onPlus: () => c.bumpQty(1),
-                            keyboardType: TextInputType.number,
-                            compact: compact,
-                          ),
-                        ),
-                        if (c.orderType == 'LIMIT' ||
-                            (c.orderType == 'SUPER' && c.useLimit)) ...[
-                          const SizedBox(height: 8),
-                          if (c.orderType == 'SUPER')
-                            OrderTicketFieldRow(
-                              label: 'Limit Price',
-                              compact: compact,
-                              trailing: Switch.adaptive(
-                                value: c.useLimit,
-                                activeThumbColor: ModuleColors.market,
-                                activeTrackColor:
-                                    ModuleColors.market.withValues(alpha: 0.35),
-                                onChanged: c.setUseLimit,
-                              ),
-                              child: c.useLimit
-                                  ? OrderTicketPriceStepper(
-                                      controller: c.limit,
-                                      onMinus: () => c.bump(c.limit, -0.05),
-                                      onPlus: () => c.bump(c.limit, 0.05),
-                                      compact: compact,
-                                    )
-                                  : null,
-                            )
-                          else
-                            OrderTicketFieldRow(
-                              label: 'Limit Price',
-                              compact: compact,
-                              child: OrderTicketPriceStepper(
-                                controller: c.limit,
-                                onMinus: () => c.bump(c.limit, -0.05),
-                                onPlus: () => c.bump(c.limit, 0.05),
-                                compact: compact,
-                              ),
-                            ),
-                        ],
-                        if (c.orderType == 'MARKET') ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            'Executes at live last price during market hours.',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colors.textSecondary),
-                          ),
-                        ],
-                        if (c.orderType == 'LIMIT') ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            'Paper fills when price touches your limit (not an exchange order book).',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colors.textSecondary),
-                          ),
-                        ],
-                        if (c.orderType == 'SUPER') ...[
-                          const SizedBox(height: 14),
-                          OrderTicketCheckFieldRow(
-                            checked: c.useTarget,
-                            onChecked: c.setUseTarget,
-                            label: 'Target',
-                            controller: c.target,
-                            onMinus: () => c.bump(c.target, -0.05),
-                            onPlus: () => c.bump(c.target, 0.05),
-                          ),
-                          const SizedBox(height: 12),
-                          OrderTicketCheckFieldRow(
-                            checked: c.useStop,
-                            onChecked: c.setUseStop,
-                            label: 'Stop Loss',
-                            controller: c.stop,
-                            onMinus: () => c.bump(c.stop, -0.05),
-                            onPlus: () => c.bump(c.stop, 0.05),
-                          ),
-                          const SizedBox(height: 8),
-                          InkWell(
-                            onTap: c.toggleShowTrigger,
-                            borderRadius: BorderRadius.circular(8),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: Checkbox(
-                                      value: c.showTrigger,
-                                      activeColor: ModuleColors.market,
-                                      onChanged: (v) =>
-                                          c.setShowTrigger(v ?? false),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Add trigger price',
-                                    style:
-                                        Theme.of(context).textTheme.bodyMedium,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (c.showTrigger) ...[
-                            const SizedBox(height: 8),
-                            OrderTicketFieldRow(
-                              label: 'Trigger',
-                              compact: compact,
-                              child: OrderTicketPriceStepper(
-                                controller: c.trigger,
-                                onMinus: () => c.bump(c.trigger, -0.05),
-                                onPlus: () => c.bump(c.trigger, 0.05),
-                                compact: compact,
-                              ),
-                            ),
                           ],
-                        ],
-                        if (c.orderType == 'TRAIL') ...[
-                          const SizedBox(height: 8),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      OrderTicketFieldRow(
+                        label: c.isDerivative ? 'Lots' : 'Shares',
+                        compact: compact,
+                        child: OrderTicketPriceStepper(
+                          controller: c.qty,
+                          onMinus: () => c.bumpQty(-1),
+                          onPlus: () => c.bumpQty(1),
+                          keyboardType: TextInputType.number,
+                          compact: compact,
+                        ),
+                      ),
+                      if (c.isDerivative) ...[
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            '${c.lotCount} lot${c.lotCount == 1 ? '' : 's'}: LTP ₹${fmt.format(ltp)} × ${c.contractLotSize} units = ₹${fmt.format(c.estimatedPremium)}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: colors.textSecondary),
+                          ),
+                        ),
+                      ],
+                      if (c.orderType == 'LIMIT' ||
+                          (c.orderType == 'SUPER' && c.useLimit)) ...[
+                        const SizedBox(height: 8),
+                        if (c.orderType == 'SUPER')
                           OrderTicketFieldRow(
-                            label: 'Trail jump',
+                            label: 'Limit Price',
+                            compact: compact,
+                            trailing: Switch.adaptive(
+                              value: c.useLimit,
+                              activeThumbColor: ModuleColors.market,
+                              activeTrackColor:
+                                  ModuleColors.market.withValues(alpha: 0.35),
+                              onChanged: c.setUseLimit,
+                            ),
+                            child: c.useLimit
+                                ? OrderTicketPriceStepper(
+                                    controller: c.limit,
+                                    onMinus: () => c.bump(c.limit, -0.05),
+                                    onPlus: () => c.bump(c.limit, 0.05),
+                                    compact: compact,
+                                  )
+                                : null,
+                          )
+                        else if (c.isDerivative)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Limit Price',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 6),
+                              OrderTicketFullWidthPriceField(
+                                controller: c.limit,
+                                compact: true,
+                              ),
+                            ],
+                          )
+                        else
+                          OrderTicketFieldRow(
+                            label: 'Limit Price',
                             compact: compact,
                             child: OrderTicketPriceStepper(
-                              controller: c.trail,
-                              onMinus: () => c.bump(c.trail, -0.5),
-                              onPlus: () => c.bump(c.trail, 0.5),
+                              controller: c.limit,
+                              onMinus: () => c.bump(c.limit, -0.05),
+                              onPlus: () => c.bump(c.limit, 0.05),
+                              compact: compact,
+                            ),
+                          ),
+                      ],
+                      if (c.orderType == 'MARKET') ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Executes at live last price during market hours.',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: colors.textSecondary),
+                        ),
+                      ],
+                      if (c.orderType == 'LIMIT') ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Paper fills when price touches your limit (not an exchange order book).',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: colors.textSecondary),
+                        ),
+                      ],
+                      if (c.orderType == 'SUPER') ...[
+                        const SizedBox(height: 14),
+                        OrderTicketCheckFieldRow(
+                          checked: c.useTarget,
+                          onChecked: c.setUseTarget,
+                          label: 'Target',
+                          controller: c.target,
+                          onMinus: () => c.bump(c.target, -0.05),
+                          onPlus: () => c.bump(c.target, 0.05),
+                        ),
+                        const SizedBox(height: 12),
+                        OrderTicketCheckFieldRow(
+                          checked: c.useStop,
+                          onChecked: c.setUseStop,
+                          label: 'Stop Loss',
+                          controller: c.stop,
+                          onMinus: () => c.bump(c.stop, -0.05),
+                          onPlus: () => c.bump(c.stop, 0.05),
+                        ),
+                        const SizedBox(height: 8),
+                        InkWell(
+                          onTap: c.toggleShowTrigger,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Checkbox(
+                                    value: c.showTrigger,
+                                    activeColor: ModuleColors.market,
+                                    onChanged: (v) =>
+                                        c.setShowTrigger(v ?? false),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Add trigger price',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (c.showTrigger) ...[
+                          const SizedBox(height: 8),
+                          OrderTicketFieldRow(
+                            label: 'Trigger',
+                            compact: compact,
+                            child: OrderTicketPriceStepper(
+                              controller: c.trigger,
+                              onMinus: () => c.bump(c.trigger, -0.05),
+                              onPlus: () => c.bump(c.trigger, 0.05),
                               compact: compact,
                             ),
                           ),
                         ],
                       ],
-                    ),
+                      if (c.orderType == 'TRAIL') ...[
+                        const SizedBox(height: 8),
+                        OrderTicketFieldRow(
+                          label: 'Trail jump',
+                          compact: compact,
+                          child: OrderTicketPriceStepper(
+                            controller: c.trail,
+                            onMinus: () => c.bump(c.trail, -0.5),
+                            onPlus: () => c.bump(c.trail, 0.5),
+                            compact: compact,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (c.orderType == 'SUPER') ...[
-                    const SizedBox(height: 8),
-                    OrderTicketOrderCard(
-                      compact: compact,
-                      child: Column(
-                        children: [
-                          InkWell(
-                            onTap: c.toggleBookProfitsOpen,
-                            borderRadius: BorderRadius.circular(8),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'On Target: Book Profits',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
+                ),
+                if (c.orderType == 'SUPER') ...[
+                  const SizedBox(height: 8),
+                  OrderTicketOrderCard(
+                    compact: compact,
+                    child: Column(
+                      children: [
+                        InkWell(
+                          onTap: c.toggleBookProfitsOpen,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'On Target: Book Profits',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: ModuleColors.market
-                                          .withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      '100% × 1 Leg',
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: ModuleColors.market
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    '100% × 1 Leg',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: ModuleColors.market,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                ),
+                                Icon(
+                                  c.bookProfitsOpen
+                                      ? Icons.keyboard_arrow_up
+                                      : Icons.keyboard_arrow_down,
+                                  color: colors.textSecondary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (c.bookProfitsOpen) ...[
+                          const SizedBox(height: 12),
+                          Divider(height: 1, color: colors.divider),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Full Exit 100% at',
                                       style: Theme.of(context)
                                           .textTheme
-                                          .labelSmall
+                                          .bodyMedium
                                           ?.copyWith(
-                                            color: ModuleColors.market,
                                             fontWeight: FontWeight.w600,
                                           ),
                                     ),
-                                  ),
-                                  Icon(
-                                    c.bookProfitsOpen
-                                        ? Icons.keyboard_arrow_up
-                                        : Icons.keyboard_arrow_down,
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Qty ${c.qty.text}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: colors.textSecondary,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: 128,
+                                child: OrderTicketPriceStepper(
+                                  controller: c.target,
+                                  onMinus: () => c.bump(c.target, -0.05),
+                                  onPlus: () => c.bump(c.target, 0.05),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'More options to exit',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelMedium
+                                  ?.copyWith(
                                     color: colors.textSecondary,
                                   ),
-                                ],
-                              ),
                             ),
                           ),
-                          if (c.bookProfitsOpen) ...[
-                            const SizedBox(height: 12),
-                            Divider(height: 1, color: colors.divider),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Full Exit 100% at',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Qty ${c.qty.text}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: colors.textSecondary,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 128,
-                                  child: OrderTicketPriceStepper(
-                                    controller: c.target,
-                                    onMinus: () => c.bump(c.target, -0.05),
-                                    onPlus: () => c.bump(c.target, 0.05),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                'More options to exit',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelMedium
-                                    ?.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            const Wrap(
-                              spacing: 4,
-                              runSpacing: 4,
-                              children: [
-                                OrderTicketLegChip(label: '50% × 2'),
-                                OrderTicketLegChip(label: '33% × 3'),
-                                OrderTicketLegChip(label: '25% × 4'),
-                              ],
-                            ),
-                          ],
+                          const SizedBox(height: 6),
+                          const Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              OrderTicketLegChip(label: '50% × 2'),
+                              OrderTicketLegChip(label: '33% × 3'),
+                              OrderTicketLegChip(label: '25% × 4'),
+                            ],
+                          ),
                         ],
-                      ),
+                      ],
                     ),
-                  ],
-                  const SizedBox(height: 8),
+                  ),
                 ],
-              ),
+                const SizedBox(height: 8),
+              ],
             ),
           ),
           Container(
@@ -396,6 +433,18 @@ class PaperOrderTicketMobile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (c.isDerivativeSell) ...[
+                  OrderTicketDerivativeSellSummary(
+                    requiredMargin: c.requiredMargin,
+                    premiumCredit: c.premiumCredit,
+                    shortfall: c.shortfallFor(
+                      wallet == null ? null : double.tryParse(wallet!.available),
+                    ),
+                    fmt: fmt,
+                    compact: compact,
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 if (wallet != null) ...[
                   OrderTicketBalanceBar(
                     available: wallet!.available,
@@ -414,7 +463,13 @@ class PaperOrderTicketMobile extends StatelessWidget {
                   ),
                   onPressed: submitting || c.localSubmitting || sym.isEmpty
                       ? null
-                      : () => c.submit(context, symbol: symbol),
+                      : () => c.submit(
+                            context,
+                            symbol: symbol,
+                            availableBalance: wallet == null
+                                ? null
+                                : double.tryParse(wallet!.available),
+                          ),
                   child: Text(
                     submitting || c.localSubmitting
                         ? 'Submitting…'

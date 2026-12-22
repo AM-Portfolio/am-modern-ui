@@ -1,5 +1,7 @@
 import 'dart:html' as html;
 
+import 'auth_redirect.dart';
+
 const _qaTokenKey = 'am_qa_central_token';
 const _qaHandoffKey = 'am_qa_handoff_code';
 
@@ -14,26 +16,43 @@ void navigateToSameOrigin(
   String? accessToken,
   String? handoffCode,
 }) {
-  if (!path.startsWith('/qa/ui')) return;
+  if (!AuthRedirect.isPortalTarget(path) && !path.startsWith('/app')) return;
 
   final token = accessToken?.trim() ?? '';
   final handoff = handoffCode?.trim() ?? '';
-  if (token.isNotEmpty) {
-    try {
-      html.window.sessionStorage[_qaTokenKey] = token;
-    } catch (_) {}
-  }
-  if (handoff.isNotEmpty) {
-    try {
-      html.window.sessionStorage[_qaHandoffKey] = handoff;
-    } catch (_) {}
+  final target = Uri.tryParse(path);
+  final isQa =
+      target != null &&
+      (target.path == '/qa/ui' || target.path.startsWith('/qa/ui/'));
+
+  if (isQa) {
+    if (token.isNotEmpty) {
+      try {
+        html.window.sessionStorage[_qaTokenKey] = token;
+      } catch (_) {}
+    }
+    if (handoff.isNotEmpty) {
+      try {
+        html.window.sessionStorage[_qaHandoffKey] = handoff;
+      } catch (_) {}
+    }
   }
 
-  if (_qaPortalOrigin.isNotEmpty) {
-    // Local Flutter portal is rooted at /login (no /qa ingress prefix).
-    final target = Uri.tryParse(path);
+  if (target != null && target.hasScheme && AuthRedirect.isAllowedPortalOrigin(target)) {
     final qp = <String, String>{
-      if (target != null) ...target.queryParameters,
+      ...target.queryParameters,
+      if (handoff.isNotEmpty) 'handoff': handoff,
+    };
+    html.window.location.assign(
+      target.replace(queryParameters: qp.isEmpty ? null : qp).toString(),
+    );
+    return;
+  }
+
+  if (isQa && _qaPortalOrigin.isNotEmpty) {
+    // Local Flutter portal is rooted at /login (no /qa ingress prefix).
+    final qp = <String, String>{
+      ...target.queryParameters,
       'qa_sso': '1',
       if (handoff.isNotEmpty) 'handoff': handoff,
       // Cross-origin sessionStorage is unavailable; fall back to query JWT.
@@ -48,12 +67,14 @@ void navigateToSameOrigin(
   }
 
   final resolved = Uri.base.resolve(path);
-  final qp = Map<String, String>.from(resolved.queryParameters)
-    ..['qa_sso'] = '1';
+  final qp = Map<String, String>.from(resolved.queryParameters);
+  if (isQa) {
+    qp['qa_sso'] = '1';
+  }
   if (handoff.isNotEmpty) {
     qp['handoff'] = handoff;
   }
   html.window.location.assign(
-    resolved.replace(queryParameters: qp).toString(),
+    resolved.replace(queryParameters: qp.isEmpty ? null : qp).toString(),
   );
 }

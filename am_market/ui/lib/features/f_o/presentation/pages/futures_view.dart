@@ -11,7 +11,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class FuturesView extends ConsumerWidget {
-  const FuturesView({super.key});
+  const FuturesView({super.key, this.onFutureBuy, this.onFutureSell});
+
+  final ValueChanged<Map<String, dynamic>>? onFutureBuy;
+  final ValueChanged<Map<String, dynamic>>? onFutureSell;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -108,6 +111,8 @@ class FuturesView extends ConsumerWidget {
                           FuturesContractsTableWidget(
                             contracts: contracts,
                             activeSymbol: activeSymbol,
+                            onFutureBuy: onFutureBuy,
+                            onFutureSell: onFutureSell,
                           ),
                           const SizedBox(height: 16),
                           // The futures price chart is intentionally hidden:
@@ -151,6 +156,8 @@ class FuturesView extends ConsumerWidget {
                   FuturesContractsTableWidget(
                     contracts: contracts,
                     activeSymbol: activeSymbol,
+                    onFutureBuy: onFutureBuy,
+                    onFutureSell: onFutureSell,
                   ),
                   const SizedBox(height: 12),
                   const FuturesContractDetailsCard(

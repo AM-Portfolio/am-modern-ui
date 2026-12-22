@@ -304,6 +304,13 @@ class _JournalImportDialogState extends ConsumerState<JournalImportDialog>
     );
   }
 
+  ButtonStyle _secondaryButtonStyle(AppColorsTheme colors) =>
+      OutlinedButton.styleFrom(
+        foregroundColor: colors.textPrimary,
+        side: BorderSide(color: colors.border),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.button),
+      );
+
   Widget _buildBrowseTab(
     ThemeData theme,
     AppColorsTheme colors,

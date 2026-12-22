@@ -22,6 +22,67 @@ class AuthRedirect {
 
   static const _externalReturnKeys = {'return_to', 'ide_return'};
 
+  static const _allowedPortalPrefixesEnv = String.fromEnvironment(
+    'ALLOWED_PORTAL_PREFIXES',
+    defaultValue: '/qa/ui,/mkt-portal,/corp',
+  );
+
+  static const _allowedPortalOriginsEnv = String.fromEnvironment(
+    'ALLOWED_PORTAL_ORIGINS',
+    defaultValue: 'https://corp-dev.asrax.in,https://corp.asrax.in',
+  );
+
+  static List<String>? _runtimePortalPrefixes;
+  static Set<String>? _runtimePortalOrigins;
+
+  /// Configure allowed portal prefixes/origins at runtime (e.g. from /config.json).
+  static void configureRuntime({
+    List<String>? portalPrefixes,
+    List<String>? portalOrigins,
+  }) {
+    if (portalPrefixes != null) {
+      _runtimePortalPrefixes = portalPrefixes
+          .map((s) => s.trim().replaceAll(RegExp(r'/$'), ''))
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    if (portalOrigins != null) {
+      _runtimePortalOrigins = portalOrigins
+          .map((s) => s.trim().toLowerCase().replaceAll(RegExp(r'/$'), ''))
+          .where((s) => s.isNotEmpty)
+          .toSet();
+    }
+  }
+
+  static List<String> get _allowedPortalPrefixes =>
+      _runtimePortalPrefixes ??
+      _allowedPortalPrefixesEnv
+          .split(',')
+          .map((s) => s.trim().replaceAll(RegExp(r'/$'), ''))
+          .where((s) => s.isNotEmpty)
+          .toList();
+
+  static Set<String> get _allowedPortalOrigins =>
+      _runtimePortalOrigins ??
+      _allowedPortalOriginsEnv
+          .split(',')
+          .map((s) => s.trim().toLowerCase().replaceAll(RegExp(r'/$'), ''))
+          .where((s) => s.isNotEmpty)
+          .toSet();
+
+  static String _originOf(Uri uri) {
+    final portPart = uri.hasPort ? ':${uri.port}' : '';
+    return '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}$portPart';
+  }
+
+  static bool isAllowedPortalOrigin(Uri uri) =>
+      uri.hasScheme &&
+      (uri.scheme == 'https' || uri.scheme == 'http') &&
+      !uri.path.startsWith('/app') &&
+      (_allowedPortalOrigins.contains(_originOf(uri)) ||
+          (uri.scheme == 'https' &&
+              uri.host.toLowerCase().endsWith('.asrax.in')));
+
   /// Validates and normalizes a redirect target from the login `redirect` param.
   ///
   /// Unpacks nested `?` and `%3F` forms into a location go_router can match.
@@ -32,6 +93,9 @@ class AuthRedirect {
     if (candidate.startsWith('http://') || candidate.startsWith('https://')) {
       try {
         final uri = Uri.parse(candidate);
+        if (isAllowedPortalOrigin(uri)) {
+          return uri.toString();
+        }
         if (!_isAllowedTargetPath(uri.path)) return null;
         candidate = uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
       } catch (_) {
@@ -67,16 +131,29 @@ class AuthRedirect {
 
   /// QA portal is same-origin and explicitly allowlisted for the post-login
   /// handoff. Other non-app paths remain invalid redirect targets.
-  static bool isQaPortalTarget(String target) {
-    final path = Uri.tryParse(target)?.path;
-    return path != null && _isQaPortalPath(path);
+  static bool isPortalTarget(String target) {
+    final uri = Uri.tryParse(target);
+    if (uri == null) return false;
+    if (isAllowedPortalOrigin(uri)) return true;
+    return _isPortalPath(uri.path);
   }
 
   static bool _isAllowedTargetPath(String path) =>
-      path.startsWith('/app') || _isQaPortalPath(path);
+      path.startsWith('/app') ||
+      path == '/account' ||
+      path.startsWith('/account/') ||
+      path == '/profile' ||
+      path.startsWith('/profile/') ||
+      _isPortalPath(path);
 
-  static bool _isQaPortalPath(String path) =>
-      path == '/qa/ui' || path.startsWith('/qa/ui/');
+  static bool _isPortalPath(String path) {
+    for (final prefix in _allowedPortalPrefixes) {
+      if (path == prefix || path.startsWith('$prefix/')) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /// Login URL when bouncing an unauthenticated `/app…` request.
   ///
@@ -130,6 +207,15 @@ class AuthRedirect {
     }
 
     final base = Uri.parse(sanitized);
+    if (base.hasScheme && isAllowedPortalOrigin(base)) {
+      final merged = <String, String>{
+        ...base.queryParameters,
+        ...companions,
+      };
+      return base
+          .replace(queryParameters: merged.isEmpty ? null : merged)
+          .toString();
+    }
     if (!_isAllowedTargetPath(base.path)) {
       return _missingRedirectTarget(
         companions: companions,

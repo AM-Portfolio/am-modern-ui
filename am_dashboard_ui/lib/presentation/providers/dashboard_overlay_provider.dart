@@ -143,18 +143,54 @@ class DashboardOverlayNotifier extends Notifier<OverlayChartState> {
       final repo = await ref.read(dashboardRepositoryProvider.future);
       final client = await ref.read(portfolioApiClientProvider.future);
       final persona = holdingsPersonaParam(ref.read(familyPortfolioFilterProvider));
-      final history = await repo.getPortfolioHistory(
+      final singleId = (_preferredPortfolioId != null &&
+              _preferredPortfolioId!.isNotEmpty &&
+              _preferredPortfolioId != 'all')
+          ? _preferredPortfolioId
+          : null;
+      final historyFuture = repo.getPortfolioHistory(
         client,
         timeFrame: timeFrame,
-        portfolioId: _preferredPortfolioId,
+        portfolioId: singleId,
         persona: persona,
       );
+      // When a specific portfolio is selected, fetch All Portfolios in parallel so
+      // `Overall` stays the true aggregate rather than duplicating the single book.
+      final PortfolioOverlayHistory? overallHistory;
+      final PortfolioOverlayHistory history;
+      if (singleId != null) {
+        final overallFuture = repo
+            .getPortfolioHistory(
+              client,
+              timeFrame: timeFrame,
+              portfolioId: null,
+              persona: persona,
+            )
+            .then<PortfolioOverlayHistory?>((v) => v)
+            .catchError((_) => null);
+        final results = await Future.wait<dynamic>([historyFuture, overallFuture]);
+        history = results[0] as PortfolioOverlayHistory;
+        overallHistory = results[1] as PortfolioOverlayHistory?;
+      } else {
+        history = await historyFuture;
+        overallHistory = null;
+      }
       if (gen != _generation) return;
 
-      var availableIds = history.portfolios.map((p) => p.id).toList();
+      final mergedPortfolios = <OverlayPortfolioRef>[
+        ...history.portfolios,
+        if (overallHistory != null)
+          for (final p in overallHistory.portfolios)
+            if (!history.portfolios.any((h) => h.id == p.id)) p,
+      ];
+      var availableIds = mergedPortfolios.map((p) => p.id).toList();
 
       final portfolioSeries = <String, OverlaySeries>{};
-      final overallRaw = history.aggregate
+      final overallSource =
+          (overallHistory != null && overallHistory.aggregate.isNotEmpty)
+              ? overallHistory.aggregate
+              : history.aggregate;
+      final overallRaw = overallSource
           .where((p) => p.value.isFinite && p.value > 0)
           .toList();
       final overallPct = toPercentPoints(overallRaw);
@@ -166,8 +202,10 @@ class DashboardOverlayNotifier extends Notifier<OverlayChartState> {
           rawPoints: overallRaw,
         );
       }
-      for (final ref in history.portfolios) {
-        final raw = history.byPortfolioId[ref.id] ?? const <OverlayPoint>[];
+      for (final ref in mergedPortfolios) {
+        final raw = history.byPortfolioId[ref.id] ??
+            overallHistory?.byPortfolioId[ref.id] ??
+            const <OverlayPoint>[];
         final rawFinite = raw
             .where((p) => p.value.isFinite && p.value > 0)
             .toList();
@@ -211,9 +249,9 @@ class DashboardOverlayNotifier extends Notifier<OverlayChartState> {
         ..removeWhere((id, _) => !OverlayChartIds.needsIndexFetch(id));
 
       final availableRefs = [
-        ...history.portfolios,
+        ...mergedPortfolios,
         for (final id in availableIds)
-          if (!history.portfolios.any((p) => p.id == id))
+          if (!mergedPortfolios.any((p) => p.id == id))
             OverlayPortfolioRef(
               id: id,
               label: portfolioSeries[id]?.label ?? id,

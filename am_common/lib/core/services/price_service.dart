@@ -3,21 +3,20 @@ import 'dart:convert';
 import 'package:get_it/get_it.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:stomp_dart_client/stomp_frame.dart';
-import 'package:am_common/core/models/equity_price_mapper.dart';
-import 'package:am_common/core/models/price_update_model.dart';
 import 'package:am_common/core/debug/agent_debug_log.dart';
 import 'package:am_common/am_common.dart';
-import 'package:am_library/core/network/websocket/am_stomp_client.dart';
 
 /// A normalized live-market interest owned by one UI surface.
 class MarketStreamInstrument {
   const MarketStreamInstrument({
     required this.symbol,
     required this.isIndexSymbol,
+    this.isDerivative = false,
   });
 
   final String symbol;
   final bool isIndexSymbol;
+  final bool isDerivative;
 }
 
 /// Real-time prices via am-gateway STOMP only:
@@ -96,11 +95,13 @@ class PriceService {
     _gatewayConnectDebounce?.cancel();
     _gatewayConnectDebounce = null;
     _pendingGatewaySymbols.clear();
+    _sendDerivativeUnsubscribe(
+        _upstreamSymbols.where(_isDerivativeKey).toList());
     _upstreamSymbols.clear();
 
     final client = _stompClient;
     for (final symbol in _subscribedSymbols) {
-      client?.unsubscribe(stockTopicDestination(symbol));
+      client?.unsubscribe(_topicDestination(symbol));
     }
     AppLogger.info(
       'PriceService: streaming paused (${_subscribedSymbols.length} symbols retained)',
@@ -222,6 +223,7 @@ class PriceService {
       next[symbol] = MarketStreamInstrument(
         symbol: symbol,
         isIndexSymbol: instrument.isIndexSymbol,
+        isDerivative: instrument.isDerivative,
       );
     }
 
@@ -237,19 +239,22 @@ class PriceService {
     final added = current.difference(previous).toSet();
     for (final symbol in previous.intersection(current)) {
       if (_activeInstruments[symbol]?.isIndexSymbol !=
-          effective[symbol]?.isIndexSymbol) {
+              effective[symbol]?.isIndexSymbol ||
+          _activeInstruments[symbol]?.isDerivative !=
+              effective[symbol]?.isDerivative) {
         removed.add(symbol);
         added.add(symbol);
       }
     }
 
     for (final symbol in removed) {
-      _stompClient?.unsubscribe(stockTopicDestination(symbol));
+      _stompClient?.unsubscribe(_topicDestination(symbol));
       _upstreamSymbols.remove(symbol);
       _pendingGatewaySymbols.remove(symbol);
       _activeInstruments.remove(symbol);
       _topicSubscribeSentAt.remove(symbol.toUpperCase());
     }
+    _sendDerivativeUnsubscribe(removed.where(_isDerivativeKey).toList());
 
     _subscribedSymbols
       ..clear()
@@ -264,7 +269,8 @@ class PriceService {
     _stompSubscribe(addedInstruments.map((e) => e.symbol).toList());
     for (final group in <bool>[true, false]) {
       final batch = addedInstruments
-          .where((instrument) => instrument.isIndexSymbol == group)
+          .where((instrument) =>
+              !instrument.isDerivative && instrument.isIndexSymbol == group)
           .map((instrument) => instrument.symbol)
           .toList();
       if (batch.isNotEmpty) {
@@ -275,6 +281,18 @@ class PriceService {
           mockMode: false,
         );
       }
+    }
+    final derivativeKeys = addedInstruments
+        .where((instrument) => instrument.isDerivative)
+        .map((instrument) => instrument.symbol)
+        .toList();
+    if (derivativeKeys.isNotEmpty) {
+      _queueGatewayConnect(
+        derivativeKeys,
+        provider: defaultUpstreamProvider,
+        isIndexSymbol: false,
+        mockMode: false,
+      );
     }
   }
 
@@ -314,7 +332,8 @@ class PriceService {
         forceResubscribe: true);
     for (final group in <bool>[true, false]) {
       final batch = instruments
-          .where((instrument) => instrument.isIndexSymbol == group)
+          .where((instrument) =>
+              !instrument.isDerivative && instrument.isIndexSymbol == group)
           .map((instrument) => instrument.symbol)
           .toList();
       if (batch.isEmpty) continue;
@@ -326,13 +345,26 @@ class PriceService {
         force: true,
       );
     }
+    final derivativeBatch = instruments
+        .where((instrument) => instrument.isDerivative)
+        .map((instrument) => instrument.symbol)
+        .toList();
+    if (derivativeBatch.isNotEmpty) {
+      _queueGatewayConnect(
+        derivativeBatch,
+        provider: defaultUpstreamProvider,
+        isIndexSymbol: false,
+        mockMode: false,
+        force: true,
+      );
+    }
   }
 
   Future<void> unsubscribe(List<String> symbols) async {
     final client = _stompClient;
     for (final symbol in symbols) {
       if (_subscribedSymbols.remove(symbol)) {
-        client?.unsubscribe(stockTopicDestination(symbol));
+        client?.unsubscribe(_topicDestination(symbol));
       }
       _upstreamSymbols.remove(symbol);
       _pendingGatewaySymbols.remove(symbol);
@@ -352,6 +384,7 @@ class PriceService {
         _pendingGatewaySymbols[symbol] = MarketStreamInstrument(
           symbol: symbol,
           isIndexSymbol: isIndexSymbol,
+          isDerivative: _isDerivativeKey(symbol),
         );
       }
     }
@@ -376,7 +409,8 @@ class PriceService {
 
     for (final group in <bool>[true, false]) {
       final batch = pending
-          .where((instrument) => instrument.isIndexSymbol == group)
+          .where((instrument) =>
+              !instrument.isDerivative && instrument.isIndexSymbol == group)
           .map((instrument) => instrument.symbol)
           .toList();
       if (batch.isEmpty) continue;
@@ -387,6 +421,19 @@ class PriceService {
         mockMode: mockMode,
       );
       _upstreamSymbols.addAll(batch);
+    }
+    final derivativeBatch = pending
+        .where((instrument) => instrument.isDerivative)
+        .map((instrument) => instrument.symbol)
+        .toList();
+    if (derivativeBatch.isNotEmpty) {
+      _gatewayConnect(
+        derivativeBatch,
+        provider: provider,
+        isIndexSymbol: false,
+        mockMode: mockMode,
+      );
+      _upstreamSymbols.addAll(derivativeBatch);
     }
   }
 
@@ -452,7 +499,7 @@ class PriceService {
 
     for (final symbol in symbols) {
       _topicSubscribeSentAt[symbol.toUpperCase()] = DateTime.now().toUtc();
-      client.subscribe(stockTopicDestination(symbol),
+      client.subscribe(_topicDestination(symbol),
           forceResubscribe: forceResubscribe);
     }
   }
@@ -474,20 +521,31 @@ class PriceService {
     );
 
     for (final symbol in _subscribedSymbols) {
-      client.subscribe(stockTopicDestination(symbol), forceResubscribe: true);
+      client.subscribe(_topicDestination(symbol), forceResubscribe: true);
     }
 
     if (_upstreamSymbols.isNotEmpty) {
       for (final group in <bool>[true, false]) {
         final batch = _upstreamSymbols
-            .where(
-                (symbol) => _activeInstruments[symbol]?.isIndexSymbol == group)
+            .where((symbol) =>
+                !_isDerivativeKey(symbol) &&
+                _activeInstruments[symbol]?.isIndexSymbol == group)
             .toList();
         if (batch.isEmpty) continue;
         _queueGatewayConnect(
           batch,
           provider: defaultUpstreamProvider,
           isIndexSymbol: group,
+          mockMode: false,
+          force: true,
+        );
+      }
+      final derivativeBatch = _upstreamSymbols.where(_isDerivativeKey).toList();
+      if (derivativeBatch.isNotEmpty) {
+        _queueGatewayConnect(
+          derivativeBatch,
+          provider: defaultUpstreamProvider,
+          isIndexSymbol: false,
           mockMode: false,
           force: true,
         );
@@ -501,7 +559,10 @@ class PriceService {
 
     try {
       final json = jsonDecode(body) as Map<String, dynamic>;
-      final symbol = json['symbol']?.toString().trim();
+      final symbol = (json['instrumentKey'] ?? json['symbol'])
+          ?.toString()
+          .trim()
+          .toUpperCase();
       if (symbol == null || symbol.isEmpty) return;
 
       final sentAt = _topicSubscribeSentAt.remove(symbol.toUpperCase());
@@ -515,17 +576,22 @@ class PriceService {
       }
 
       final destination = frame.headers['destination'];
-      if (destination != null && destination.startsWith('/topic/stock/')) {
-        final topicSymbol =
-            destination.substring('/topic/stock/'.length).trim();
-        if (topicSymbol != symbol) {
+      if (destination != null) {
+        final topicSymbol = destination.startsWith('/topic/fno/')
+            ? destination.substring('/topic/fno/'.length).trim()
+            : destination.startsWith('/topic/stock/')
+                ? destination.substring('/topic/stock/'.length).trim()
+                : null;
+        if (topicSymbol != null && topicSymbol != symbol) {
           AppLogger.warning(
             'PriceService: topic/payload symbol mismatch: topic=$topicSymbol payload=$symbol',
           );
         }
       }
 
-      final quoteTime = _parseQuoteTime(json['time'] ?? json['timestamp']);
+      final quoteTime = _parseQuoteTime(
+        json['quoteTimestamp'] ?? json['time'] ?? json['timestamp'],
+      );
       final previousTime = _lastQuoteTimes[symbol];
       if (quoteTime != null &&
           previousTime != null &&
@@ -559,9 +625,34 @@ class PriceService {
     }
   }
 
+  String _topicDestination(String symbol) => _isDerivativeKey(symbol)
+      ? '/topic/fno/$symbol'
+      : stockTopicDestination(symbol);
+
+  bool _isDerivativeKey(String symbol) => symbol.toUpperCase().contains('_FO|');
+
+  void _sendDerivativeUnsubscribe(List<String> keys) {
+    if (keys.isEmpty) return;
+    final client = _stompClient;
+    if (client == null || !client.isConnected) return;
+    client.send(
+      destination: '/app/market/subscribe',
+      headers: {'content-type': 'application/json'},
+      body: jsonEncode({
+        'action': 'UNSUBSCRIBE',
+        'instrumentKeys': keys,
+        'timeFrame': '1D',
+        'stream': true,
+        'expandIndices': false,
+        'isIndexSymbol': false,
+      }),
+    );
+  }
+
   void _applyQuote(String symbol, QuoteChange quote) {
-    _priceCache[symbol] = quote;
-    _updatesSubject.add(MarketDataUpdate(quotes: {symbol: quote}));
+    final normalized = symbol.trim().toUpperCase();
+    _priceCache[normalized] = quote;
+    _updatesSubject.add(MarketDataUpdate(quotes: {normalized: quote}));
     _pricesSubject.add(Map.from(_priceCache));
   }
 
@@ -588,7 +679,7 @@ class PriceService {
 
     final client = _stompClient;
     for (final symbol in _subscribedSymbols.toList()) {
-      client?.unsubscribe(stockTopicDestination(symbol));
+      client?.unsubscribe(_topicDestination(symbol));
     }
     _subscribedSymbols.clear();
 

@@ -66,11 +66,13 @@ class PaperOmsDataSource {
     String? entryType,
     String productMode = 'Investing',
     bool amo = false,
+    PaperOrderContract? contract,
   }) {
+    final contractFields = contract?.toOrderFields();
     final body = <String, dynamic>{
       'walletId': walletId,
       'venue': 'PAPER',
-      'instrumentType': 'EQUITY',
+      'instrumentType': contractFields?['instrumentType'] ?? 'EQUITY',
       'symbol': symbol.trim().toUpperCase(),
       'side': side,
       'orderType': orderType,
@@ -78,6 +80,10 @@ class PaperOmsDataSource {
       'productMode': productMode,
       'amo': amo,
     };
+    if (contractFields?['option'] != null)
+      body['option'] = contractFields!['option'];
+    if (contractFields?['future'] != null)
+      body['future'] = contractFields!['future'];
     if (limitPrice != null && limitPrice.isNotEmpty)
       body['limitPrice'] = limitPrice;
     if (triggerPrice != null && triggerPrice.isNotEmpty) {

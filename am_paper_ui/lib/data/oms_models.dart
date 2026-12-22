@@ -3,6 +3,76 @@ dynamic _envelope(dynamic raw) {
   return raw;
 }
 
+/// Optional derivative identity carried alongside the stable OMS order fields.
+/// Keeping it nullable preserves the existing equity order contract.
+class PaperOrderContract {
+  const PaperOrderContract.option({
+    this.instrumentKey,
+    this.initialPrice = 0,
+    this.initialChange = 0,
+    this.initialChangePercent = 0,
+    this.underlyingLtp = 0,
+    required this.underlying,
+    required this.expiry,
+    required this.strike,
+    required this.optionType,
+    this.lotSize = 1,
+  })  : instrumentType = 'OPTION',
+        future = null;
+
+  const PaperOrderContract.future({
+    this.instrumentKey,
+    this.initialPrice = 0,
+    this.underlyingLtp = 0,
+    required this.underlying,
+    required this.expiry,
+    this.lotSize = 1,
+  })  : instrumentType = 'FUTURE',
+        initialChange = 0,
+        initialChangePercent = 0,
+        optionType = null,
+        strike = null,
+        future = true;
+
+  final String instrumentType;
+  final String? instrumentKey;
+  final double initialPrice;
+  final double initialChange;
+  final double initialChangePercent;
+  final double underlyingLtp;
+  final String underlying;
+  final String expiry;
+  final String? strike;
+  final String? optionType;
+  final int lotSize;
+  final bool? future;
+
+  Map<String, dynamic> toOrderFields() {
+    if (instrumentType == 'OPTION') {
+      return {
+        'instrumentType': 'OPTION',
+        'option': {
+          'instrumentKey': instrumentKey,
+          'underlying': underlying,
+          'expiry': expiry,
+          'strike': strike,
+          'optionType': optionType,
+          'lotSize': lotSize,
+        },
+      };
+    }
+    return {
+      'instrumentType': 'FUTURE',
+      'future': {
+        'instrumentKey': instrumentKey,
+        'underlying': underlying,
+        'expiry': expiry,
+        'lotSize': lotSize,
+      },
+    };
+  }
+}
+
 class OmsWallet {
   const OmsWallet({
     required this.walletId,
@@ -68,6 +138,9 @@ class OmsOrder {
     this.reserved,
     this.createdAt,
     this.updatedAt,
+    this.instrumentType,
+    this.option,
+    this.future,
   });
 
   factory OmsOrder.fromJson(Map<String, dynamic> json) {
@@ -92,6 +165,13 @@ class OmsOrder {
       reserved: snap is Map ? '${snap['reserved'] ?? ''}' : null,
       createdAt: parseOmsDateTime(json['createdAt'] ?? json['created_at']),
       updatedAt: parseOmsDateTime(json['updatedAt'] ?? json['updated_at']),
+      instrumentType: json['instrumentType'] as String?,
+      option: json['option'] is Map
+          ? Map<String, dynamic>.from(json['option'] as Map)
+          : null,
+      future: json['future'] is Map
+          ? Map<String, dynamic>.from(json['future'] as Map)
+          : null,
     );
   }
 
@@ -117,6 +197,9 @@ class OmsOrder {
   final String? reserved;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final String? instrumentType;
+  final Map<String, dynamic>? option;
+  final Map<String, dynamic>? future;
 
   bool get isFilled => status == 'FILLED';
   bool get isRejected => status == 'REJECTED';
@@ -190,17 +273,30 @@ class OmsPosition {
     required this.walletId,
     required this.symbol,
     required this.qty,
+    this.instrumentType,
+    this.option,
+    this.future,
   });
 
   factory OmsPosition.fromJson(Map<String, dynamic> json) => OmsPosition(
         walletId: json['walletId'] as String? ?? '',
         symbol: json['symbol'] as String? ?? '',
         qty: '${json['qty'] ?? '0'}',
+        instrumentType: json['instrumentType'] as String?,
+        option: json['option'] is Map
+            ? Map<String, dynamic>.from(json['option'] as Map)
+            : null,
+        future: json['future'] is Map
+            ? Map<String, dynamic>.from(json['future'] as Map)
+            : null,
       );
 
   final String walletId;
   final String symbol;
   final String qty;
+  final String? instrumentType;
+  final Map<String, dynamic>? option;
+  final Map<String, dynamic>? future;
 
   static List<OmsPosition> listFromEnvelope(dynamic raw) {
     final data = _envelope(raw);
@@ -265,6 +361,10 @@ String omsRejectMessage(String? code) {
       return 'This product mode is not supported for paper.';
     case 'OPTIONS_NOT_ENABLED':
       return 'Options are not enabled yet.';
+    case 'OPTION_CONTRACT_REQUIRED':
+      return 'Select a valid option contract before placing the order.';
+    case 'FUTURE_CONTRACT_REQUIRED':
+      return 'Select a valid futures contract before placing the order.';
     case 'LIVE_NOT_ENABLED':
       return 'Live broker orders are not enabled.';
     case 'VALIDATION':

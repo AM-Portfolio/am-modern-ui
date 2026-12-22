@@ -192,16 +192,15 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isDesktop = constraints.maxWidth > 900;
-              final contentWidth = isDesktop ? 800.0 : constraints.maxWidth;
 
-              return Center(
-                child: SizedBox(
-                  width: contentWidth,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                      vertical: AppSpacing.lg,
-                    ),
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.lg,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 800),
                     child: Column(
                       children: [
                         // Profile Header
@@ -784,6 +783,15 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
                   },
             ),
           ],
+        ),
+
+        const SizedBox(height: AppSpacing.xl),
+        _buildSectionHeader(context, 'Developer', isDark),
+        const SizedBox(height: AppSpacing.md),
+        _buildGlassSection(
+          context,
+          isDark,
+          children: [DeveloperConnectSection(mcpUrl: EnvDomains.mcpUrl)],
         ),
 
         // Preferences: available across mobile web, mobile native, and desktop.

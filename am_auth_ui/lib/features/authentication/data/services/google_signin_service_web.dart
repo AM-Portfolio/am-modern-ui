@@ -119,6 +119,15 @@ class GoogleSignInService {
             
             // If it's a Map, extract the id_token
             if (data is Map) {
+              if (data['type'] == 'google-signin-error' &&
+                  _signInCompleter != null &&
+                  !_signInCompleter!.isCompleted) {
+                _signInCompleter!.completeError(
+                  AuthException('Google Sign-In failed: ${data['error']}'),
+                );
+                subscription.cancel();
+                return;
+              }
               if (data['type'] == 'google-signin-success') {
                 idToken = data['id_token']?.toString();
                 CommonLogger.info('🔵 Extracted ID token from message');

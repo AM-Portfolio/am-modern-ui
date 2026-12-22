@@ -32,6 +32,7 @@ class StompError extends StompConnectionState {
 /// with the authentication state.
 class StompConnectionCubit extends Cubit<StompConnectionState> {
   final AmStompClient _stompClient;
+  final Future<bool> Function()? _refreshAuthToken;
   StreamSubscription? _stompStatusSubscription;
   StreamSubscription? _tokenSubscription;
   Timer? _reconnectTimer;
@@ -42,7 +43,9 @@ class StompConnectionCubit extends Cubit<StompConnectionState> {
 
   StompConnectionCubit({
     required AmStompClient stompClient,
+    Future<bool> Function()? refreshAuthToken,
   })  : _stompClient = stompClient,
+        _refreshAuthToken = refreshAuthToken,
         super(StompInitial()) {
     // Listen to internal STOMP status changes to update UI state
     _stompStatusSubscription =
@@ -104,6 +107,24 @@ class StompConnectionCubit extends Cubit<StompConnectionState> {
     emit(const StompError(
         'STOMP authentication failed; waiting for token refresh'));
     _stompClient.disconnect();
+    unawaited(_refreshAndReconnect());
+  }
+
+  Future<void> _refreshAndReconnect() async {
+    final refresh = _refreshAuthToken;
+    final userId = _currentUserId;
+    if (refresh == null || userId == null) return;
+
+    final refreshed = await refresh();
+    if (!refreshed || isClosed || _currentUserId != userId) return;
+
+    final token = await SecureStorageService().getAccessToken();
+    if (token == null || token.isEmpty || isClosed || _currentUserId != userId) {
+      return;
+    }
+
+    _authenticationFailed = false;
+    updateToken(token, userId: userId);
   }
 
   void _handleStompStatusChange(StompStatus status) {

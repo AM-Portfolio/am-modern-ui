@@ -53,8 +53,10 @@ class PaperOrderTicketWeb extends StatelessWidget {
     return Material(
       color: colors.scaffoldBackground,
       child: Column(
+        mainAxisSize: floating ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Expanded(
+          Flexible(
+            fit: floating ? FlexFit.loose : FlexFit.tight,
             child: SingleChildScrollView(
               padding: pad,
               child: Column(
@@ -63,7 +65,10 @@ class PaperOrderTicketWeb extends StatelessWidget {
                   OrderTicketHeaderBlock(
                     title: sym.isEmpty
                         ? 'Select a stock'
-                        : (c.displayName.isNotEmpty ? c.displayName : sym),
+                        : (c.isDerivative
+                            ? c.ticketDisplayName
+                            : (c.displayName.isNotEmpty ? c.displayName : sym)),
+                    subtitle: c.underlyingSpotLabel,
                     loading: c.quoteLoading,
                     ltp: ltp,
                     change: change,
@@ -71,6 +76,7 @@ class PaperOrderTicketWeb extends StatelessWidget {
                     priceColor: priceColor,
                     fmt: fmt,
                     isBuy: isBuy,
+                    instrumentSide: c.isDerivative ? null : c.optionSideLabel,
                     compact: compact,
                     exchange: c.exchange,
                     onExchangeChanged:
@@ -158,7 +164,7 @@ class PaperOrderTicketWeb extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         OrderTicketFieldRow(
-                          label: 'Shares',
+                          label: c.isDerivative ? 'Lots' : 'Shares',
                           compact: compact,
                           child: OrderTicketPriceStepper(
                             controller: c.qty,
@@ -168,6 +174,19 @@ class PaperOrderTicketWeb extends StatelessWidget {
                             compact: compact,
                           ),
                         ),
+                        if (c.isDerivative) ...[
+                          const SizedBox(height: 7),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '${c.lotCount} lot${c.lotCount == 1 ? '' : 's'}: LTP ₹${fmt.format(ltp)} × ${c.contractLotSize} units = ₹${fmt.format(c.estimatedPremium)}',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: colors.textSecondary),
+                            ),
+                          ),
+                        ],
                         if (c.orderType == 'LIMIT' ||
                             (c.orderType == 'SUPER' && c.useLimit)) ...[
                           const SizedBox(height: 14),
@@ -190,6 +209,23 @@ class PaperOrderTicketWeb extends StatelessWidget {
                                       compact: compact,
                                     )
                                   : null,
+                            )
+                          else if (c.isDerivative)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'Limit Price',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 7),
+                                OrderTicketFullWidthPriceField(
+                                  controller: c.limit,
+                                ),
+                              ],
                             )
                           else
                             OrderTicketFieldRow(
@@ -447,6 +483,17 @@ class PaperOrderTicketWeb extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (c.isDerivativeSell) ...[
+                  OrderTicketDerivativeSellSummary(
+                    requiredMargin: c.requiredMargin,
+                    premiumCredit: c.premiumCredit,
+                    shortfall: c.shortfallFor(
+                      wallet == null ? null : double.tryParse(wallet!.available),
+                    ),
+                    fmt: fmt,
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (wallet != null) ...[
                   OrderTicketBalanceBar(
                     available: wallet!.available,
@@ -465,7 +512,13 @@ class PaperOrderTicketWeb extends StatelessWidget {
                   ),
                   onPressed: submitting || c.localSubmitting || sym.isEmpty
                       ? null
-                      : () => c.submit(context, symbol: symbol),
+                      : () => c.submit(
+                            context,
+                            symbol: symbol,
+                            availableBalance: wallet == null
+                                ? null
+                                : double.tryParse(wallet!.available),
+                          ),
                   child: Text(
                     submitting || c.localSubmitting
                         ? 'Submitting…'

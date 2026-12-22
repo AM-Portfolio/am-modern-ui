@@ -22,6 +22,16 @@ class ApiClient {
         category = category ?? 'API',
         _client = client ?? platform_http.createPlatformHttpClient();
 
+  /// Auth package can register its refresh flow without making this shared
+  /// networking package depend on the auth UI package.
+  static Future<bool> Function()? _refreshAuthToken;
+
+  static void configureAuthTokenRefresh(
+    Future<bool> Function() refreshAuthToken,
+  ) {
+    _refreshAuthToken = refreshAuthToken;
+  }
+
   static String _resolveBaseUrl(String? baseUrl) {
     if (baseUrl != null && baseUrl.isNotEmpty) return baseUrl;
     if (kIsWeb) {
@@ -61,7 +71,7 @@ class ApiClient {
     final secureStorage = SecureStorageService();
     final token = await secureStorage.getAccessToken();
     AppLogger.debug(
-      '🔐 Auth Token Check: "${token ?? 'null'}"',
+      '🔐 Auth token present: ${token != null}',
       tag: 'ApiClient',
     );
     return token;
@@ -81,7 +91,18 @@ class ApiClient {
     Map<String, String>? additionalHeaders,
     bool requireAuth = true,
   }) async {
-    final token = requireAuth ? await _getAuthToken() : null;
+    var token = requireAuth ? await _getAuthToken() : null;
+    // An expired JWT is intentionally returned as null by getAccessToken().
+    // Detect that case and refresh before sending the request, so authenticated
+    // calls never go out without Authorization and fail immediately with 401.
+    if (requireAuth && (token == null || token.isEmpty)) {
+      final storage = SecureStorageService();
+      final storedToken = await storage.getAccessToken(checkExpiry: false);
+      if (storedToken == null || _shouldAttachBearer(storedToken)) {
+        final refreshed = await _refreshAuthToken?.call() ?? false;
+        if (refreshed) token = await _getAuthToken();
+      }
+    }
     final attach =
         token != null && token.isNotEmpty && _shouldAttachBearer(token);
 
@@ -198,6 +219,14 @@ class ApiClient {
               .toString();
           if (errorData['detail'] is Map) {
             message = errorData['detail'].toString();
+          }
+          // A validation list repeats what was sent (`input`); keep only why.
+          final detail = errorData['detail'];
+          if (detail is List) {
+            message = detail
+                .whereType<Map>()
+                .map((e) => '${(e['loc'] as List?)?.join('.') ?? '?'}: ${e['msg'] ?? 'invalid'}')
+                .join('; ');
           }
           // Surface field-level validation (e.g. createdBy @NotBlank) in the UI.
           final errors = errorData['errors'];

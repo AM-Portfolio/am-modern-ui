@@ -2,6 +2,7 @@ import 'package:am_dashboard_ui/domain/models/activity_item.dart';
 import 'package:am_dashboard_ui/domain/models/recent_activity_response.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/shared/widgets/activity_status_filter.dart';
+import 'package:am_dashboard_ui/presentation/shared/widgets/recent_activity_formatters.dart';
 import 'package:am_dashboard_ui/presentation/shared/widgets/recent_activity_mobile_section.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +48,11 @@ class _DashboardRecentActivitySectionState
   String _sortBy = 'TIMESTAMP';
   int _sortColumnIndex = 2;
   SortDirection _sortDirection = SortDirection.descending;
+  ActivityStatusFilter _statusFilter = ActivityStatusFilter.all;
+
+  String? get _status => _statusFilter == ActivityStatusFilter.all
+      ? null
+      : _statusFilter.name.toUpperCase();
 
   @override
   Widget build(BuildContext context) {
@@ -56,12 +62,18 @@ class _DashboardRecentActivitySectionState
         page: _page,
         size: _pageSize,
         sortBy: _sortBy,
+        status: _status,
       ),
     );
 
     return activityAsync.when(
       data: (response) => DashboardRecentActivityWidget(
         response: response,
+        statusFilter: _statusFilter,
+        onStatusFilterChanged: (filter) => setState(() {
+          _statusFilter = filter;
+          _page = 0;
+        }),
         pageSize: _pageSize,
         sortColumnIndex: _sortColumnIndex,
         sortDirection: _sortDirection,
@@ -85,7 +97,8 @@ class _DashboardRecentActivitySectionState
         onJumpToLatest: () {
           // Newest rows: page 0 for TIMESTAMP desc; last page when ascending.
           final lastPage = (response.totalPages - 1).clamp(0, 1 << 30);
-          final target = _sortBy == 'TIMESTAMP' &&
+          final target =
+              _sortBy == 'TIMESTAMP' &&
                   _sortDirection == SortDirection.ascending
               ? lastPage
               : 0;
@@ -106,6 +119,7 @@ class _DashboardRecentActivitySectionState
               page: _page,
               size: _pageSize,
               sortBy: _sortBy,
+              status: _status,
             ),
           ),
         ),
@@ -127,6 +141,8 @@ class DashboardRecentActivityWidget extends StatefulWidget {
     this.onSort,
     this.onViewAll,
     this.onJumpToLatest,
+    this.statusFilter,
+    this.onStatusFilterChanged,
   });
 
   final RecentActivityResponse response;
@@ -138,6 +154,8 @@ class DashboardRecentActivityWidget extends StatefulWidget {
   final void Function(int columnIndex, SortDirection direction)? onSort;
   final VoidCallback? onViewAll;
   final VoidCallback? onJumpToLatest;
+  final ActivityStatusFilter? statusFilter;
+  final ValueChanged<ActivityStatusFilter>? onStatusFilterChanged;
 
   @override
   State<DashboardRecentActivityWidget> createState() =>
@@ -147,6 +165,16 @@ class DashboardRecentActivityWidget extends StatefulWidget {
 class _DashboardRecentActivityWidgetState
     extends State<DashboardRecentActivityWidget> {
   ActivityStatusFilter _filter = ActivityStatusFilter.all;
+  ActivityStatusFilter get _activeFilter => widget.statusFilter ?? _filter;
+
+  void _selectFilter(ActivityStatusFilter filter) {
+    if (widget.onStatusFilterChanged != null) {
+      widget.onStatusFilterChanged!(filter);
+    } else {
+      setState(() => _filter = filter);
+    }
+  }
+
   final ScrollController _tableScroll = ScrollController();
 
   @override
@@ -155,8 +183,9 @@ class _DashboardRecentActivityWidgetState
     super.dispose();
   }
 
-  List<ActivityItem> get _filtered =>
-      filterActivitiesByStatus(widget.response.items, _filter);
+  List<ActivityItem> get _filtered => widget.statusFilter != null
+      ? widget.response.items
+      : filterActivitiesByStatus(widget.response.items, _filter);
 
   static bool _isMobile(BuildContext context) =>
       MediaQuery.sizeOf(context).width < 600;
@@ -193,8 +222,8 @@ class _DashboardRecentActivityWidgetState
         pageSize: widget.pageSize,
         currentPage: widget.response.page,
         totalPages: widget.response.totalPages,
-        statusFilter: _filter,
-        onStatusFilterChanged: (f) => setState(() => _filter = f),
+        statusFilter: _activeFilter,
+        onStatusFilterChanged: _selectFilter,
         onViewAll: widget.onViewAll,
         onPageChanged: widget.onPageChanged,
       );
@@ -217,17 +246,17 @@ class _DashboardRecentActivityWidgetState
         for (final (value, label) in chips)
           FilterChip(
             label: Text(label, style: context.text.caption()),
-            selected: _filter == value,
-            onSelected: (_) => setState(() => _filter = value),
+            selected: _activeFilter == value,
+            onSelected: (_) => _selectFilter(value),
             selectedColor: ModuleColors.dashboard.withValues(alpha: 0.25),
             checkmarkColor: ModuleColors.dashboard,
             labelStyle: context.text.caption().copyWith(
-                  color: _filter == value
-                      ? ModuleColors.dashboard
-                      : context.colors.textSecondary,
-                ),
+              color: _activeFilter == value
+                  ? ModuleColors.dashboard
+                  : context.colors.textSecondary,
+            ),
             side: BorderSide(
-              color: _filter == value
+              color: _activeFilter == value
                   ? ModuleColors.dashboard.withValues(alpha: 0.5)
                   : context.colors.border,
             ),
@@ -245,12 +274,13 @@ class _DashboardRecentActivityWidgetState
     final currencyFormat = NumberFormat.currency(symbol: '₹', decimalDigits: 2);
     final dateFormat = DateFormat('MMM d, yyyy');
     final headerStyle = context.text.caption().copyWith(
-          color: onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-        );
+      color: onSurfaceVariant,
+      fontWeight: FontWeight.w600,
+    );
     final rowStyle = context.text.label().copyWith(color: onSurface);
     final activities = _filtered;
-    final showJump = widget.response.totalItems > widget.pageSize ||
+    final showJump =
+        widget.response.totalItems > widget.pageSize ||
         widget.response.totalItems > 20;
 
     return AmGlassCard(
@@ -263,9 +293,9 @@ class _DashboardRecentActivityWidgetState
             children: [
               Text(
                 'Recent Activity',
-                style: context.text.sectionTitle(compact: true).copyWith(
-                      color: onSurface,
-                    ),
+                style: context.text
+                    .sectionTitle(compact: true)
+                    .copyWith(color: onSurface),
               ),
               if (widget.response.totalItems > widget.pageSize)
                 InkWell(
@@ -273,9 +303,9 @@ class _DashboardRecentActivityWidgetState
                   hoverColor: Colors.transparent,
                   child: Text(
                     'View All (${widget.response.totalItems}) →',
-                    style: context.text.link(compact: true).copyWith(
-                          color: context.colors.actionPrimaryBg,
-                        ),
+                    style: context.text
+                        .link(compact: true)
+                        .copyWith(color: context.colors.actionPrimaryBg),
                   ),
                 ),
             ],
@@ -291,11 +321,15 @@ class _DashboardRecentActivityWidgetState
               const footerBlock = 56.0;
               const maxVisibleRows = 10;
               final itemCount = activities.length;
-              final visibleRows =
-                  itemCount == 0 ? 2 : itemCount.clamp(1, maxVisibleRows);
+              final visibleRows = itemCount == 0
+                  ? 2
+                  : itemCount.clamp(1, maxVisibleRows);
               final separators = itemCount == 0 ? 0 : visibleRows - 1;
               final tableHeight =
-                  headerBlock + (visibleRows * rowHeight) + separators + footerBlock;
+                  headerBlock +
+                  (visibleRows * rowHeight) +
+                  separators +
+                  footerBlock;
 
               final table = SizedBox(
                 height: tableHeight,
@@ -324,8 +358,8 @@ class _DashboardRecentActivityWidgetState
                           child: Text(
                             'Jump to latest',
                             style: context.text.caption().copyWith(
-                                  color: context.colors.actionPrimaryBg,
-                                ),
+                              color: context.colors.actionPrimaryBg,
+                            ),
                           ),
                         )
                       : null,
@@ -337,7 +371,9 @@ class _DashboardRecentActivityWidgetState
                   rowHoverColor: isDark
                       ? Colors.white.withValues(alpha: 0.04)
                       : context.colors.actionPrimaryBg.withValues(alpha: 0.05),
-                  emptyMessage: 'No recent activity',
+                  emptyMessage: _activeFilter == ActivityStatusFilter.all
+                      ? 'No recent activity'
+                      : 'No ${_activeFilter.name} positions with available change',
                   columns: [
                     SortableColumn<ActivityItem>(
                       title: 'Symbol',
@@ -390,18 +426,18 @@ class _DashboardRecentActivityWidgetState
                       ),
                     ),
                     SortableColumn<ActivityItem>(
-                      title: 'P&L %',
+                      title: 'Change %',
                       flex: 2,
                       textAlign: TextAlign.end,
-                      sortBy: (item) => item.profitLossPercent ?? 0,
+                      sortBy: (item) => activityChangePercent(item) ?? 0,
                       builder: (item) {
-                        final pct = item.profitLossPercent;
+                        final pct = activityChangePercent(item);
                         if (pct == null) {
                           return const Text('—', textAlign: TextAlign.right);
                         }
                         final positive = pct >= 0;
                         return Text(
-                          '${positive ? '+' : ''}${pct.toStringAsFixed(2)}%',
+                          formatActivityPercent(item),
                           textAlign: TextAlign.right,
                           style: rowStyle.copyWith(
                             fontWeight: FontWeight.w600,

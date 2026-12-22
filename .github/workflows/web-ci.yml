@@ -87,6 +87,7 @@ jobs:
               - 'am_app/pubspec.lock'
               - 'am_app/lib/**'
               - 'am_app/analysis_options.yaml'
+              - '.flutter-version'
               - 'am_library/**'
               - 'am_common/**'
               - 'am_design_system/**'

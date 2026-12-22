@@ -15,11 +15,15 @@ class FoHeaderCard extends ConsumerStatefulWidget {
   const FoHeaderCard({
     required this.symbol,
     this.onBack,
+    this.fallbackChange,
+    this.fallbackChangePercent,
     super.key,
   });
 
   final String symbol;
   final VoidCallback? onBack;
+  final double? fallbackChange;
+  final double? fallbackChangePercent;
 
   @override
   ConsumerState<FoHeaderCard> createState() => _FoHeaderCardState();
@@ -45,8 +49,11 @@ class _FoHeaderCardState extends ConsumerState<FoHeaderCard> {
     final statusColor =
         isMarketOpen ? context.statusSuccess : context.statusError;
 
-    final chainAsync = ref.watch(optionChainProvider);
+    final chainAsync = ref.watch(liveOptionChainProvider);
     final chainData = chainAsync.maybeWhen(data: (d) => d, orElse: () => null);
+    final liveQuotes = ref.watch(priceStreamProvider).asData?.value ??
+        const <String, QuoteChange>{};
+    final spotQuote = _findSpotQuote(widget.symbol, liveQuotes);
 
     // Use the same symbol-validated contract identity as Futures and Margin.
     // Metadata remains independent from quote enrichment, so the header can
@@ -54,9 +61,9 @@ class _FoHeaderCardState extends ConsumerState<FoHeaderCard> {
     final activeContract = ref.watch(activeFutureContractWithQuoteProvider);
 
     final chainLtp = _positiveNum(chainData?['underlyingLtp']);
+    final spotLtp = _positiveNum(spotQuote?.lastPrice);
     final contractLtp = _positiveNum(activeContract?['ltp']);
-    final useChainSpot = chainLtp != null;
-    final ltp = useChainSpot ? chainLtp : contractLtp;
+    final ltp = spotLtp ?? chainLtp ?? contractLtp;
 
     final chainChange = _readNum(chainData, const [
       'underlyingChange',
@@ -68,8 +75,26 @@ class _FoHeaderCardState extends ConsumerState<FoHeaderCard> {
     ]);
     final contractChange = _readNum(activeContract, const ['change']);
     final contractPChange = _readNum(activeContract, const ['pChange']);
-    final change = useChainSpot ? chainChange : contractChange;
-    final pChange = useChainSpot ? chainPChange : contractPChange;
+    final prevClose = _positiveNum(spotQuote?.previousClose) ??
+        _positiveNum(chainData?['previousClose']) ??
+        _positiveNum(chainData?['underlyingPreviousClose']) ??
+        _positiveNum(activeContract?['previousClose']);
+    final derivedChange =
+        (ltp != null && prevClose != null) ? ltp - prevClose : null;
+    final derivedPChange = (derivedChange != null && prevClose != null)
+        ? (derivedChange / prevClose) * 100
+        : null;
+
+    final change = spotQuote?.change ??
+        chainChange ??
+        contractChange ??
+        derivedChange ??
+        widget.fallbackChange;
+    final pChange = spotQuote?.changePercent ??
+        chainPChange ??
+        contractPChange ??
+        derivedPChange ??
+        widget.fallbackChangePercent;
 
     final isPositive = (change ?? 0) >= 0;
     final deltaColor = isPositive
@@ -461,6 +486,28 @@ class _FoHeaderCardState extends ConsumerState<FoHeaderCard> {
     if (s == 'NIFTY') return 'NIFTY 50';
     if (s == 'BANKNIFTY') return 'NIFTY BANK';
     return s;
+  }
+
+  static QuoteChange? _findSpotQuote(
+    String activeSymbol,
+    Map<String, QuoteChange> quotes,
+  ) {
+    final symbol = activeSymbol.trim().toUpperCase();
+    final aliases = switch (symbol) {
+      'NIFTY' || 'NIFTY 50' => const ['NIFTY 50', 'NIFTY'],
+      'BANKNIFTY' || 'NIFTY BANK' => const ['NIFTY BANK', 'BANKNIFTY'],
+      'FINNIFTY' || 'NIFTY FIN SERVICES' => const [
+          'NIFTY FIN SERVICES',
+          'NIFTY FIN SERVICE',
+          'FINNIFTY',
+        ],
+      _ => [symbol],
+    };
+    for (final alias in aliases) {
+      final quote = quotes[alias];
+      if (quote != null) return quote;
+    }
+    return null;
   }
 
   static double? _positiveNum(dynamic raw) {

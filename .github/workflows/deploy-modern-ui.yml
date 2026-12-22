@@ -3,6 +3,14 @@ name: Manual Deploy (Modern UI)
 on:
   workflow_dispatch:
     inputs:
+      service:
+        description: "Service to deploy"
+        required: true
+        default: "am-modern-ui"
+        type: choice
+        options:
+          - am-modern-ui
+          - am-auth-ui
       image_tag:
         description: "Select Image Tag"
         required: true
@@ -30,8 +38,8 @@ jobs:
     name: Deploy Modern UI to ${{ github.event.inputs.environment }}
     uses: AM-Portfolio/am-pipelines/.github/workflows/central-deploy.yml@main
     with:
-      service_name: 'am-modern-ui'
-      working_directory: 'am_app'
+      service_name: ${{ github.event.inputs.service }}
+      working_directory: ${{ github.event.inputs.service == 'am-auth-ui' && 'am_auth_app' || 'am_app' }}
       language: 'flutter'
       environment: ${{ github.event.inputs.environment }}
       gh_environment: ${{ format('web-{0}', github.event.inputs.environment) }}

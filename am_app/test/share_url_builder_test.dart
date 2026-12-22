@@ -299,7 +299,7 @@ void main() {
         ),
       );
       expect(target, '/qa/ui/?state=ui-flows&qa_sso=1');
-      expect(AuthRedirect.isQaPortalTarget(target), isTrue);
+      expect(AuthRedirect.isPortalTarget(target), isTrue);
       // Must be handled via window.location (not context.go) — see app_router.
     });
 
@@ -307,7 +307,7 @@ void main() {
       final target = AuthRedirect.postLoginLocation(
         Uri.parse('/login?redirect=%2Fqa%2Fui%2F%3Fqa_sso%3D1'),
       );
-      expect(AuthRedirect.isQaPortalTarget(target), isTrue);
+      expect(AuthRedirect.isPortalTarget(target), isTrue);
       expect(target.startsWith('/qa/ui'), isTrue);
     });
 
@@ -317,6 +317,20 @@ void main() {
         '/qa/ui/',
       );
       expect(AuthRedirect.sanitize('/admin'), isNull);
+    });
+
+    test('allows mkt-portal prefix and configured corp-dev origin targets', () {
+      final mkt = AuthRedirect.postLoginLocation(
+        Uri.parse('/login?redirect=%2Fmkt-portal%2Fdashboard'),
+      );
+      expect(mkt, '/mkt-portal/dashboard');
+      expect(AuthRedirect.isPortalTarget(mkt), isTrue);
+
+      final corp = AuthRedirect.postLoginLocation(
+        Uri.parse('/login?redirect=https%3A%2F%2Fcorp-dev.asrax.in%2Fdocs'),
+      );
+      expect(corp, 'https://corp-dev.asrax.in/docs');
+      expect(AuthRedirect.isPortalTarget(corp), isTrue);
     });
 
     test('recoverLoginLocation rebuilds login from encoded path', () {

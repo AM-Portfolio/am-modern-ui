@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:am_design_system/core/config/design_system_provider.dart';
@@ -120,13 +119,18 @@ class AppCard extends StatelessWidget {
     );
 
     if (defaultTargetPlatform == TargetPlatform.iOS && !kIsWeb) {
+      final resolvedBg = backgroundColor ??
+          theme.cardTheme.color ??
+          theme.colorScheme.surfaceContainerLow;
       return Container(
         width: fullWidth ? double.infinity : null,
         margin: margin ?? const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: backgroundColor ?? CupertinoColors.systemBackground,
+          color: resolvedBg,
           borderRadius: borderRadius ?? defaultBorderRadius,
-          border: Border.all(color: CupertinoColors.systemGrey5),
+          border: Border.all(
+            color: theme.dividerColor.withValues(alpha: 0.25),
+          ),
         ),
         child: cardContent,
       );

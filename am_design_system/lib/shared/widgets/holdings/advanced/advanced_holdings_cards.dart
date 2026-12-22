@@ -65,7 +65,7 @@ class AdvancedHoldingsCards extends StatelessWidget {
   }
 }
 
-class _Card extends StatelessWidget {
+class _Card extends StatefulWidget {
   const _Card({
     required this.holding,
     required this.index,
@@ -81,10 +81,41 @@ class _Card extends StatelessWidget {
   final bool showCostColumns;
 
   @override
+  State<_Card> createState() => _CardState();
+}
+
+class _CardState extends State<_Card> {
+  bool _hovered = false;
+
+  IconData _sectorIcon(String sector) {
+    final s = sector.toLowerCase();
+    if (s.contains('financial') || s.contains('bank')) {
+      return Icons.account_balance_outlined;
+    }
+    if (s.contains('tech') || s.contains('it')) {
+      return Icons.code_rounded;
+    }
+    if (s.contains('industrial') || s.contains('capital')) {
+      return Icons.bar_chart_rounded;
+    }
+    if (s.contains('commodit') || s.contains('metal') || s.contains('energy')) {
+      return Icons.layers_outlined;
+    }
+    if (s.contains('service') || s.contains('infra')) {
+      return Icons.settings_outlined;
+    }
+    if (s.contains('health') || s.contains('pharma')) {
+      return Icons.medical_services_outlined;
+    }
+    if (s.contains('consumer') || s.contains('fmcg') || s.contains('auto')) {
+      return Icons.shopping_bag_outlined;
+    }
+    return Icons.category_outlined;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isPositive = holding.isProfit;
-    final pnlColor =
-        isPositive ? context.marketPositive : context.marketNegative;
+    final holding = widget.holding;
     final theme = context.colors;
     final titleColor = context.textPrimary;
     final muted = context.textSecondary;
@@ -92,207 +123,261 @@ class _Card extends StatelessWidget {
         ? holding.displaySymbol.substring(0, 1).toUpperCase()
         : '?';
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onRowTap != null ? () => onRowTap!(holding) : null,
-        borderRadius: AppRadii.card,
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.cardSurface,
-            borderRadius: AppRadii.card,
-            border: Border.all(color: theme.border),
-            boxShadow: [
-              BoxShadow(
-                color: context.shadow(isDarkChrome ? 0.35 : 0.08),
-                blurRadius: isDarkChrome ? 12 : 8,
-                offset: const Offset(0, 4),
+    final hasToday = holding.hasTodayChange;
+    final todayPct = holding.todayChangePercentage;
+    final isZeroToday = hasToday && todayPct.abs() < 0.005;
+    final isUpToday = holding.isTodayUp;
+    final todayColor = !hasToday || isZeroToday
+        ? muted
+        : (isUpToday ? context.marketPositive : context.marketNegative);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onRowTap != null ? () => widget.onRowTap!(holding) : null,
+          borderRadius: AppRadii.card,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: theme.cardSurface,
+              borderRadius: AppRadii.card,
+              border: Border.all(
+                color: _hovered
+                    ? theme.border.withValues(alpha: 0.9)
+                    : theme.border,
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.sm,
-                  AppSpacing.sm,
-                  AppSpacing.sm,
-                  AppSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: AppComponentSizes.iconButtonSize,
-                      height: AppComponentSizes.iconButtonSize,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: pnlColor.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(AppRadii.sm),
-                      ),
-                      child: Text(
-                        avatarLetter,
-                        style: TextStyle(
-                          color: context.textPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: AppTypeScale.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: AppComponentSizes.iconButtonSize,
+                        height: AppComponentSizes.iconButtonSize,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: (hasToday && !isZeroToday
+                                  ? todayColor
+                                  : context.marketPositive)
+                              .withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(AppRadii.sm),
+                        ),
+                        child: Text(
+                          avatarLetter,
+                          style: TextStyle(
+                            color: titleColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: AppTypeScale.lg,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              holding.displaySymbol,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: AppTypeScale.md,
+                                color: titleColor,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (holding.hasDistinctCompanyName) ...[
+                              const SizedBox(height: 2),
+                              Tooltip(
+                                message: holding.displayCompanyName,
+                                child: Text(
+                                  holding.displayCompanyName,
+                                  style: TextStyle(
+                                    color: muted,
+                                    fontSize: AppTypeScale.xs,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                            if (holding.displaySector.isNotEmpty &&
+                                holding.displaySector != '—') ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Icon(
+                                    _sectorIcon(holding.displaySector),
+                                    size: 12,
+                                    color: muted,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      holding.displaySector,
+                                      style: TextStyle(
+                                        color: muted,
+                                        fontSize: AppTypeScale.xs,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            holding.displaySymbol,
+                            'Total Value',
                             style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: AppTypeScale.md,
+                              color: muted,
+                              fontSize: AppTypeScale.xs,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            holding.displayCurrentValue,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: AppTypeScale.lg,
                               color: titleColor,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
                           ),
-                          if (holding.hasDistinctCompanyName) ...[
-                            const SizedBox(height: AppSpacing.xxs),
-                            Text(
-                              holding.displayCompanyName,
-                              style: TextStyle(
-                                color: muted,
-                                fontSize: AppTypeScale.sm,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                          if (holding.displayMetaSubtitle.isNotEmpty) ...[
-                            const SizedBox(height: AppSpacing.xxs),
-                            Text(
-                              holding.displayMetaSubtitle,
-                              style: TextStyle(
-                                color: muted,
-                                fontSize: AppTypeScale.xs,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
                         ],
                       ),
-                    ),
-                    if (holding.showAssetClassChip) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: AppSpacing.xxs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: muted.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(AppRadii.xs),
-                        ),
-                        child: Text(
-                          holding.displayAssetClass,
-                          style: TextStyle(
-                            fontSize: AppTypeScale.xs,
-                            fontWeight: FontWeight.w600,
-                            color: muted,
-                          ),
-                        ),
-                      ),
                     ],
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      holding.displayCurrentValue,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: AppTypeScale.lg,
-                        color: titleColor,
-                      ),
-                    ),
-                    if (showCostColumns) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: AppSpacing.xs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: pnlColor.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(AppRadii.xs),
-                          border: Border.all(
-                            color: pnlColor.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Text(
-                          holding.displayProfitLossPercentage,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: AppTypeScale.sm,
-                            color: pnlColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-              Divider(height: 1, thickness: 1, color: theme.divider),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    if (showCostColumns) ...[
+                Divider(height: 1, thickness: 1, color: theme.divider),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Row(
+                    children: [
                       Expanded(
                         child: _quickMetric(
                           context,
-                          'Avg',
-                          holding.displayAvgPrice,
+                          'LTP',
+                          holding.displayCurrentPrice,
+                          context.statusWarning,
+                        ),
+                      ),
+                      _metricDivider(theme.divider),
+                      Expanded(
+                        child: _quickMetric(
+                          context,
+                          'Qty',
+                          holding.displayQuantity,
                           titleColor,
                         ),
                       ),
                       _metricDivider(theme.divider),
-                    ],
-                    Expanded(
-                      child: _quickMetric(
-                        context,
-                        'LTP',
-                        holding.displayCurrentPrice,
-                        context.statusWarning,
-                      ),
-                    ),
-                    _metricDivider(theme.divider),
-                    Expanded(
-                      child: _quickMetric(
-                        context,
-                        'Qty',
-                        holding.displayQuantity,
-                        titleColor,
-                      ),
-                    ),
-                    if (showCostColumns) ...[
-                      _metricDivider(theme.divider),
                       Expanded(
-                        child: _quickMetric(
+                        child: _todayChangeMetric(
                           context,
-                          'P&L',
-                          holding.displayProfitLoss,
-                          pnlColor,
+                          holding,
+                          todayColor,
+                          isZeroToday,
                         ),
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ).animate().fadeIn(delay: (index * 40).ms, duration: 400.ms);
+    ).animate().fadeIn(delay: (widget.index * 30).ms, duration: 300.ms);
+  }
+
+  Widget _todayChangeMetric(
+    BuildContext context,
+    AdvancedHoldingRow holding,
+    Color todayColor,
+    bool isZeroToday,
+  ) {
+    final muted = context.textSecondary;
+    final hasToday = holding.hasTodayChange;
+
+    return Column(
+      children: [
+        Text(
+          '1D',
+          style: TextStyle(
+            color: muted,
+            fontSize: AppTypeScale.xs,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        if (!hasToday)
+          Text(
+            '—',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: AppTypeScale.sm,
+              color: muted,
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: isZeroToday
+                  ? muted.withValues(alpha: 0.14)
+                  : todayColor.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(AppRadii.xs),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (!isZeroToday) ...[
+                  Icon(
+                    holding.isTodayUp
+                        ? Icons.arrow_drop_up_rounded
+                        : Icons.arrow_drop_down_rounded,
+                    size: 16,
+                    color: todayColor,
+                  ),
+                ],
+                Text(
+                  holding.displayTodayChangePercentage,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: AppTypeScale.xs,
+                    color: todayColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _metricDivider(Color color) => Container(

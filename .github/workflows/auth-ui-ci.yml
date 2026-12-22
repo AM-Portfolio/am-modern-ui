@@ -1,0 +1,62 @@
+name: Auth UI CI/CD
+
+on:
+  push:
+    branches: ["main", "develop", "feat/**", "feature/**", "hotfix/**", "fix/**"]
+    paths:
+      - "am_auth_app/**"
+      - "am_auth_ui/**"
+      - "am_common/**"
+      - "am_design_system/**"
+      - "am_library/**"
+      - "am_analysis/**"
+      - "am_market/**"
+      - ".github/workflows/auth-ui-ci.yml"
+  pull_request:
+    branches: ["main", "develop"]
+    paths:
+      - "am_auth_app/**"
+      - "am_auth_ui/**"
+      - "am_common/**"
+      - "am_design_system/**"
+      - "am_library/**"
+      - "am_analysis/**"
+      - "am_market/**"
+      - ".github/workflows/auth-ui-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  security-scan:
+    name: Security Scan (Secrets)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: TruffleHog Secrets Scan
+        uses: trufflesecurity/trufflehog@v3.94.3
+        with:
+          path: ./
+          extra_args: --only-verified
+
+  auth-ui-build-gitops:
+    name: Build & Publish Auth UI
+    needs: [security-scan]
+    if: always() && needs.security-scan.result == 'success'
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    uses: AM-Portfolio/am-pipelines/.github/workflows/central-build-publish-contabo.yml@main
+    with:
+      language: "flutter"
+      working_directory: "am_auth_app"
+      build_context: ".."
+      image_name: "am-auth-ui"
+      skip_security_scan: true
+      pipelines_ref: "main"
+    secrets: inherit

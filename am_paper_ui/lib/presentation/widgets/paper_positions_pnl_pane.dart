@@ -14,6 +14,7 @@ import '../paper_oms_cubit.dart';
 import '../paper_oms_state.dart';
 import 'order_ticket/paper_order_ticket_sheet.dart';
 import 'paper_position_mobile_card.dart';
+import 'paper_position_quote_merge.dart';
 
 class _PosRow {
   const _PosRow({
@@ -45,8 +46,11 @@ class PaperPositionsPnlPane extends ConsumerStatefulWidget {
 class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
   final _market = PaperMarketClient();
   final Map<String, double> _ltpBySymbol = {};
+  final Set<String> _liveQuoteKeys = {};
+  final Set<String> _activePositionKeys = {};
   bool _loadingLtp = false;
   String? _lastPosKey;
+  int _ltpLoadGeneration = 0;
   static const _streamOwner = 'paper.positions';
 
   @override
@@ -59,24 +63,17 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
         for (final entry in updates.entries) {
           final price = entry.value.lastPrice;
           if (price == null || !price.isFinite || price <= 0) continue;
-          final key = _symbolKey(entry.key);
+          final key = canonicalPaperPositionSymbol(entry.key);
+          if (!_activePositionKeys.contains(key)) continue;
           if (_ltpBySymbol[key] != price) {
             _ltpBySymbol[key] = price;
             changed = true;
           }
+          _liveQuoteKeys.add(key);
         }
         if (changed && mounted) setState(() {});
       });
     });
-  }
-
-  String _symbolKey(String raw) {
-    var value = raw.trim().toUpperCase();
-    final pipe = value.lastIndexOf('|');
-    if (pipe >= 0) value = value.substring(pipe + 1);
-    final colon = value.lastIndexOf(':');
-    if (colon >= 0) value = value.substring(colon + 1);
-    return value;
   }
 
   @override
@@ -85,10 +82,24 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
     _maybeRefreshLtps();
   }
 
+  /// Prefers the F&O instrumentKey so stream subscriptions target
+  /// /topic/fno/{instrumentKey} and live ticks match cleanly.
+  static String _positionQuoteKey(OmsPosition p) {
+    final raw = p.option?['instrumentKey'] ?? p.future?['instrumentKey'] ?? p.symbol;
+    return raw.toString();
+  }
+
   void _maybeRefreshLtps() {
     try {
       final state = context.read<PaperOmsCubit>().state;
-      final key = state.positions.map((p) => '${p.symbol}:${p.qty}').join('|');
+      _activePositionKeys
+        ..clear()
+        ..addAll(state.positions
+            .map((p) => canonicalPaperPositionSymbol(_positionQuoteKey(p)))
+            .where((s) => s.isNotEmpty));
+      final key = state.positions
+          .map((p) => '${_positionQuoteKey(p)}:${p.qty}')
+          .join('|');
       if (key == _lastPosKey && _ltpBySymbol.isNotEmpty) return;
       _lastPosKey = key;
       unawaited(_syncStreamScope(state.positions));
@@ -98,7 +109,7 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
 
   Future<void> _syncStreamScope(List<OmsPosition> positions) async {
     final instruments = positions
-        .map((p) => p.symbol.trim().toUpperCase())
+        .map((p) => canonicalPaperPositionSymbol(_positionQuoteKey(p)))
         .where((s) => s.isNotEmpty)
         .map((s) => MarketStreamInstrument(symbol: s, isIndexSymbol: false))
         .toList(growable: false);
@@ -120,10 +131,13 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
   }
 
   Future<void> _loadLtps(List<OmsPosition> positions) async {
+    final loadGeneration = ++_ltpLoadGeneration;
     if (positions.isEmpty) {
       if (mounted) {
         setState(() {
           _ltpBySymbol.clear();
+          _liveQuoteKeys.clear();
+          _activePositionKeys.clear();
           _loadingLtp = false;
         });
       }
@@ -132,10 +146,10 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
     setState(() => _loadingLtp = true);
     final stubs = [
       for (final p in positions)
-        if (p.symbol.trim().isNotEmpty)
+        if (_positionQuoteKey(p).trim().isNotEmpty)
           WatchlistStock(
-            symbol: p.symbol.trim().toUpperCase(),
-            name: p.symbol.trim().toUpperCase(),
+            symbol: canonicalPaperPositionSymbol(_positionQuoteKey(p)),
+            name: canonicalPaperPositionSymbol(p.symbol),
             exchange: 'NSE',
             ltp: 0,
             change: 0,
@@ -143,11 +157,20 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
           ),
     ];
     final enriched = await _market.enrichQuotes(stubs);
-    if (!mounted) return;
-    final next = <String, double>{
-      for (final r in enriched)
-        if (r.ltp > 0) r.symbol: r.ltp,
-    };
+    if (!mounted || loadGeneration != _ltpLoadGeneration) return;
+    final activeKeys = positions
+        .map((p) => canonicalPaperPositionSymbol(_positionQuoteKey(p)))
+        .where((s) => s.isNotEmpty)
+        .toSet();
+    _ltpBySymbol.removeWhere((key, _) => !activeKeys.contains(key));
+    _liveQuoteKeys.removeWhere((key) => !activeKeys.contains(key));
+    final next = mergePaperPositionRestLtps(
+      current: _ltpBySymbol,
+      liveKeys: _liveQuoteKeys,
+      restLtps: {
+        for (final r in enriched) canonicalPaperPositionSymbol(r.symbol): r.ltp,
+      },
+    );
     setState(() {
       _ltpBySymbol
         ..clear()
@@ -171,7 +194,7 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
     var todayRealized = 0.0;
 
     for (final o in filled) {
-      final sym = o.symbol.trim().toUpperCase();
+      final sym = canonicalPaperPositionSymbol(o.symbol);
       if (sym.isEmpty) continue;
       final q = o.filledQuantityAsDouble;
       final px = o.fillPriceAsDouble;
@@ -207,11 +230,12 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
     final computed = _computeFromFills(state.orders);
     final rows = <_PosRow>[];
     for (final p in state.positions) {
-      final sym = p.symbol.trim().toUpperCase();
+      final sym = canonicalPaperPositionSymbol(p.symbol);
+      final quoteKey = canonicalPaperPositionSymbol(_positionQuoteKey(p));
       final q = double.tryParse(p.qty) ?? 0;
       if (sym.isEmpty || q == 0) continue;
       final avg = computed.avg[sym] ?? 0;
-      final ltp = _ltpBySymbol[sym] ?? 0;
+      final ltp = _ltpBySymbol[quoteKey] ?? _ltpBySymbol[sym] ?? 0;
       final cost = avg * q.abs();
       final unrealized = ltp > 0 && avg > 0 ? (ltp - avg) * q : 0.0;
       final pct = cost > 0 ? (unrealized / cost) * 100 : 0.0;

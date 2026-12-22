@@ -10,6 +10,28 @@ import '../../../data/watchlist_models.dart';
 
 const kNifty50Id = 'nifty-50';
 const kDefaultWatchlistPageSize = 15;
+const kPaperFnoSourceId = 'fno';
+
+/// F&O roots are sourced from the same configured universe as market-data.
+/// Keep this small allowlist here only as the UI fallback until the shared
+/// config endpoint is exposed to the client; arbitrary portfolio symbols must
+/// not silently enable derivative subscriptions.
+const List<String> kPaperFnoUnderlyings = [
+  'NIFTY 50',
+  'NIFTY BANK',
+  'SENSEX',
+  'NIFTY FIN SERVICES',
+  'HDFCBANK',
+  'RELIANCE',
+  'WIPRO',
+  'INFY',
+];
+const Set<String> kPaperFnoIndexUnderlyings = {
+  'NIFTY 50',
+  'NIFTY BANK',
+  'SENSEX',
+  'NIFTY FIN SERVICES',
+};
 
 class WatchlistSource {
   const WatchlistSource({required this.id, required this.name});
@@ -20,12 +42,19 @@ class WatchlistSource {
 class WatchlistController extends ChangeNotifier {
   WatchlistController({
     required this.onSelectSymbol,
+    this.onFnoSelected,
+    this.onFnoQuoteSelected,
+    this.onFnoTradeRequested,
     PaperMarketClient? client,
     WatchlistApiClient? watchlistApi,
   })  : _client = client ?? PaperMarketClient(),
         _watchlistApi = watchlistApi ?? WatchlistApiClient();
 
   final ValueChanged<String> onSelectSymbol;
+  final ValueChanged<String>? onFnoSelected;
+  final void Function(String symbol, double? change, double? changePercent)?
+      onFnoQuoteSelected;
+  final void Function(String symbol, String side)? onFnoTradeRequested;
   final PaperMarketClient _client;
   final WatchlistApiClient _watchlistApi;
 
@@ -39,7 +68,17 @@ class WatchlistController extends ChangeNotifier {
     WatchlistSource(id: 'index:NIFTY MIDCAP 100', name: 'Nifty Midcap 100'),
   ];
 
-  final List<WatchlistSource> sources = List.of(defaultIndexSources);
+  static final List<WatchlistSource> defaultFnoSources = [
+    WatchlistSource(id: kPaperFnoSourceId, name: 'F&O'),
+  ];
+
+  // Render the static F&O group immediately. `loadSources()` runs in the
+  // background and may wait on the authenticated watchlist request; the menu
+  // must not hide configured F&O roots while that request is pending.
+  final List<WatchlistSource> sources = [
+    ...defaultIndexSources,
+    ...defaultFnoSources,
+  ];
   String selectedSourceId = kNifty50Id;
   List<WatchlistStock> allRows = [];
   int pageIndex = 0;
@@ -70,6 +109,8 @@ class WatchlistController extends ChangeNotifier {
   bool get isNifty => selectedSourceId == kNifty50Id;
   bool get isIndex =>
       selectedSourceId == kNifty50Id || selectedSourceId.startsWith('index:');
+
+  bool get isFno => selectedSourceId == kPaperFnoSourceId;
 
   bool get pageNeedsQuoteSpinner {
     final page = pageRows;
@@ -163,6 +204,7 @@ class WatchlistController extends ChangeNotifier {
       sources
         ..clear()
         ..addAll(defaultIndexSources)
+        ..addAll(defaultFnoSources)
         ..addAll(currentCustom);
       for (final w in lists) {
         if (w.id.isEmpty) continue;
@@ -173,7 +215,8 @@ class WatchlistController extends ChangeNotifier {
       if (_disposed) return;
       sources
         ..clear()
-        ..addAll(defaultIndexSources);
+        ..addAll(defaultIndexSources)
+        ..addAll(defaultFnoSources);
       _notify();
     }
   }
@@ -205,6 +248,17 @@ class WatchlistController extends ChangeNotifier {
     _notify();
 
     try {
+      if (id == kPaperFnoSourceId) {
+        // F&O is a normal top-level source. Show its configured underlyings
+        // in the watchlist; selecting a row opens that underlying's FoPage.
+        allRows = kPaperFnoUnderlyings
+            .map((symbol) => _client.stockFromSymbol(symbol))
+            .toList(growable: false);
+        loadingList = false;
+        _notify();
+        await refreshVisibleQuotes();
+        return;
+      }
       List<WatchlistStock> rows;
       if (id == kNifty50Id || id.startsWith('index:')) {
         final symbol = id == kNifty50Id ? 'NIFTY 50' : id.substring(6);
@@ -361,12 +415,30 @@ class WatchlistController extends ChangeNotifier {
   Future<void> onCardTap(WatchlistStock stock) async {
     actionSymbol = stock.symbol;
     _notify();
+    if (isFno) {
+      onFnoQuoteSelected?.call(stock.symbol, stock.change, stock.changePercent);
+      onFnoSelected?.call(stock.symbol);
+      return;
+    }
     onSelectSymbol(stock.symbol);
     if (expandedDepthSymbol == stock.symbol) {
       closeDepth();
       return;
     }
     await openDepth(stock);
+  }
+
+  void requestFnoTrade(String symbol, String side) {
+    if (!isFno) return;
+    final normalizedSide = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
+    final match = allRows.where(
+      (row) => row.symbol.toUpperCase() == symbol.trim().toUpperCase(),
+    );
+    if (match.isNotEmpty) {
+      final stock = match.first;
+      onFnoQuoteSelected?.call(stock.symbol, stock.change, stock.changePercent);
+    }
+    onFnoTradeRequested?.call(symbol, normalizedSide);
   }
 
   void closeDepth() {

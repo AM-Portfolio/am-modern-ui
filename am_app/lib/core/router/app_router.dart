@@ -77,8 +77,8 @@ GoRouter createAppRouter({
           final target = AuthRedirect.postLoginLocation(state.uri);
           // /qa/ui is served by the QA ingress, not Flutter go_router.
           // Returning it here 404s ("Page not found: /qa/ui/…") in-app.
-          if (kIsWeb && AuthRedirect.isQaPortalTarget(target)) {
-            await handoffToQaPortalAfterLogin(target);
+          if (kIsWeb && AuthRedirect.isPortalTarget(target)) {
+            await handoffToPortalAfterLogin(target);
             return null;
           }
           return target;
@@ -690,6 +690,10 @@ GoRouter createAppRouter({
             redirect: (context, state) => AppRoutes.profile,
           ),
           GoRoute(
+            path: '/account',
+            redirect: (context, state) => AppRoutes.profile,
+          ),
+          GoRoute(
             path: AppRoutes.profile,
             builder: (context, state) {
               final highlightSubscription =
@@ -735,6 +739,49 @@ GoRouter createAppRouter({
                 onOpenScanWebLogin: kIsWeb
                     ? null
                     : () => context.go(AppRoutes.scanWebLogin),
+              );
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.support,
+            builder: (context, state) => buildSupportHubRoute(
+              onClose: () => context.go(AppRoutes.profile),
+              onCreateIssue: () => context.go(AppRoutes.supportNew),
+              onSelectIssue: (id) => context.go(AppRoutes.supportIssue(id)),
+              onClearSelection: () => context.go(AppRoutes.support),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.supportNew,
+            builder: (context, state) {
+              final q = state.uri.queryParameters;
+              return buildSupportIssueRoute(
+                issueId: null,
+                onClose: () => context.go(AppRoutes.support),
+                initialModule: q['module'],
+                initialTitle: q['title'],
+                initialPresetId: q['presetId'],
+              );
+            },
+          ),
+          GoRoute(
+            path: '${AppRoutes.support}/:issueId',
+            builder: (context, state) {
+              final id = state.pathParameters['issueId'];
+              if (id == null || id.isEmpty || id == 'new') {
+                return buildSupportIssueRoute(
+                  issueId: null,
+                  onClose: () => context.go(AppRoutes.support),
+                );
+              }
+              // Wide: hub + embedded detail. Narrow: hub shows full detail.
+              return buildSupportHubRoute(
+                selectedIssueId: id,
+                onClose: () => context.go(AppRoutes.profile),
+                onCreateIssue: () => context.go(AppRoutes.supportNew),
+                onSelectIssue: (nextId) =>
+                    context.go(AppRoutes.supportIssue(nextId)),
+                onClearSelection: () => context.go(AppRoutes.support),
               );
             },
           ),

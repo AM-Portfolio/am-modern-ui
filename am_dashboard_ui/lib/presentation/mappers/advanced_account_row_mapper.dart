@@ -421,12 +421,18 @@ int valuedAccountCountForPersona({
   final dematAll = hub.dematAccounts
       .where((a) => matchesSoftPersona(a.familyMemberId, familyMemberId))
       .toList();
-  final demat = dematAll
-      .where((a) => (a.accountType ?? '').toLowerCase() != 'mf')
-      .toList();
-  final mf = dematAll
-      .where((a) => (a.accountType ?? '').toLowerCase() == 'mf')
-      .toList();
+  final demat = liftDirectoryAccountValues(
+    dematAll
+        .where((a) => (a.accountType ?? '').toLowerCase() != 'mf')
+        .toList(),
+    books,
+  );
+  final mf = liftDirectoryAccountValues(
+    dematAll
+        .where((a) => (a.accountType ?? '').toLowerCase() == 'mf')
+        .toList(),
+    books,
+  );
   NpsMetaRow? nps;
   if (familyMemberId == '__all__' || familyMemberId == null) {
     for (final n in hub.npsAccounts) {
