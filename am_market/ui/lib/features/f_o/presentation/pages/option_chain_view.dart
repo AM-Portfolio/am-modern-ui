@@ -47,6 +47,19 @@ class FnoOrderSelection {
   final double underlyingLtp;
 }
 
+/// Optional app-level handler so standalone [FoPage] can open the shared
+/// `PaperOrderTicket` without introducing a dependency from `am_market_ui`
+/// to `am_paper_ui`.
+typedef FnoStandaloneOrderHandler = void Function(
+  BuildContext context,
+  FnoOrderSelection selection,
+  String side,
+);
+
+abstract final class FnoPaperOrderBridge {
+  static FnoStandaloneOrderHandler? onOrder;
+}
+
 class OptionChainView extends ConsumerStatefulWidget {
   const OptionChainView({
     super.key,

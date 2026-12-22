@@ -1,10 +1,14 @@
 import 'package:am_design_system/am_design_system.dart';
 import 'package:am_market_ui/features/f_o/presentation/pages/fo_page.dart';
 import 'package:am_market_ui/features/f_o/presentation/pages/option_chain_view.dart';
+import 'package:am_market_ui/features/f_o/providers/fo_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/oms_models.dart';
+import '../../providers/paper_oms_providers.dart';
 import '../paper_oms_cubit.dart';
 import '../paper_oms_state.dart';
 import '../widgets/paper_analyser_pane.dart';
@@ -25,6 +29,12 @@ enum _MidTab { wallet, overview, orders, positions }
 
 class PaperDeskScreen extends StatefulWidget {
   const PaperDeskScreen({super.key});
+
+  /// Registers the standalone F&O Buy/Sell bridge so clicking B/S on
+  /// `/app/market/futures-options` works even before Paper Trading is opened.
+  static void registerStandaloneFnoOrderBridge() {
+    FnoPaperOrderBridge.onOrder = _PaperDeskScreenState._openStandaloneFnoOrder;
+  }
 
   @override
   State<PaperDeskScreen> createState() => _PaperDeskScreenState();
@@ -52,6 +62,73 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   /// Narrow layout: show Desk (FA / orders) without Watchlist|Desk tabs.
   final _narrowTabs = GlobalKey<_NarrowDeskBodyState>();
   bool _narrowShowDesk = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Register the standalone F&O Buy/Sell bridge so clicking B/S on the
+    // standalone F&O page reuses PaperOrderTicketSheet / PaperOrderTicket.
+    PaperDeskScreen.registerStandaloneFnoOrderBridge();
+  }
+
+  static Future<void> _openStandaloneFnoOrder(
+    BuildContext context,
+    FnoOrderSelection selection,
+    String side,
+  ) async {
+    // Standalone /app/market/futures-options has no ancestor
+    // BlocProvider<PaperOmsCubit> and no active watcher keeping the
+    // autoDispose cubit provider alive. Keep a subscription alive while the
+    // sheet is open so Riverpod does not dispose the cubit mid-flight.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final sub = container.listen<AsyncValue<PaperOmsCubit>>(
+      paperOmsCubitProvider,
+      (_, __) {},
+    );
+    try {
+      final cubit = await container.read(paperOmsCubitProvider.future);
+      if (!context.mounted) return;
+      final contract = PaperOrderContract.option(
+        instrumentKey: selection.instrumentKey,
+        initialPrice: selection.ltp,
+        initialChange: selection.change,
+        initialChangePercent: selection.changePercent,
+        underlyingLtp: selection.underlyingLtp,
+        underlying: selection.underlying,
+        expiry: selection.expiry,
+        strike: selection.strike.toString(),
+        optionType: selection.optionType,
+        lotSize: selection.lotSize,
+      );
+      await showPaperOrderTicketSheet(
+        context: context,
+        symbol: selection.instrumentKey,
+        side: side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY',
+        initialQuantity: '1',
+        contract: contract,
+        cubit: cubit,
+        onSymbolChanged: (_) {},
+        onSideChanged: (_) {},
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open order ticket: $e')),
+        );
+      }
+    } finally {
+      sub.close();
+    }
+  }
+
+  void _openStandaloneFno(String symbol) {
+    final value = symbol.trim().toUpperCase();
+    if (value.isEmpty) return;
+    ProviderScope.containerOf(context)
+        .read(foActiveSymbolProvider.notifier)
+        .state = value;
+    context.go('/app/market/futures-options');
+  }
 
   bool get _hasSymbol => _symbol.trim().isNotEmpty;
 
@@ -459,6 +536,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
               onBuySell: _buySell,
               onOpenFundamentals: _openFundamentalAnalysis,
               onFnoSelected: _openFno,
+              onOpenFno: _openStandaloneFno,
               onFnoQuoteSelected: _onFnoQuoteSelected,
               onFnoTradeRequested: (symbol, side) =>
                   _openFno(symbol, orderSide: side),
@@ -514,6 +592,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                                     onSelectSymbol: _selectSymbol,
                                     onBuySell: _buySell,
                                     onFnoSelected: _openFno,
+                                    onOpenFno: _openStandaloneFno,
                                     onFnoQuoteSelected: _onFnoQuoteSelected,
                                     onFnoTradeRequested: (symbol, side) =>
                                         _openFno(symbol, orderSide: side),
@@ -591,6 +670,7 @@ class _NarrowDeskBody extends StatefulWidget {
     required this.onBuySell,
     required this.onOpenFundamentals,
     required this.onFnoSelected,
+    this.onOpenFno,
     this.onFnoQuoteSelected,
     required this.onFnoTradeRequested,
     required this.midTabBar,
@@ -606,6 +686,7 @@ class _NarrowDeskBody extends StatefulWidget {
   final void Function(String symbol, String side) onBuySell;
   final ValueChanged<String> onOpenFundamentals;
   final ValueChanged<String> onFnoSelected;
+  final ValueChanged<String>? onOpenFno;
   final void Function(String symbol, double? change, double? changePercent)?
       onFnoQuoteSelected;
   final void Function(String symbol, String side) onFnoTradeRequested;
@@ -637,6 +718,7 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
         onSelectSymbol: widget.onSelectSymbol,
         onBuySell: widget.onBuySell,
         onFnoSelected: widget.onFnoSelected,
+        onOpenFno: widget.onOpenFno,
         onFnoQuoteSelected: widget.onFnoQuoteSelected,
         onFnoTradeRequested: widget.onFnoTradeRequested,
         onOpenFundamentals: widget.onOpenFundamentals,

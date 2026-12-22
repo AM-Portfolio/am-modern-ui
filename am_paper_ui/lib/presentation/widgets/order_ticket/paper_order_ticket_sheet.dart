@@ -17,10 +17,11 @@ Future<void> showPaperOrderTicketSheet({
   PaperOrderContract? contract,
   VoidCallback? onOrderPlaced,
   OmsOrder? editOrder,
+  PaperOmsCubit? cubit,
 }) async {
   final colors = context.colors;
   // Modal routes sit above the desk tree — re-provide the same cubit.
-  final cubit = context.read<PaperOmsCubit>();
+  final resolvedCubit = cubit ?? context.read<PaperOmsCubit>();
   GlobalBottomNavVisibility.pushModalLock();
   try {
     await showModalBottomSheet<void>(
@@ -39,7 +40,7 @@ Future<void> showPaperOrderTicketSheet({
         final maxSheetHeight =
             (height - keyboardInset - 16).clamp(0.0, height * 0.9).toDouble();
         return BlocProvider<PaperOmsCubit>.value(
-          value: cubit,
+          value: resolvedCubit,
           child: Padding(
             padding: EdgeInsets.only(bottom: keyboardInset),
             child: SafeArea(

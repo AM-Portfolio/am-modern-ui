@@ -10,7 +10,12 @@ import '../../../data/watchlist_models.dart';
 
 const kNifty50Id = 'nifty-50';
 const kDefaultWatchlistPageSize = 15;
-const kPaperFnoSourceId = 'fno';
+
+/// Toggle mode for the Paper List pane.
+/// In [equity] mode, the list shows normal equity indices & user watchlists.
+/// In [fno] mode, the list filters to F&O-enabled index sources and routes
+/// every row selection to the F&O view (Option Chain / Futures / Margin).
+enum PaperListMode { equity, fno }
 
 /// F&O roots are sourced from the same configured universe as market-data.
 /// Keep this small allowlist here only as the UI fallback until the shared
@@ -68,17 +73,25 @@ class WatchlistController extends ChangeNotifier {
     WatchlistSource(id: 'index:NIFTY MIDCAP 100', name: 'Nifty Midcap 100'),
   ];
 
-  static final List<WatchlistSource> defaultFnoSources = [
-    WatchlistSource(id: kPaperFnoSourceId, name: 'F&O'),
+  static const List<WatchlistSource> defaultFnoIndexSources = [
+    WatchlistSource(id: kNifty50Id, name: 'Nifty 50'),
+    WatchlistSource(id: 'index:NIFTY BANK', name: 'Nifty Bank'),
+    WatchlistSource(id: 'index:SENSEX', name: 'SENSEX'),
+    WatchlistSource(id: 'index:NIFTY FIN SERVICES', name: 'FIN NIFTY'),
   ];
 
-  // Render the static F&O group immediately. `loadSources()` runs in the
-  // background and may wait on the authenticated watchlist request; the menu
-  // must not hide configured F&O roots while that request is pending.
+  static const Set<String> _fnoAllowedAliases = {
+    'NIFTY 50',
+    'NIFTY BANK',
+    'SENSEX',
+    'NIFTY FIN SERVICES',
+    'FIN NIFTY',
+  };
+
   final List<WatchlistSource> sources = [
     ...defaultIndexSources,
-    ...defaultFnoSources,
   ];
+  PaperListMode mode = PaperListMode.equity;
   String selectedSourceId = kNifty50Id;
   List<WatchlistStock> allRows = [];
   int pageIndex = 0;
@@ -110,7 +123,38 @@ class WatchlistController extends ChangeNotifier {
   bool get isIndex =>
       selectedSourceId == kNifty50Id || selectedSourceId.startsWith('index:');
 
-  bool get isFno => selectedSourceId == kPaperFnoSourceId;
+  bool get isFno => mode == PaperListMode.fno;
+
+  /// Sources exposed in the dropdown for the current [mode].
+  /// In [PaperListMode.fno], only the four F&O index aliases are shown.
+  List<WatchlistSource> get visibleSources {
+    if (!isFno) return sources;
+    final filtered = sources.where(_isFnoAllowedSource).toList();
+    // Ensure all four canonical F&O index sources exist in the dropdown.
+    for (final fallback in defaultFnoIndexSources) {
+      final exists = filtered.any(
+        (s) =>
+            s.id == fallback.id ||
+            _normalizeSourceAlias(s) == _normalizeSourceAlias(fallback),
+      );
+      if (!exists) filtered.add(fallback);
+    }
+    return filtered;
+  }
+
+  String _normalizeSourceAlias(WatchlistSource source) {
+    final raw = source.id == kNifty50Id
+        ? 'NIFTY 50'
+        : source.id.startsWith('index:')
+            ? source.id.substring(6)
+            : source.name;
+    return raw.trim().toUpperCase();
+  }
+
+  bool _isFnoAllowedSource(WatchlistSource source) {
+    return _fnoAllowedAliases.contains(_normalizeSourceAlias(source)) ||
+        _fnoAllowedAliases.contains(source.name.trim().toUpperCase());
+  }
 
   bool get pageNeedsQuoteSpinner {
     final page = pageRows;
@@ -170,10 +214,13 @@ class WatchlistController extends ChangeNotifier {
     return value;
   }
 
-  WatchlistSource get selectedSource => sources.firstWhere(
-        (s) => s.id == selectedSourceId,
-        orElse: () => sources.first,
-      );
+  WatchlistSource get selectedSource {
+    final list = visibleSources;
+    return list.firstWhere(
+      (s) => s.id == selectedSourceId,
+      orElse: () => list.isNotEmpty ? list.first : sources.first,
+    );
+  }
 
   PaperMarketClient get client => _client;
 
@@ -204,7 +251,6 @@ class WatchlistController extends ChangeNotifier {
       sources
         ..clear()
         ..addAll(defaultIndexSources)
-        ..addAll(defaultFnoSources)
         ..addAll(currentCustom);
       for (final w in lists) {
         if (w.id.isEmpty) continue;
@@ -215,8 +261,7 @@ class WatchlistController extends ChangeNotifier {
       if (_disposed) return;
       sources
         ..clear()
-        ..addAll(defaultIndexSources)
-        ..addAll(defaultFnoSources);
+        ..addAll(defaultIndexSources);
       _notify();
     }
   }
@@ -229,6 +274,52 @@ class WatchlistController extends ChangeNotifier {
       sources.add(WatchlistSource(id: sourceId, name: cleanSym));
     }
     await selectSource(sourceId);
+  }
+
+  /// Switches between [PaperListMode.equity] and [PaperListMode.fno].
+  /// Preserves internal symbol names for API/WebSocket calls.
+  Future<void> setMode(PaperListMode nextMode) async {
+    if (nextMode == mode) return;
+    mode = nextMode;
+    if (isFno) {
+      // Close equity depth panel when entering F&O mode.
+      expandedDepthSymbol = null;
+      depthQuote = null;
+      depthLoading = false;
+      final allowed = visibleSources;
+      if (!allowed.any((s) => s.id == selectedSourceId)) {
+        await selectSource(kNifty50Id);
+        return;
+      }
+      if (isNifty) {
+        _prependNifty50IfMissing();
+        pageIndex = 0;
+        _notify();
+        await refreshVisibleQuotes();
+        return;
+      }
+      _notify();
+      return;
+    }
+
+    // Returning to equity mode: drop the synthetic NIFTY 50 row if present.
+    if (isNifty) {
+      allRows = allRows
+          .where((r) => r.symbol.trim().toUpperCase() != 'NIFTY 50')
+          .toList();
+      if (pageIndex >= pageCount) {
+        pageIndex = (pageCount - 1).clamp(0, 9999);
+      }
+    }
+    _notify();
+  }
+
+  void _prependNifty50IfMissing() {
+    final alreadyPresent =
+        allRows.any((r) => r.symbol.trim().toUpperCase() == 'NIFTY 50');
+    if (!alreadyPresent) {
+      allRows = [_client.stockFromSymbol('NIFTY 50'), ...allRows];
+    }
   }
 
   Future<void> selectSource(String id) async {
@@ -248,17 +339,6 @@ class WatchlistController extends ChangeNotifier {
     _notify();
 
     try {
-      if (id == kPaperFnoSourceId) {
-        // F&O is a normal top-level source. Show its configured underlyings
-        // in the watchlist; selecting a row opens that underlying's FoPage.
-        allRows = kPaperFnoUnderlyings
-            .map((symbol) => _client.stockFromSymbol(symbol))
-            .toList(growable: false);
-        loadingList = false;
-        _notify();
-        await refreshVisibleQuotes();
-        return;
-      }
       List<WatchlistStock> rows;
       if (id == kNifty50Id || id.startsWith('index:')) {
         final symbol = id == kNifty50Id ? 'NIFTY 50' : id.substring(6);
@@ -275,6 +355,11 @@ class WatchlistController extends ChangeNotifier {
       }
       if (_disposed) return;
       allRows = rows;
+      // In F&O mode with Nifty 50 selected, prepend NIFTY 50 itself above
+      // its constituent stocks so the index itself is directly selectable.
+      if (isFno && id == kNifty50Id) {
+        _prependNifty50IfMissing();
+      }
       loadingList = false;
       listError = null;
       pageIndex = 0;

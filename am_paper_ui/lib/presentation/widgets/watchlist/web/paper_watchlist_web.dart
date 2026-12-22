@@ -14,6 +14,7 @@ class PaperWatchlistWeb extends StatefulWidget {
     required this.onSelectSymbol,
     required this.onBuySell,
     this.onOpenFundamentals,
+    this.onOpenFno,
     this.showSearch = true,
   });
 
@@ -22,6 +23,7 @@ class PaperWatchlistWeb extends StatefulWidget {
   final ValueChanged<String> onSelectSymbol;
   final WatchlistSideCallback onBuySell;
   final ValueChanged<String>? onOpenFundamentals;
+  final ValueChanged<String>? onOpenFno;
   final bool showSearch;
 
   @override
@@ -47,6 +49,23 @@ class _PaperWatchlistWebState extends State<PaperWatchlistWeb> {
                 Text(
                   'Paper List',
                   style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(width: 10),
+                CustomRollingSwitch(
+                  value: controller.mode == PaperListMode.fno,
+                  textOff: 'Equity',
+                  textOn: 'F&O',
+                  iconOff: Icons.show_chart,
+                  iconOn: Icons.candlestick_chart,
+                  colorOn: ModuleColors.market,
+                  colorOff: ModuleColors.market.withValues(alpha: 0.22),
+                  textOffColor: context.colors.textPrimary,
+                  width: 96,
+                  height: 30,
+                  textSize: 12,
+                  onChanged: (isFno) => controller.setMode(
+                    isFno ? PaperListMode.fno : PaperListMode.equity,
+                  ),
                 ),
                 const Spacer(),
                 if (controller.refreshing || controller.loadingList)
@@ -77,7 +96,7 @@ class _PaperWatchlistWebState extends State<PaperWatchlistWeb> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: WatchlistSourceDropdown(
               selected: controller.selectedSource,
-              sources: List.of(controller.sources),
+              sources: List.of(controller.visibleSources),
               onSelected: (id) => controller.selectSource(id),
               onCreateWatchlist: () async {
                 final sym = widget.selectedSymbol.isNotEmpty
@@ -126,6 +145,7 @@ class _PaperWatchlistWebState extends State<PaperWatchlistWeb> {
             compact: false,
             onBuySell: widget.onBuySell,
             onOpenFundamentals: widget.onOpenFundamentals,
+            onOpenFno: widget.onOpenFno,
             onSelectSymbol: widget.onSelectSymbol,
           ),
           WatchlistPaginationFooter(controller: controller),

@@ -17,6 +17,7 @@ class WatchlistListBody extends StatelessWidget {
     required this.compact,
     required this.onBuySell,
     this.onOpenFundamentals,
+    this.onOpenFno,
     required this.onSelectSymbol,
   });
 
@@ -25,6 +26,7 @@ class WatchlistListBody extends StatelessWidget {
   final bool compact;
   final WatchlistSideCallback onBuySell;
   final ValueChanged<String>? onOpenFundamentals;
+  final ValueChanged<String>? onOpenFno;
   final ValueChanged<String> onSelectSymbol;
 
   @override
@@ -138,6 +140,7 @@ class WatchlistListBody extends StatelessWidget {
                                 enableHover: !compact,
                                 actionsEnabled: true,
                                 derivativeOnly: controller.isFno,
+                                showFnoBadge: controller.isFno,
                                 showRemove: false,
                                 onHover: (h) => controller.setHoveredSymbol(
                                   h ? stock.symbol : null,
@@ -161,6 +164,9 @@ class WatchlistListBody extends StatelessWidget {
                                     onSelectSymbol(stock.symbol);
                                   }
                                 },
+                                onOpenFno: onOpenFno == null
+                                    ? null
+                                    : () => onOpenFno!(stock.symbol),
                                 onAddToWatchlist: () async {
                                   final saved = await AddToWatchlistPopup.show(
                                       context, stock.symbol);

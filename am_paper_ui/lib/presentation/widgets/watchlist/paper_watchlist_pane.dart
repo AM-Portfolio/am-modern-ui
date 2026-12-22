@@ -23,6 +23,7 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
     this.onFnoQuoteSelected,
     this.onFnoTradeRequested,
     this.onOpenFundamentals,
+    this.onOpenFno,
     this.compactChrome = false,
     this.showRecentHistory = false,
     this.showSearch = true,
@@ -40,6 +41,9 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
 
   /// Opens Equity Insider / fundamental analysis for the symbol.
   final ValueChanged<String>? onOpenFundamentals;
+
+  /// Redirects to the standalone F&O page for the selected symbol.
+  final ValueChanged<String>? onOpenFno;
 
   /// Mobile: hide title/refresh row; discovery via Global Search.
   final bool compactChrome;
@@ -141,6 +145,7 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
             onSelectSymbol: widget.onSelectSymbol,
             onBuySell: widget.onBuySell,
             onOpenFundamentals: widget.onOpenFundamentals,
+            onOpenFno: widget.onOpenFno,
             showSearch: widget.showSearch,
             onOpenAllIndices: widget.onOpenAllIndices,
           );
@@ -162,6 +167,7 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
           onSelectSymbol: widget.onSelectSymbol,
           onBuySell: widget.onBuySell,
           onOpenFundamentals: widget.onOpenFundamentals,
+          onOpenFno: widget.onOpenFno,
           showSearch: widget.showSearch,
         );
         if (!widget.showRecentHistory) return web;

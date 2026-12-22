@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:am_doc_intelligence_ui/am_doc_intelligence_ui.dart' show StatementImportTracker;
+import 'package:am_paper_ui/am_paper_ui.dart' show PaperDeskScreen;
 import 'package:am_auth_ui/am_auth_ui.dart';
 import 'package:am_common/am_common.dart' as common;
 import 'package:am_library/am_library.dart';
@@ -42,6 +43,7 @@ class _AMAppState extends ConsumerState<AMApp> {
   @override
   void initState() {
     super.initState();
+    PaperDeskScreen.registerStandaloneFnoOrderBridge();
     _authCubit = getIt<AuthCubit>();
     // Verify/reset deep links own session setup. Running restore in parallel
     // can emit Unauthenticated after confirm and bounce the user to login.

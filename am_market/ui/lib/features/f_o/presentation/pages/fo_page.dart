@@ -414,16 +414,25 @@ class FoPageState extends ConsumerState<FoPage>
         );
       case 0:
       default:
+        final effectiveBuy = widget.onFnoBuy ??
+            (FnoPaperOrderBridge.onOrder == null
+                ? null
+                : (selection) =>
+                    FnoPaperOrderBridge.onOrder!(context, selection, 'BUY'));
+        final effectiveSell = widget.onFnoSell ??
+            (FnoPaperOrderBridge.onOrder == null
+                ? null
+                : (selection) =>
+                    FnoPaperOrderBridge.onOrder!(context, selection, 'SELL'));
         return KeyedSubtree(
           key: const ValueKey('option-chain-tab'),
           child: OptionChainView(
             key: _optionChainKey,
             showExpiryInToolbar: !isMobile,
             layoutWidth: availableWidth,
-            paperTradingActions:
-                widget.onFnoBuy != null || widget.onFnoSell != null,
-            onBuy: widget.onFnoBuy,
-            onSell: widget.onFnoSell,
+            paperTradingActions: effectiveBuy != null || effectiveSell != null,
+            onBuy: effectiveBuy,
+            onSell: effectiveSell,
           ),
         );
     }
