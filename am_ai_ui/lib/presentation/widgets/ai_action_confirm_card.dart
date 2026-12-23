@@ -116,7 +116,8 @@ class _AiActionConfirmCardState extends ConsumerState<AiActionConfirmCard> {
         });
       } else {
         setState(() {
-          _error = 'Action was rejected or expired. Please try again.';
+          _error = ref.read(aiChatProvider.notifier).lastConfirmError ??
+              'Action was rejected or expired. Please try again.';
           _loading = false;
         });
       }

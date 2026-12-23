@@ -13,6 +13,7 @@ import '../theme/ai_chat_theme.dart';
 import '../utils/greeting_first_name.dart';
 import '../widgets/ai_history_drawer.dart';
 import '../widgets/ai_message_format.dart';
+import '../widgets/ai_tool_steps_card.dart';
 import '../widgets/ai_widget_factory.dart';
 import '../../data/ai_intent_response.dart';
 import '../../data/ai_usage_service.dart';
@@ -648,6 +649,7 @@ class _MessageBubble extends StatelessWidget {
                     baseStyle: baseStyle,
                   )
                 else ...[
+                  AiToolStepsCard(message: message),
                   if (showTextBubble)
                     _AssistantTextBubble(
                       message: message,
@@ -664,25 +666,6 @@ class _MessageBubble extends StatelessWidget {
                           ? fallbackText
                           : 'No response received. Check your connection and try again.',
                       baseStyle: baseStyle,
-                    ),
-                  if (message.isStreaming && message.activeTool != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6, left: 4),
-                      child: Row(
-                        children: [
-                          Icon(Icons.bolt_rounded,
-                              size: 12, color: context.aiPrimary),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Running ${AiMessageFormat.toolLabel(message.activeTool!)}…',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w500,
-                              color: context.aiPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   if (message.response != null)
                     AiWidgetFactory.build(

@@ -220,6 +220,17 @@ class AiChatService {
         },
       );
       return r.data as Map<String, dynamic>?;
+    } on DioException catch (e) {
+      // Surface the server's reason (e.g. "already used", "market is closed").
+      final body = e.response?.data;
+      final detail = body is Map ? (body['message'] ?? body['detail']) : null;
+      return {
+        'status': 'error',
+        'message': detail?.toString() ??
+            (e.type == DioExceptionType.receiveTimeout
+                ? 'The request is taking longer than expected. Check your portfolio shortly before retrying.'
+                : 'Could not reach the AI service.'),
+      };
     } catch (_) {
       return null;
     }
