@@ -17,8 +17,11 @@ final aiChatServiceProvider = Provider<AiChatService>((ref) {
   final dio = Dio(
     BaseOptions(
       baseUrl: AiChatService.baseUrl,
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 45),
+      // On Flutter web, connectTimeout also covers waiting for the first byte,
+      // and an agent turn (LLM + several tool calls) can take 30-60s.
+      // 15s aborted normal answers with "connection took longer than 0:00:15".
+      connectTimeout: const Duration(seconds: 90),
+      receiveTimeout: const Duration(seconds: 120),
       headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
       extra: kIsWeb ? const {'withCredentials': true} : null,
     ),
@@ -170,6 +173,7 @@ class AiChatNotifier extends Notifier<ChatState> {
 
           case StreamEventType.toolStart:
             state = state.copyWith(activeTool: event.tool);
+            _mutateSteps((s) => [...s, ToolStep(tool: event.tool ?? 'tool')]);
             _updateLastMessage(
               text: fullText.toString(),
               activeTool: event.tool,
@@ -182,6 +186,14 @@ class AiChatNotifier extends Notifier<ChatState> {
               toolsUsed.add(event.tool!);
             }
             state = state.copyWith(activeTool: null);
+            _mutateSteps((s) {
+              final i = s.lastIndexWhere(
+                  (x) => x.tool == event.tool && !x.done);
+              if (i < 0) return s;
+              final c = [...s];
+              c[i] = c[i].finish();
+              return c;
+            });
             _updateLastMessage(
               text: fullText.toString(),
               activeTool: null,
@@ -369,6 +381,14 @@ class AiChatNotifier extends Notifier<ChatState> {
         lower.contains('stream connection failed');
   }
 
+  void _mutateSteps(List<ToolStep> Function(List<ToolStep>) f) {
+    if (state.messages.isEmpty) return;
+    final list = List<ChatMessage>.from(state.messages);
+    final i = list.length - 1;
+    list[i] = list[i].copyWith(steps: f(list[i].steps));
+    state = state.copyWith(messages: list);
+  }
+
   /// Helper to update the latest assistant bubble in place
   void _updateLastMessage({
     required String text,
@@ -429,8 +449,15 @@ class AiChatNotifier extends Notifier<ChatState> {
       confirmToken: confirmToken,
       userId: userId,
     );
-    return response != null && response['status'] == 'confirmed';
+    final ok = response != null && response['status'] == 'confirmed';
+    lastConfirmError = ok
+        ? null
+        : (response?['message'] ?? response?['detail'])?.toString();
+    return ok;
   }
+
+  /// Reason the last [confirmAction] did not succeed (shown on the confirm card).
+  String? lastConfirmError;
 
   /// Drops local messages and resets sessionId for a fresh conversation.
   void clearChat() {

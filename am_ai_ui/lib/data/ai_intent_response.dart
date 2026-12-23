@@ -49,6 +49,28 @@ class AiIntentResponse {
 // Chat message bubble — local conversation model
 enum ChatRole { user, assistant }
 
+/// One tool call shown in the assistant's "chain of thought" card.
+class ToolStep {
+  final String tool;
+  final bool done;
+  final DateTime startedAt;
+  final Duration? duration;
+
+  ToolStep({
+    required this.tool,
+    this.done = false,
+    DateTime? startedAt,
+    this.duration,
+  }) : startedAt = startedAt ?? DateTime.now();
+
+  ToolStep finish() => ToolStep(
+        tool: tool,
+        done: true,
+        startedAt: startedAt,
+        duration: DateTime.now().difference(startedAt),
+      );
+}
+
 class ChatMessage {
   final ChatRole role;
   final String text;
@@ -57,6 +79,7 @@ class ChatMessage {
   final bool isStreaming;
   final String? activeTool;
   final String? userRating; // 'thumbs_up' | 'thumbs_down' | null
+  final List<ToolStep> steps;
 
   ChatMessage({
     required this.role,
@@ -66,6 +89,7 @@ class ChatMessage {
     this.isStreaming = false,
     this.activeTool,
     this.userRating,
+    this.steps = const [],
   }) : timestamp = timestamp ?? DateTime.now();
 
   ChatMessage copyWith({
@@ -76,6 +100,7 @@ class ChatMessage {
     bool? isStreaming,
     String? activeTool,
     String? userRating,
+    List<ToolStep>? steps,
   }) =>
       ChatMessage(
         role: role ?? this.role,
@@ -85,5 +110,6 @@ class ChatMessage {
         isStreaming: isStreaming ?? this.isStreaming,
         activeTool: activeTool ?? this.activeTool,
         userRating: userRating ?? this.userRating,
+        steps: steps ?? this.steps,
       );
 }
