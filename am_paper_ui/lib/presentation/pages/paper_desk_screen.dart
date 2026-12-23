@@ -12,6 +12,7 @@ import '../../providers/paper_oms_providers.dart';
 import '../paper_oms_cubit.dart';
 import '../paper_oms_state.dart';
 import '../widgets/paper_analyser_pane.dart';
+import '../widgets/paper_fno_mobile_depth_panel.dart';
 import '../widgets/paper_order_ticket.dart';
 import '../widgets/paper_order_ticket_sheet.dart';
 import '../widgets/paper_orders_pane.dart';
@@ -482,6 +483,9 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
             paperOrderSide: _fnoOrderSide,
             fallbackChange: _fnoFallbackChange,
             fallbackChangePercent: _fnoFallbackChangePercent,
+            mobileHeaderFooter: PaperFnoMobileDepthPanel(
+              symbol: _fnoUnderlying!,
+            ),
             onFnoBuy: _fnoBuy,
             onFnoSell: _fnoSell,
             onFutureBuy: _futureBuy,

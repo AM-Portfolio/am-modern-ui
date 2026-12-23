@@ -119,7 +119,7 @@ class WatchlistListBody extends StatelessWidget {
                           final expanded =
                               controller.expandedDepthSymbol == stock.symbol;
                           final showActions = controller.isFno
-                              ? (compact || hovered)
+                              ? (!compact && hovered)
                               : (compact
                                   ? controller.actionSymbol == stock.symbol
                                   : hovered);

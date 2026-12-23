@@ -503,9 +503,9 @@ class WatchlistController extends ChangeNotifier {
     if (isFno) {
       onFnoQuoteSelected?.call(stock.symbol, stock.change, stock.changePercent);
       onFnoSelected?.call(stock.symbol);
-      return;
+    } else {
+      onSelectSymbol(stock.symbol);
     }
-    onSelectSymbol(stock.symbol);
     if (expandedDepthSymbol == stock.symbol) {
       closeDepth();
       return;

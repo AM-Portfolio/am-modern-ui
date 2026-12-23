@@ -17,6 +17,7 @@ class FoHeaderCard extends ConsumerStatefulWidget {
     this.onBack,
     this.fallbackChange,
     this.fallbackChangePercent,
+    this.mobileFooter,
     super.key,
   });
 
@@ -24,6 +25,7 @@ class FoHeaderCard extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
   final double? fallbackChange;
   final double? fallbackChangePercent;
+  final Widget? mobileFooter;
 
   @override
   ConsumerState<FoHeaderCard> createState() => _FoHeaderCardState();
@@ -240,6 +242,10 @@ class _FoHeaderCardState extends ConsumerState<FoHeaderCard> {
                   statusColor: statusColor,
                   statusTooltip: statusTooltip,
                 ),
+                if (isMobile && widget.mobileFooter != null) ...[
+                  SizedBox(height: AppSpacing.xs),
+                  widget.mobileFooter!,
+                ],
               ],
             ),
           ),
