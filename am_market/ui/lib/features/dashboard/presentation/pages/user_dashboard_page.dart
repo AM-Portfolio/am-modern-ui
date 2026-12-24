@@ -50,12 +50,17 @@ class UserDashboardPage extends ConsumerStatefulWidget {
     super.key,
     this.onTopMoverSelected,
     this.onStockSelected,
+    this.activeListenable,
   });
 
   /// Host-owned navigation callback. The dashboard only emits the selected
   /// symbol; MarketContent owns surface selection and Equity Insider routing.
   final ValueChanged<String>? onTopMoverSelected;
   final ValueChanged<String>? onStockSelected;
+
+  /// Optional host-owned active flag so the dashboard can pause polling when
+  /// another tab is visible without requiring a GlobalKey.
+  final ValueListenable<bool>? activeListenable;
 
   @override
   UserDashboardPageState createState() => UserDashboardPageState();
@@ -395,8 +400,29 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     }
   }
 
+  void _onDashboardActiveChanged() {
+    final listenable = widget.activeListenable;
+    if (listenable != null) {
+      setDashboardActive(listenable.value);
+    }
+  }
+
+  @override
+  void didUpdateWidget(UserDashboardPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeListenable != widget.activeListenable) {
+      oldWidget.activeListenable?.removeListener(_onDashboardActiveChanged);
+      final next = widget.activeListenable;
+      if (next != null) {
+        next.addListener(_onDashboardActiveChanged);
+        setDashboardActive(next.value);
+      }
+    }
+  }
+
   @override
   void dispose() {
+    widget.activeListenable?.removeListener(_onDashboardActiveChanged);
     _moversRefreshTimer?.cancel();
     _liveRankTimer?.cancel();
     // REMOVED: _indicesScrollController.dispose();
@@ -415,6 +441,11 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
   @override
   void initState() {
     super.initState();
+    final activeListenable = widget.activeListenable;
+    if (activeListenable != null) {
+      _isDashboardActive = activeListenable.value;
+      activeListenable.addListener(_onDashboardActiveChanged);
+    }
     _apiService = ApiService();
     ref.listenManual(marketIsOpenProvider, (previous, next) {
       _onMoversMarketStatus(previous?.asData?.value, next.asData?.value);

@@ -452,16 +452,20 @@ class PaperOrderTicketMobile extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                 ],
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: ctaColor,
-                    foregroundColor: colors.actionPrimaryFg,
-                    minimumSize: const Size.fromHeight(44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  onPressed: submitting || c.localSubmitting || sym.isEmpty
+                CustomSlideToAct(
+                  key: ValueKey('order_ticket_slide_${c.side}_${c.orderType}'),
+                  text: submitting || c.localSubmitting
+                      ? 'Submitting…'
+                      : c.ctaLabel,
+                  height: 48,
+                  borderRadius: 10,
+                  outerColor: ctaColor,
+                  innerColor: colors.actionPrimaryFg,
+                  textColor: colors.actionPrimaryFg,
+                  iconColor: ctaColor,
+                  enabled: !(submitting || c.localSubmitting || sym.isEmpty),
+                  resetAfterSubmit: true,
+                  onSubmit: submitting || c.localSubmitting || sym.isEmpty
                       ? null
                       : () => c.submit(
                             context,
@@ -470,15 +474,6 @@ class PaperOrderTicketMobile extends StatelessWidget {
                                 ? null
                                 : double.tryParse(wallet!.available),
                           ),
-                  child: Text(
-                    submitting || c.localSubmitting
-                        ? 'Submitting…'
-                        : c.ctaLabel,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
-                  ),
                 ),
               ],
             ),

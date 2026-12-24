@@ -131,14 +131,54 @@ class FuturesContractMobileTile extends StatelessWidget {
                     children: [
                       if (onBuy != null)
                         Expanded(
-                            child: OutlinedButton(
-                                onPressed: onBuy, child: const Text('Buy'))),
+                          child: OutlinedButton(
+                            onPressed: onBuy,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: marketTheme.positive,
+                              backgroundColor:
+                                  marketTheme.positive.withValues(alpha: 0.08),
+                              side: BorderSide(
+                                color:
+                                    marketTheme.positive.withValues(alpha: 0.45),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              textStyle: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            child: const Text('Buy'),
+                          ),
+                        ),
                       if (onBuy != null && onSell != null)
                         const SizedBox(width: 8),
                       if (onSell != null)
                         Expanded(
-                            child: OutlinedButton(
-                                onPressed: onSell, child: const Text('Sell'))),
+                          child: OutlinedButton(
+                            onPressed: onSell,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: marketTheme.negative,
+                              backgroundColor:
+                                  marketTheme.negative.withValues(alpha: 0.08),
+                              side: BorderSide(
+                                color:
+                                    marketTheme.negative.withValues(alpha: 0.45),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              textStyle: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            child: const Text('Sell'),
+                          ),
+                        ),
                     ],
                   ),
                 ],
