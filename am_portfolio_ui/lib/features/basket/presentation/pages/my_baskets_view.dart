@@ -29,6 +29,9 @@ class MyBasketsView extends ConsumerStatefulWidget {
 }
 
 class _MyBasketsViewState extends ConsumerState<MyBasketsView> {
+  // Drafts are listed across every portfolio so Fin AI drafts (saved on the Paper
+  // portfolio) show up no matter which portfolio is selected.
+  static const _allDraftsPortfolio = '';
   _MyBasketsFilter _filter = _MyBasketsFilter.all;
 
   Future<void> _refresh() async {
@@ -36,13 +39,13 @@ class _MyBasketsViewState extends ConsumerState<MyBasketsView> {
         myBasketsProvider(userId: widget.userId, portfolioId: ''));
     ref.invalidate(basketDraftsProvider((
       userId: widget.userId,
-      portfolioId: widget.portfolioId,
+      portfolioId: _allDraftsPortfolio,
     )));
     await Future.wait([
       ref.read(myBasketsProvider(userId: widget.userId, portfolioId: '').future),
       ref.read(basketDraftsProvider((
         userId: widget.userId,
-        portfolioId: widget.portfolioId,
+        portfolioId: _allDraftsPortfolio,
       )).future),
     ]);
   }
@@ -54,7 +57,7 @@ class _MyBasketsViewState extends ConsumerState<MyBasketsView> {
     );
     final draftsAsync = ref.watch(basketDraftsProvider((
       userId: widget.userId,
-      portfolioId: widget.portfolioId,
+      portfolioId: _allDraftsPortfolio,
     )));
 
     if (basketsAsync.isLoading && draftsAsync.isLoading) {
@@ -415,18 +418,9 @@ class _DraftBasketCard extends ConsumerWidget {
       if (keep != true) return;
     }
 
-    if (draft.sourcePortfolioId.isNotEmpty &&
-        draft.sourcePortfolioId != portfolioId) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-                'This draft belongs to a different portfolio. Switch portfolio to continue.'),
-          ),
-        );
-      }
-      return;
-    }
+    final draftPortfolioId = draft.sourcePortfolioId.isNotEmpty
+        ? draft.sourcePortfolioId
+        : portfolioId;
 
     try {
       final repository = await ref.read(basketRepositoryProvider.future);
@@ -452,7 +446,7 @@ class _DraftBasketCard extends ConsumerWidget {
         context,
         opportunity: opportunity,
         userId: userId,
-        portfolioId: portfolioId,
+        portfolioId: draftPortfolioId,
         draftId: detail.id,
       );
     } catch (e) {
