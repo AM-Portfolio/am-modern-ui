@@ -291,8 +291,9 @@ class WatchlistController extends ChangeNotifier {
         await selectSource(kNifty50Id);
         return;
       }
-      if (isNifty) {
-        _prependNifty50IfMissing();
+      final indexSym = _fnoIndexSymbolFor(selectedSourceId);
+      if (indexSym != null) {
+        _prependIndexIfMissing(indexSym);
         pageIndex = 0;
         _notify();
         await refreshVisibleQuotes();
@@ -302,10 +303,11 @@ class WatchlistController extends ChangeNotifier {
       return;
     }
 
-    // Returning to equity mode: drop the synthetic NIFTY 50 row if present.
-    if (isNifty) {
+    // Returning to equity mode: drop the synthetic F&O index row if present.
+    final indexSym = _fnoIndexSymbolFor(selectedSourceId);
+    if (indexSym != null) {
       allRows = allRows
-          .where((r) => r.symbol.trim().toUpperCase() != 'NIFTY 50')
+          .where((r) => r.symbol.trim().toUpperCase() != indexSym)
           .toList();
       if (pageIndex >= pageCount) {
         pageIndex = (pageCount - 1).clamp(0, 9999);
@@ -314,11 +316,20 @@ class WatchlistController extends ChangeNotifier {
     _notify();
   }
 
-  void _prependNifty50IfMissing() {
+  String? _fnoIndexSymbolFor(String sourceId) {
+    if (sourceId == kNifty50Id) return 'NIFTY 50';
+    if (sourceId.startsWith('index:')) {
+      final sym = sourceId.substring(6).trim().toUpperCase();
+      if (kPaperFnoIndexUnderlyings.contains(sym)) return sym;
+    }
+    return null;
+  }
+
+  void _prependIndexIfMissing(String indexSymbol) {
     final alreadyPresent =
-        allRows.any((r) => r.symbol.trim().toUpperCase() == 'NIFTY 50');
+        allRows.any((r) => r.symbol.trim().toUpperCase() == indexSymbol);
     if (!alreadyPresent) {
-      allRows = [_client.stockFromSymbol('NIFTY 50'), ...allRows];
+      allRows = [_client.stockFromSymbol(indexSymbol), ...allRows];
     }
   }
 
@@ -355,10 +366,13 @@ class WatchlistController extends ChangeNotifier {
       }
       if (_disposed) return;
       allRows = rows;
-      // In F&O mode with Nifty 50 selected, prepend NIFTY 50 itself above
+      // In F&O mode with an F&O index selected, prepend the index itself above
       // its constituent stocks so the index itself is directly selectable.
-      if (isFno && id == kNifty50Id) {
-        _prependNifty50IfMissing();
+      if (isFno) {
+        final indexSym = _fnoIndexSymbolFor(id);
+        if (indexSym != null) {
+          _prependIndexIfMissing(indexSym);
+        }
       }
       loadingList = false;
       listError = null;
