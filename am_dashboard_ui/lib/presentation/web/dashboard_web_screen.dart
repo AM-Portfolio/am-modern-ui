@@ -13,7 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 bool _dashboardDataMarked = false;
 
 /// Pixel-perfect Lumina web dashboard screen with Glassmorphism and Dark Theme.
-class DashboardWebScreen extends ConsumerWidget {
+class DashboardWebScreen extends ConsumerStatefulWidget {
   final String userId;
   final VoidCallback? onOpenDocIntel;
   final VoidCallback? onOpenPaper;
@@ -29,6 +29,23 @@ class DashboardWebScreen extends ConsumerWidget {
     this.onQuickAdd,
   });
 
+  @override
+  ConsumerState<DashboardWebScreen> createState() => _DashboardWebScreenState();
+}
+
+class _DashboardWebScreenState extends ConsumerState<DashboardWebScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Re-sync Dashboard KPI summary when returning from Portfolio Overview
+    // so live market moves don't lag behind PortfolioCubit until manual refresh.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.invalidate(dashboardSummaryProvider(widget.userId));
+      ref.invalidate(dashboardStreamProvider(widget.userId));
+    });
+  }
+
   void _listenDashboardFirstData(WidgetRef ref, String tfCode) {
     void markIfReady(AsyncValue<dynamic> next) {
       if (!_dashboardDataMarked && next.hasValue) {
@@ -37,23 +54,24 @@ class DashboardWebScreen extends ConsumerWidget {
       }
     }
 
-    ref.listen(dashboardStreamProvider(userId), (_, next) => markIfReady(next));
+    ref.listen(dashboardStreamProvider(widget.userId), (_, next) => markIfReady(next));
     ref.listen(
-      moversStreamProvider(userId, timeFrame: tfCode),
+      moversStreamProvider(widget.userId, timeFrame: tfCode),
       (_, next) => markIfReady(next),
     );
     ref.listen(
-      recentActivityProvider(userId, page: 0, size: 10),
+      recentActivityProvider(widget.userId, page: 0, size: 10),
       (_, next) => markIfReady(next),
     );
     ref.listen(
-      portfolioOverviewsProvider(userId),
+      portfolioOverviewsProvider(widget.userId),
       (_, next) => markIfReady(next),
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final userId = widget.userId;
     ref.watch(dashboardStreamingSessionProvider(userId));
     ref.listen(appTimeFrameProvider, (previous, next) {
       if (previous != next) {
@@ -172,9 +190,9 @@ class DashboardWebScreen extends ConsumerWidget {
                               userId: userId,
                               glass: false,
                               onSurface: onSurface,
-                              onOpenPaper: onOpenPaper,
-                              onOpenUsers: onOpenUsers,
-                              onQuickAdd: onQuickAdd,
+                              onOpenPaper: widget.onOpenPaper,
+                              onOpenUsers: widget.onOpenUsers,
+                              onQuickAdd: widget.onQuickAdd,
                             ),
                           ),
                         ),
@@ -185,9 +203,9 @@ class DashboardWebScreen extends ConsumerWidget {
                       userId: userId,
                       layout: layout,
                       timeFrameCode: tfCode,
-                      onOpenDocIntel: onOpenDocIntel,
-                      onOpenPaper: onOpenPaper,
-                      onOpenUsers: onOpenUsers,
+                      onOpenDocIntel: widget.onOpenDocIntel,
+                      onOpenPaper: widget.onOpenPaper,
+                      onOpenUsers: widget.onOpenUsers,
                     ),
                   ],
                 ),
