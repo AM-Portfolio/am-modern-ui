@@ -135,6 +135,17 @@ class ApiClient {
       _sessionExpiredNotified = false;
       AppLogger.debug('Attach token to header (length: ${token.length})');
     } else {
+      final isSameOriginBff = kIsWeb &&
+          token != null &&
+          token.isNotEmpty &&
+          !_shouldAttachBearer(token) &&
+          (baseUrl.isEmpty || baseUrl == Uri.base.origin);
+      if (requireAuth && !isSameOriginBff) {
+        // Fail fast when no attachable JWT remains after refresh so
+        // unauthenticated requests never hit the server and cascade 401s.
+        _notifySessionExpiredOnce();
+        throw ApiException('Session expired', statusCode: 401);
+      }
       AppLogger.debug(
         'No Bearer auth for request (requireAuth: $requireAuth, token: ${token == null ? 'null' : 'present-non-jwt'})',
       );

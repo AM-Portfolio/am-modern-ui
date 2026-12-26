@@ -139,6 +139,15 @@ Map<String, dynamic> mergeFutureContractQuote(
   for (final field in quoteFields) {
     if (quote[field] != null) merged[field] = quote[field];
   }
+  // Fall back to nested OHLC values when top-level keys are absent.
+  final ohlc = quote['ohlc'];
+  if (ohlc is Map) {
+    for (final field in const ['open', 'high', 'low', 'close']) {
+      if (quote[field] == null && ohlc[field] != null) {
+        merged[field] = ohlc[field];
+      }
+    }
+  }
   return merged;
 }
 

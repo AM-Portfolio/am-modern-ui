@@ -27,6 +27,7 @@ class FoPage extends ConsumerStatefulWidget {
     this.paperOrderSide,
     this.fallbackChange,
     this.fallbackChangePercent,
+    this.mobileHeaderFooter,
     this.embedSection = FoEmbedSection.optionChain,
     this.onFnoBuy,
     this.onFnoSell,
@@ -49,6 +50,10 @@ class FoPage extends ConsumerStatefulWidget {
   final String? paperOrderSide;
   final double? fallbackChange;
   final double? fallbackChangePercent;
+
+  /// Optional mobile-only widget rendered inside [FoHeaderCard] beneath the
+  /// summary metrics row (used by Paper Trading for expandable market depth).
+  final Widget? mobileHeaderFooter;
 
   /// Chart bottom: which of the three main F&O sections to show.
   final FoEmbedSection embedSection;
@@ -294,17 +299,17 @@ class FoPageState extends ConsumerState<FoPage>
             ? selectedExpiry
             : responseExpiry;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FoHeaderCard(
-          symbol: symbol,
-          onBack: _onBackToLanding,
-          fallbackChange: widget.fallbackChange,
-          fallbackChangePercent: widget.fallbackChangePercent,
-        ),
-        if (widget.paperOrderSide != null) ...[
-          Padding(
+    final headerCard = FoHeaderCard(
+      symbol: symbol,
+      onBack: _onBackToLanding,
+      fallbackChange: widget.fallbackChange,
+      fallbackChangePercent: widget.fallbackChangePercent,
+      mobileFooter: widget.mobileHeaderFooter,
+    );
+
+    final paperOrderHint = widget.paperOrderSide == null
+        ? null
+        : Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: Text(
               '${widget.paperOrderSide!.toUpperCase()} paper order: choose a CALL or PUT premium (LTP) in the chain below to pick that exact strike and open its order ticket.',
@@ -312,87 +317,119 @@ class FoPageState extends ConsumerState<FoPage>
                     color: colors.textSecondary,
                   ),
             ),
+          );
+
+    final tabBar = Builder(
+      builder: (tabContext) {
+        final tabs = TabBar(
+          controller: _tabController,
+          isScrollable: !isMobile,
+          tabAlignment: isMobile ? null : TabAlignment.start,
+          indicatorColor: ModuleColors.market,
+          indicatorWeight: isMobile ? 2 : 2.5,
+          dividerHeight: isMobile ? 0.5 : 1,
+          labelColor: colors.textPrimary,
+          unselectedLabelColor: colors.textSecondary,
+          labelPadding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 10 : 16,
           ),
+          labelStyle: TextStyle(
+            fontSize: isMobile ? 12.5 : 14,
+            fontWeight: FontWeight.w600,
+            height: 1.1,
+          ),
+          unselectedLabelStyle: TextStyle(
+            fontSize: isMobile ? 12.5 : 14,
+            fontWeight: FontWeight.w500,
+            height: 1.1,
+          ),
+          tabs: [
+            for (final title in const [
+              'Option Chain',
+              'Futures Contracts',
+              'Margin Calculator',
+            ])
+              Tab(
+                height: isMobile ? 36 : 46,
+                child: isMobile
+                    ? FittedBox(fit: BoxFit.scaleDown, child: Text(title))
+                    : Text(title),
+              ),
+          ],
+        );
+        if (!isMobile) return tabs;
+        return Row(
+          children: [
+            Expanded(child: tabs),
+            SizedBox(
+              width: 82,
+              child: AnimatedBuilder(
+                animation: _tabController,
+                builder: (context, child) => child!.withSubmarineReveal(
+                  visible: _tabController.index == 0,
+                  height: 36,
+                  accentColor: ModuleColors.market,
+                ),
+                child: FoExpiryPicker(
+                  expiries: expiries,
+                  activeExpiry: activeExpiry,
+                  compact: true,
+                  onSelected: (expiry) => ref
+                      .read(foSelectedExpiryProvider.notifier)
+                      .state = expiry,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    final activeTabBody = Padding(
+      padding: EdgeInsets.only(bottom: isMobile ? bottomInset : 0),
+      child: AnimatedBuilder(
+        animation: _tabController,
+        builder: (context, _) => _buildActiveTab(
+          isMobile,
+          availableWidth: width,
+        ),
+      ),
+    );
+
+    if (isMobile) {
+      return NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                headerCard,
+                if (paperOrderHint != null) ...[
+                  paperOrderHint,
+                  const SizedBox(height: AppSpacing.xs),
+                ],
+                const SizedBox(height: AppSpacing.xs),
+                tabBar,
+              ],
+            ),
+          ),
+        ],
+        body: activeTabBody,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        headerCard,
+        if (paperOrderHint != null) ...[
+          paperOrderHint,
           const SizedBox(height: AppSpacing.xs),
         ],
         const SizedBox(height: AppSpacing.xs),
-        Builder(
-          builder: (tabContext) {
-            final tabs = TabBar(
-              controller: _tabController,
-              isScrollable: !isMobile,
-              tabAlignment: isMobile ? null : TabAlignment.start,
-              indicatorColor: ModuleColors.market,
-              indicatorWeight: isMobile ? 2 : 2.5,
-              dividerHeight: isMobile ? 0.5 : 1,
-              labelColor: colors.textPrimary,
-              unselectedLabelColor: colors.textSecondary,
-              labelPadding: EdgeInsets.symmetric(
-                horizontal: isMobile ? 10 : 16,
-              ),
-              labelStyle: TextStyle(
-                fontSize: isMobile ? 12.5 : 14,
-                fontWeight: FontWeight.w600,
-                height: 1.1,
-              ),
-              unselectedLabelStyle: TextStyle(
-                fontSize: isMobile ? 12.5 : 14,
-                fontWeight: FontWeight.w500,
-                height: 1.1,
-              ),
-              tabs: [
-                for (final title in const [
-                  'Option Chain',
-                  'Futures Contracts',
-                  'Margin Calculator',
-                ])
-                  Tab(
-                    height: isMobile ? 36 : 46,
-                    child: isMobile
-                        ? FittedBox(fit: BoxFit.scaleDown, child: Text(title))
-                        : Text(title),
-                  ),
-              ],
-            );
-            if (!isMobile) return tabs;
-            return Row(
-              children: [
-                Expanded(child: tabs),
-                SizedBox(
-                  width: 82,
-                  child: AnimatedBuilder(
-                    animation: _tabController,
-                    builder: (context, child) => child!.withSubmarineReveal(
-                      visible: _tabController.index == 0,
-                      height: 36,
-                      accentColor: ModuleColors.market,
-                    ),
-                    child: FoExpiryPicker(
-                      expiries: expiries,
-                      activeExpiry: activeExpiry,
-                      compact: true,
-                      onSelected: (expiry) => ref
-                          .read(foSelectedExpiryProvider.notifier)
-                          .state = expiry,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: isMobile ? bottomInset : 0),
-            child: AnimatedBuilder(
-              animation: _tabController,
-              builder: (context, _) => _buildActiveTab(
-                isMobile,
-                availableWidth: width,
-              ),
-            ),
-          ),
-        ),
+        tabBar,
+        Expanded(child: activeTabBody),
       ],
     );
   }
@@ -414,16 +451,25 @@ class FoPageState extends ConsumerState<FoPage>
         );
       case 0:
       default:
+        final effectiveBuy = widget.onFnoBuy ??
+            (FnoPaperOrderBridge.onOrder == null
+                ? null
+                : (selection) =>
+                    FnoPaperOrderBridge.onOrder!(context, selection, 'BUY'));
+        final effectiveSell = widget.onFnoSell ??
+            (FnoPaperOrderBridge.onOrder == null
+                ? null
+                : (selection) =>
+                    FnoPaperOrderBridge.onOrder!(context, selection, 'SELL'));
         return KeyedSubtree(
           key: const ValueKey('option-chain-tab'),
           child: OptionChainView(
             key: _optionChainKey,
             showExpiryInToolbar: !isMobile,
             layoutWidth: availableWidth,
-            paperTradingActions:
-                widget.onFnoBuy != null || widget.onFnoSell != null,
-            onBuy: widget.onFnoBuy,
-            onSell: widget.onFnoSell,
+            paperTradingActions: effectiveBuy != null || effectiveSell != null,
+            onBuy: effectiveBuy,
+            onSell: effectiveSell,
           ),
         );
     }

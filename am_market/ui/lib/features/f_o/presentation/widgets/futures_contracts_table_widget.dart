@@ -24,7 +24,7 @@ List<dynamic> filterActiveFutureContracts(
   }).toList();
 }
 
-class FuturesContractsTableWidget extends ConsumerWidget {
+class FuturesContractsTableWidget extends ConsumerStatefulWidget {
   const FuturesContractsTableWidget({
     required this.contracts,
     required this.activeSymbol,
@@ -39,7 +39,20 @@ class FuturesContractsTableWidget extends ConsumerWidget {
   final ValueChanged<Map<String, dynamic>>? onFutureSell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FuturesContractsTableWidget> createState() =>
+      _FuturesContractsTableWidgetState();
+}
+
+class _FuturesContractsTableWidgetState
+    extends ConsumerState<FuturesContractsTableWidget> {
+  String? _revealedSymbol;
+
+  @override
+  Widget build(BuildContext context) {
+    final contracts = widget.contracts;
+    final activeSymbol = widget.activeSymbol;
+    final onFutureBuy = widget.onFutureBuy;
+    final onFutureSell = widget.onFutureSell;
     final colors = context.colors;
     final marketTheme = context.marketTheme;
     final selectedFilter = ref.watch(futuresExpiryFilterProvider);
@@ -203,311 +216,481 @@ class FuturesContractsTableWidget extends ConsumerWidget {
                         .state = built.enriched,
                     onBuy: onFutureBuy == null
                         ? null
-                        : () => onFutureBuy!(built.enriched),
+                        : () => onFutureBuy(built.enriched),
                     onSell: onFutureSell == null
                         ? null
-                        : () => onFutureSell!(built.enriched),
+                        : () => onFutureSell(built.enriched),
                   );
                 })
               else
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final isCompact = constraints.maxWidth < 720;
-                    final minTableWidth = isCompact ? 640.0 : 720.0;
-                    final isScrollable = constraints.maxWidth < minTableWidth;
+                    final availableWidth = constraints.maxWidth;
+                    final isCompact = availableWidth < 720;
+                    const ultraNarrowMinWidth = 460.0;
+                    final isScrollable = availableWidth < ultraNarrowMinWidth;
                     final tableWidth =
-                        isScrollable ? minTableWidth : constraints.maxWidth;
+                        isScrollable ? ultraNarrowMinWidth : availableWidth;
+                    final rowPaddingH = isCompact ? 8.0 : 12.0;
+                    final colGap = isCompact ? 4.0 : 8.0;
+                    final hasOrderActions =
+                        onFutureBuy != null || onFutureSell != null;
 
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          physics: isScrollable
-                              ? const ClampingScrollPhysics()
-                              : const NeverScrollableScrollPhysics(),
-                          child: SizedBox(
-                            width: tableWidth,
-                            child: Column(
-                              children: [
-                                Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: isCompact ? 8 : 12,
-                                    vertical: isCompact ? 6 : 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colors.surface,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        flex: 3,
-                                        child: Text(
-                                          'Contract',
-                                          style: _headerStyle(colors),
-                                        ),
-                                      ),
-                                      if (!isCompact)
+                    return TapRegion(
+                      onTapOutside: (_) {
+                        if (_revealedSymbol != null) {
+                          setState(() => _revealedSymbol = null);
+                        }
+                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            physics: isScrollable
+                                ? const ClampingScrollPhysics()
+                                : const NeverScrollableScrollPhysics(),
+                            child: SizedBox(
+                              width: tableWidth,
+                              child: Column(
+                                children: [
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: rowPaddingH,
+                                      vertical: isCompact ? 6 : 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colors.surface,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      children: [
                                         Expanded(
-                                          flex: 2,
+                                          flex: 4,
                                           child: Text(
-                                            'Expiry',
+                                            'Contract',
                                             style: _headerStyle(colors),
                                           ),
                                         ),
-                                      Expanded(
-                                        flex: 2,
-                                        child: Text(
-                                          'LTP (₹)',
-                                          style: _headerStyle(colors),
-                                          textAlign: TextAlign.right,
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: 2,
-                                        child: Text(
-                                          'Change',
-                                          style: _headerStyle(colors),
-                                          textAlign: TextAlign.right,
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: 2,
-                                        child: Text(
-                                          'Change %',
-                                          style: _headerStyle(colors),
-                                          textAlign: TextAlign.right,
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: 2,
-                                        child: Text(
-                                          isCompact ? 'Volume' : 'OI',
-                                          style: _headerStyle(colors),
-                                          textAlign: TextAlign.right,
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: 2,
-                                        child: Text(
-                                          isCompact ? 'OI' : 'Volume',
-                                          style: _headerStyle(colors),
-                                          textAlign: TextAlign.right,
-                                        ),
-                                      ),
-                                      if (!isCompact)
+                                        if (!isCompact) ...[
+                                          SizedBox(width: colGap),
+                                          Expanded(
+                                            flex: 2,
+                                            child: Text(
+                                              'Expiry',
+                                              style: _headerStyle(colors),
+                                            ),
+                                          ),
+                                        ],
+                                        SizedBox(width: colGap),
                                         Expanded(
-                                          flex: 1,
+                                          flex: 2,
                                           child: Text(
-                                            'Lot',
+                                            'LTP (₹)',
                                             style: _headerStyle(colors),
                                             textAlign: TextAlign.right,
                                           ),
                                         ),
-                                      if (isCompact) const SizedBox(width: 20),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                ...filteredContracts
-                                    .asMap()
-                                    .entries
-                                    .map((entry) {
-                                  final built = _buildContractRowData(
-                                    entry.value,
-                                    entry.key,
-                                    selectedContract,
-                                  );
-                                  final deltaColor = built.change >= 0
-                                      ? marketTheme.positive
-                                      : marketTheme.negative;
-                                  final lotSizeStr =
-                                      built.enriched['lot_size'].toString();
-
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 4),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(8),
-                                      onTap: () => ref
-                                          .read(
-                                            selectedFutureContractProvider
-                                                .notifier,
-                                          )
-                                          .state = built.enriched,
-                                      child: AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 150),
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: isCompact ? 8 : 12,
-                                          vertical: isCompact ? 8 : 10,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: built.isSelected
-                                              ? ModuleColors.market
-                                                  .withValues(alpha: 0.12)
-                                              : colors.surface
-                                                  .withValues(alpha: 0.3),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                          border: Border.all(
-                                            color: built.isSelected
-                                                ? ModuleColors.market
-                                                    .withValues(alpha: 0.4)
-                                                : Colors.transparent,
+                                        SizedBox(width: colGap),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            'Change',
+                                            style: _headerStyle(colors),
+                                            textAlign: TextAlign.right,
                                           ),
                                         ),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              flex: 3,
-                                              child: Text(
-                                                isCompact
-                                                    ? '${built.tradingSymbol}${built.expiryStr.isNotEmpty ? ' ${built.expiryStr}' : ''}'
-                                                    : built.tradingSymbol,
-                                                style: TextStyle(
-                                                  color: ModuleColors.market,
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: isCompact ? 12 : 13,
-                                                ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
+                                        SizedBox(width: colGap),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            'Change %',
+                                            style: _headerStyle(colors),
+                                            textAlign: TextAlign.right,
+                                          ),
+                                        ),
+                                        SizedBox(width: colGap),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            isCompact ? 'Volume' : 'OI',
+                                            style: _headerStyle(colors),
+                                            textAlign: TextAlign.right,
+                                          ),
+                                        ),
+                                        SizedBox(width: colGap),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            isCompact ? 'OI' : 'Volume',
+                                            style: _headerStyle(colors),
+                                            textAlign: TextAlign.right,
+                                          ),
+                                        ),
+                                        if (!isCompact) ...[
+                                          SizedBox(width: colGap),
+                                          Expanded(
+                                            flex: 1,
+                                            child: Text(
+                                              'Lot',
+                                              style: _headerStyle(colors),
+                                              textAlign: TextAlign.right,
                                             ),
-                                            if (!isCompact)
-                                              Expanded(
-                                                flex: 2,
-                                                child: Text(
-                                                  built.expiryStr,
-                                                  style: TextStyle(
-                                                    color: colors.textSecondary,
-                                                    fontSize: 12,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  ...filteredContracts
+                                      .asMap()
+                                      .entries
+                                      .map((entry) {
+                                    final built = _buildContractRowData(
+                                      entry.value,
+                                      entry.key,
+                                      selectedContract,
+                                    );
+                                    final deltaColor = built.change >= 0
+                                        ? marketTheme.positive
+                                        : marketTheme.negative;
+                                    final lotSizeStr =
+                                        built.enriched['lot_size'].toString();
+                                    final isRevealed = hasOrderActions &&
+                                        _revealedSymbol == built.tradingSymbol;
+
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: () {
+                                          ref
+                                              .read(
+                                                selectedFutureContractProvider
+                                                    .notifier,
+                                              )
+                                              .state = built.enriched;
+                                          if (hasOrderActions) {
+                                            setState(() {
+                                              _revealedSymbol =
+                                                  _revealedSymbol ==
+                                                          built.tradingSymbol
+                                                      ? null
+                                                      : built.tradingSymbol;
+                                            });
+                                          }
+                                        },
+                                        child: AnimatedContainer(
+                                          duration:
+                                              const Duration(milliseconds: 150),
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: rowPaddingH,
+                                            vertical: isCompact ? 8 : 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: built.isSelected || isRevealed
+                                                ? ModuleColors.market
+                                                    .withValues(alpha: 0.12)
+                                                : colors.surface
+                                                    .withValues(alpha: 0.3),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: built.isSelected ||
+                                                      isRevealed
+                                                  ? ModuleColors.market
+                                                      .withValues(alpha: 0.4)
+                                                  : colors.border
+                                                      .withValues(alpha: 0.0),
+                                            ),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    flex: 4,
+                                                    child: Text(
+                                                      isCompact
+                                                          ? '${built.tradingSymbol}${built.expiryStr.isNotEmpty ? ' ${built.expiryStr}' : ''}'
+                                                          : built.tradingSymbol,
+                                                      style: TextStyle(
+                                                        color:
+                                                            ModuleColors.market,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize:
+                                                            isCompact ? 12 : 13,
+                                                      ),
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
                                                   ),
-                                                ),
-                                              ),
-                                            Expanded(
-                                              flex: 2,
-                                              child: Text(
-                                                '₹${built.ltp.toStringAsFixed(2)}',
-                                                style: TextStyle(
-                                                  color: colors.textPrimary,
-                                                  fontWeight: FontWeight.w600,
-                                                  fontSize: isCompact ? 12 : 13,
-                                                ),
-                                                textAlign: TextAlign.right,
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 2,
-                                              child: Text(
-                                                '${built.change >= 0 ? '+' : ''}${built.change.toStringAsFixed(2)}',
-                                                style: TextStyle(
-                                                  color: deltaColor,
-                                                  fontSize: isCompact ? 11 : 12,
-                                                ),
-                                                textAlign: TextAlign.right,
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 2,
-                                              child: Text(
-                                                '${built.pChange >= 0 ? '+' : ''}${built.pChange.toStringAsFixed(2)}%',
-                                                style: TextStyle(
-                                                  color: deltaColor,
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: isCompact ? 11 : 12,
-                                                ),
-                                                textAlign: TextAlign.right,
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 2,
-                                              child: Text(
-                                                _formatNum(
-                                                  isCompact
-                                                      ? built.volume
-                                                      : built.oi,
-                                                ),
-                                                style: TextStyle(
-                                                  color: colors.textPrimary,
-                                                  fontSize: isCompact ? 11 : 12,
-                                                ),
-                                                textAlign: TextAlign.right,
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 2,
-                                              child: Text(
-                                                _formatNum(
-                                                  isCompact
-                                                      ? built.oi
-                                                      : built.volume,
-                                                ),
-                                                style: TextStyle(
-                                                  color: colors.textPrimary,
-                                                  fontSize: isCompact ? 11 : 12,
-                                                ),
-                                                textAlign: TextAlign.right,
-                                              ),
-                                            ),
-                                            if (!isCompact)
-                                              Expanded(
-                                                flex: 1,
-                                                child: Text(
-                                                  lotSizeStr,
-                                                  style: TextStyle(
-                                                    color: colors.textSecondary,
-                                                    fontSize: 12,
+                                                  if (!isCompact) ...[
+                                                    SizedBox(width: colGap),
+                                                    Expanded(
+                                                      flex: 2,
+                                                      child: Text(
+                                                        built.expiryStr,
+                                                        style: TextStyle(
+                                                          color: colors
+                                                              .textSecondary,
+                                                          fontSize: 12,
+                                                        ),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                  SizedBox(width: colGap),
+                                                  Expanded(
+                                                    flex: 2,
+                                                    child: Text(
+                                                      '₹${built.ltp.toStringAsFixed(2)}',
+                                                      style: TextStyle(
+                                                        color:
+                                                            colors.textPrimary,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        fontSize:
+                                                            isCompact ? 12 : 13,
+                                                      ),
+                                                      textAlign:
+                                                          TextAlign.right,
+                                                      maxLines: 1,
+                                                    ),
                                                   ),
-                                                  textAlign: TextAlign.right,
+                                                  SizedBox(width: colGap),
+                                                  Expanded(
+                                                    flex: 2,
+                                                    child: Text(
+                                                      '${built.change >= 0 ? '+' : ''}${built.change.toStringAsFixed(2)}',
+                                                      style: TextStyle(
+                                                        color: deltaColor,
+                                                        fontSize:
+                                                            isCompact ? 11 : 12,
+                                                      ),
+                                                      textAlign:
+                                                          TextAlign.right,
+                                                      maxLines: 1,
+                                                    ),
+                                                  ),
+                                                  SizedBox(width: colGap),
+                                                  Expanded(
+                                                    flex: 2,
+                                                    child: Text(
+                                                      '${built.pChange >= 0 ? '+' : ''}${built.pChange.toStringAsFixed(2)}%',
+                                                      style: TextStyle(
+                                                        color: deltaColor,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize:
+                                                            isCompact ? 11 : 12,
+                                                      ),
+                                                      textAlign:
+                                                          TextAlign.right,
+                                                      maxLines: 1,
+                                                    ),
+                                                  ),
+                                                  SizedBox(width: colGap),
+                                                  Expanded(
+                                                    flex: 2,
+                                                    child: Text(
+                                                      _formatNum(
+                                                        isCompact
+                                                            ? built.volume
+                                                            : built.oi,
+                                                      ),
+                                                      style: TextStyle(
+                                                        color:
+                                                            colors.textPrimary,
+                                                        fontSize:
+                                                            isCompact ? 11 : 12,
+                                                      ),
+                                                      textAlign:
+                                                          TextAlign.right,
+                                                      maxLines: 1,
+                                                    ),
+                                                  ),
+                                                  SizedBox(width: colGap),
+                                                  Expanded(
+                                                    flex: 2,
+                                                    child: Text(
+                                                      _formatNum(
+                                                        isCompact
+                                                            ? built.oi
+                                                            : built.volume,
+                                                      ),
+                                                      style: TextStyle(
+                                                        color:
+                                                            colors.textPrimary,
+                                                        fontSize:
+                                                            isCompact ? 11 : 12,
+                                                      ),
+                                                      textAlign:
+                                                          TextAlign.right,
+                                                      maxLines: 1,
+                                                    ),
+                                                  ),
+                                                  if (!isCompact) ...[
+                                                    SizedBox(width: colGap),
+                                                    Expanded(
+                                                      flex: 1,
+                                                      child: Text(
+                                                        lotSizeStr,
+                                                        style: TextStyle(
+                                                          color: colors
+                                                              .textSecondary,
+                                                          fontSize: 12,
+                                                        ),
+                                                        textAlign:
+                                                            TextAlign.right,
+                                                        maxLines: 1,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                              if (isRevealed) ...[
+                                                const SizedBox(height: 8),
+                                                Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.end,
+                                                  children: [
+                                                    if (onFutureBuy != null)
+                                                      OutlinedButton(
+                                                        onPressed: () =>
+                                                            onFutureBuy(
+                                                          built.enriched,
+                                                        ),
+                                                        style: OutlinedButton
+                                                            .styleFrom(
+                                                          foregroundColor:
+                                                              marketTheme
+                                                                  .positive,
+                                                          backgroundColor:
+                                                              marketTheme
+                                                                  .positive
+                                                                  .withValues(
+                                                            alpha: 0.08,
+                                                          ),
+                                                          side: BorderSide(
+                                                            color: marketTheme
+                                                                .positive
+                                                                .withValues(
+                                                              alpha: 0.45,
+                                                            ),
+                                                          ),
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 18,
+                                                            vertical: 6,
+                                                          ),
+                                                          minimumSize:
+                                                              const Size(0, 30),
+                                                          shape:
+                                                              RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              8,
+                                                            ),
+                                                          ),
+                                                          textStyle:
+                                                              const TextStyle(
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            fontSize: 12,
+                                                          ),
+                                                        ),
+                                                        child:
+                                                            const Text('Buy'),
+                                                      ),
+                                                    if (onFutureBuy != null &&
+                                                        onFutureSell != null)
+                                                      const SizedBox(width: 8),
+                                                    if (onFutureSell != null)
+                                                      OutlinedButton(
+                                                        onPressed: () =>
+                                                            onFutureSell(
+                                                          built.enriched,
+                                                        ),
+                                                        style: OutlinedButton
+                                                            .styleFrom(
+                                                          foregroundColor:
+                                                              marketTheme
+                                                                  .negative,
+                                                          backgroundColor:
+                                                              marketTheme
+                                                                  .negative
+                                                                  .withValues(
+                                                            alpha: 0.08,
+                                                          ),
+                                                          side: BorderSide(
+                                                            color: marketTheme
+                                                                .negative
+                                                                .withValues(
+                                                              alpha: 0.45,
+                                                            ),
+                                                          ),
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 18,
+                                                            vertical: 6,
+                                                          ),
+                                                          minimumSize:
+                                                              const Size(0, 30),
+                                                          shape:
+                                                              RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              8,
+                                                            ),
+                                                          ),
+                                                          textStyle:
+                                                              const TextStyle(
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            fontSize: 12,
+                                                          ),
+                                                        ),
+                                                        child:
+                                                            const Text('Sell'),
+                                                      ),
+                                                  ],
                                                 ),
-                                              ),
-                                            if (isCompact)
-                                              Icon(
-                                                Icons.chevron_right_rounded,
-                                                size: 18,
-                                                color: colors.textSecondary,
-                                              ),
-                                            if (!isCompact &&
-                                                onFutureBuy != null)
-                                              IconButton(
-                                                tooltip: 'Paper buy future',
-                                                onPressed: () => onFutureBuy!(
-                                                    built.enriched),
-                                                icon: const Icon(
-                                                    Icons.add_circle_outline),
-                                              ),
-                                            if (!isCompact &&
-                                                onFutureSell != null)
-                                              IconButton(
-                                                tooltip: 'Paper sell future',
-                                                onPressed: () => onFutureSell!(
-                                                    built.enriched),
-                                                icon: const Icon(Icons
-                                                    .remove_circle_outline),
-                                              ),
-                                          ],
+                                              ],
+                                            ],
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  );
-                                }),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (isScrollable)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              'Swipe left or right for more columns',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: colors.textSecondary,
-                                fontSize: 11,
+                                    );
+                                  }),
+                                ],
                               ),
                             ),
                           ),
-                      ],
+                          if (isScrollable)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                'Swipe left or right for more columns',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: colors.textSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     );
                   },
                 ),

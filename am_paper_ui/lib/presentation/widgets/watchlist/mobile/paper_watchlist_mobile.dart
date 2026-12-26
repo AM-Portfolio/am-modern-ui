@@ -14,6 +14,7 @@ class PaperWatchlistMobile extends StatefulWidget {
     required this.onSelectSymbol,
     required this.onBuySell,
     this.onOpenFundamentals,
+    this.onOpenFno,
     this.showSearch = true,
     this.onOpenAllIndices,
   });
@@ -23,6 +24,7 @@ class PaperWatchlistMobile extends StatefulWidget {
   final ValueChanged<String> onSelectSymbol;
   final WatchlistSideCallback onBuySell;
   final ValueChanged<String>? onOpenFundamentals;
+  final ValueChanged<String>? onOpenFno;
   final bool showSearch;
   final VoidCallback? onOpenAllIndices;
 
@@ -53,7 +55,7 @@ class _PaperWatchlistMobileState extends State<PaperWatchlistMobile> {
                 Expanded(
                   child: WatchlistSourceDropdown(
                     selected: controller.selectedSource,
-                    sources: List.of(controller.sources),
+                    sources: List.of(controller.visibleSources),
                     onSelected: (id) => controller.selectSource(id),
                     onBrowseAllIndices: widget.onOpenAllIndices,
                     onCreateWatchlist: () async {
@@ -122,17 +124,41 @@ class _PaperWatchlistMobileState extends State<PaperWatchlistMobile> {
               ],
             ),
           ),
-          if (controller.pageCount > 1) ...[
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: WatchlistPageChips(
-                pageCount: controller.pageCount,
-                pageIndex: controller.pageIndex,
-                onSelect: controller.setPage,
-              ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                if (controller.pageCount > 1)
+                  Expanded(
+                    child: WatchlistPageChips(
+                      pageCount: controller.pageCount,
+                      pageIndex: controller.pageIndex,
+                      onSelect: controller.setPage,
+                    ),
+                  )
+                else
+                  const Spacer(),
+                const SizedBox(width: 8),
+                CustomRollingSwitch(
+                  value: controller.mode == PaperListMode.fno,
+                  textOff: 'Equity',
+                  textOn: 'F&O',
+                  iconOff: Icons.show_chart,
+                  iconOn: Icons.candlestick_chart,
+                  colorOn: ModuleColors.market,
+                  colorOff: ModuleColors.market.withValues(alpha: 0.22),
+                  textOffColor: colors.textPrimary,
+                  width: 92,
+                  height: 28,
+                  textSize: 11,
+                  onChanged: (isFno) => controller.setMode(
+                    isFno ? PaperListMode.fno : PaperListMode.equity,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
           if (controller.quotesUnavailable &&
               !controller.loadingList &&
               !controller.refreshing) ...[
@@ -155,6 +181,7 @@ class _PaperWatchlistMobileState extends State<PaperWatchlistMobile> {
             compact: true,
             onBuySell: widget.onBuySell,
             onOpenFundamentals: widget.onOpenFundamentals,
+            onOpenFno: widget.onOpenFno,
             onSelectSymbol: widget.onSelectSymbol,
           ),
           WatchlistPaginationFooter(controller: controller),

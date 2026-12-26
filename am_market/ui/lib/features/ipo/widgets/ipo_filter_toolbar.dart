@@ -123,16 +123,24 @@ class IpoFilterToolbar extends ConsumerWidget {
   }
 
   Widget _buildViewModeControl(BuildContext context) {
+    final moduleColor = ModuleColorProvider.of(context);
     return Semantics(
       label: 'IPO list view',
-      child: AppSegmentedControl<IpoViewMode>(
-        selectedValue: viewMode,
-        children: const {
-          IpoViewMode.cards: 'Cards',
-          IpoViewMode.table: 'Table',
-        },
-        primaryColor: ModuleColorProvider.of(context),
-        onValueChanged: onViewModeChanged,
+      child: CustomRollingSwitch(
+        value: viewMode == IpoViewMode.table,
+        textOff: 'Cards',
+        textOn: 'Table',
+        iconOff: Icons.grid_view_rounded,
+        iconOn: Icons.table_rows_rounded,
+        colorOn: moduleColor,
+        colorOff: moduleColor.withValues(alpha: 0.22),
+        textOffColor: context.colors.textPrimary,
+        width: 96,
+        height: 30,
+        textSize: 12,
+        onChanged: (isTable) => onViewModeChanged(
+          isTable ? IpoViewMode.table : IpoViewMode.cards,
+        ),
       ),
     );
   }

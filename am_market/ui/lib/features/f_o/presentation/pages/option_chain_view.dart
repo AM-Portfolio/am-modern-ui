@@ -47,6 +47,19 @@ class FnoOrderSelection {
   final double underlyingLtp;
 }
 
+/// Optional app-level handler so standalone [FoPage] can open the shared
+/// `PaperOrderTicket` without introducing a dependency from `am_market_ui`
+/// to `am_paper_ui`.
+typedef FnoStandaloneOrderHandler = void Function(
+  BuildContext context,
+  FnoOrderSelection selection,
+  String side,
+);
+
+abstract final class FnoPaperOrderBridge {
+  static FnoStandaloneOrderHandler? onOrder;
+}
+
 class OptionChainView extends ConsumerStatefulWidget {
   const OptionChainView({
     super.key,
@@ -82,7 +95,6 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
   String? _lastHorizontalCenterKey;
   String? _lastFocusKey;
   _OptionSideFocus? _focusedSide;
-  final GlobalKey _spotLineKey = GlobalKey();
   double? _mobileHomeOffset;
   double? _mobileCallsFocusOffset;
   double? _mobilePutsFocusOffset;
@@ -309,17 +321,6 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
             _scrollController.jumpTo(
               estimate.clamp(0.0, position.maxScrollExtent).toDouble(),
             );
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted || !_scrollController.hasClients) return;
-              final renderObj = _spotLineKey.currentContext?.findRenderObject();
-              if (renderObj != null) {
-                _scrollController.position.ensureVisible(
-                  renderObj,
-                  alignment: 0.5,
-                  duration: Duration.zero,
-                );
-              }
-            });
           });
         }
 
@@ -659,8 +660,7 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
                                                     ),
                                                     if (index == spotIndex)
                                                       isMobileLayout
-                                                          ? SizedBox(
-                                                              key: _spotLineKey,
+                                                          ? const SizedBox(
                                                               height: 1,
                                                             )
                                                           : _buildSpotPriceLine(
@@ -668,7 +668,6 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
                                                               underlyingLtp,
                                                               colors,
                                                               marketTheme,
-                                                              key: _spotLineKey,
                                                             )
                                                     else
                                                       Divider(
