@@ -72,7 +72,7 @@ class AmCommandPalette extends StatefulWidget {
               .extension<AppColorsTheme>()
               ?.scaffoldBackground
               .withValues(alpha: 0.8) ??
-          const Color(0xCC000000),
+          Theme.of(context).colorScheme.scrim.withValues(alpha: 0.8),
       transitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (context, animation, secondaryAnimation) {
         return FadeTransition(
@@ -269,7 +269,10 @@ class _AmCommandPaletteState extends State<AmCommandPalette> {
                     color: context.colors.border.withValues(alpha: 0.5)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .shadow
+                        .withValues(alpha: 0.35),
                     blurRadius: 30,
                     offset: const Offset(0, 10),
                   ),

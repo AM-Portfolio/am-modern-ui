@@ -291,12 +291,12 @@ class _ActionSurface extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: Colors.white),
+              Icon(icon, color: context.colors.actionPrimaryFg),
               const SizedBox(height: 6),
               Text(
                 label,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.colors.actionPrimaryFg,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -324,11 +324,12 @@ class _SwipeAction extends StatelessWidget {
         alignment: alignLeft ? Alignment.centerLeft : Alignment.centerRight,
         padding: const EdgeInsets.symmetric(horizontal: 22),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, color: Colors.white),
+          Icon(icon, color: context.colors.actionPrimaryFg),
           const SizedBox(width: 8),
           Text(label,
-              style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w700))
+              style: TextStyle(
+                  color: context.colors.actionPrimaryFg,
+                  fontWeight: FontWeight.w700))
         ]),
       );
 }
