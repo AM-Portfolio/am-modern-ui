@@ -68,6 +68,15 @@ class AuthEndpoints {
   static String identitySecurityEventAck(String eventId) =>
       '$identityBaseUrl/users/me/security-events/$eventId/ack';
 
+  static String get identityMcpTokens => '$identityBaseUrl/users/me/mcp-tokens';
+
+  static String identityMcpToken(String tokenId) => '$identityMcpTokens/$tokenId';
+
+  static String get identityAdminUsers => '$identityBaseUrl/admin/users';
+
+  static String identityAdminMcpTokens(String userId) =>
+      '$identityAdminUsers/$userId/mcp-tokens';
+
   static String get identityLoginSessions =>
       '$identityBaseUrl/users/me/login-sessions';
 

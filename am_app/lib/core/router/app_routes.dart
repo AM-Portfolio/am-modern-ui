@@ -35,6 +35,7 @@ class AppRoutes {
   static const scanWebLogin = '/app/scan-web-login';
   static const scanWebLoginConfirm = '/app/scan-web-login/confirm';
   static const activeSessions = '/app/active-sessions';
+  static const agentTokens = '/app/agent-tokens';
 
   /// Legal pages must be readable without login (Play Store / App Store reviewers).
   static const publicLegalRoutes = {

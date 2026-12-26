@@ -33,6 +33,7 @@ class ProfileSettingsPage extends StatefulWidget {
   final VoidCallback? onOpenSupport;
 
   final VoidCallback? onOpenActiveSessions;
+  final VoidCallback? onOpenAgentTokens;
 
   final VoidCallback? onOpenScanWebLogin;
 
@@ -65,6 +66,7 @@ class ProfileSettingsPage extends StatefulWidget {
     this.onOpenReferral,
     this.onOpenSupport,
     this.onOpenActiveSessions,
+    this.onOpenAgentTokens,
     this.onOpenScanWebLogin,
     this.photoUrl,
     this.highlightSubscription = false,
@@ -95,6 +97,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
   VoidCallback? get onOpenReferral => widget.onOpenReferral;
   VoidCallback? get onOpenSupport => widget.onOpenSupport;
   VoidCallback? get onOpenActiveSessions => widget.onOpenActiveSessions;
+  VoidCallback? get onOpenAgentTokens => widget.onOpenAgentTokens;
   VoidCallback? get onOpenScanWebLogin => widget.onOpenScanWebLogin;
   String? get subscriptionStatusLabel => widget.subscriptionStatusLabel;
   bool get isPaidSubscription => widget.isPaidSubscription ?? false;
@@ -791,7 +794,20 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage>
         _buildGlassSection(
           context,
           isDark,
-          children: [DeveloperConnectSection(mcpUrl: EnvDomains.mcpUrl)],
+          children: [
+            DeveloperConnectSection(mcpUrl: EnvDomains.mcpUrl),
+            if (onOpenAgentTokens != null) ...[
+              _buildDivider(isDark),
+              _buildSettingTile(
+                context,
+                icon: Icons.key_outlined,
+                title: 'Agent tokens',
+                subtitle: 'Create and revoke long-lived tokens for AI tools',
+                isDark: isDark,
+                onTap: onOpenAgentTokens!,
+              ),
+            ],
+          ],
         ),
 
         // Preferences: available across mobile web, mobile native, and desktop.
