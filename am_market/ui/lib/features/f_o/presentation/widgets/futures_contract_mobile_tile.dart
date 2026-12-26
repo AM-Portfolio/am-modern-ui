@@ -15,6 +15,8 @@ class FuturesContractMobileTile extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     required this.formatNum,
+    this.onBuy,
+    this.onSell,
     super.key,
   });
 
@@ -28,6 +30,8 @@ class FuturesContractMobileTile extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final String Function(int) formatNum;
+  final VoidCallback? onBuy;
+  final VoidCallback? onSell;
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +125,63 @@ class FuturesContractMobileTile extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (onBuy != null || onSell != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      if (onBuy != null)
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: onBuy,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: marketTheme.positive,
+                              backgroundColor:
+                                  marketTheme.positive.withValues(alpha: 0.08),
+                              side: BorderSide(
+                                color:
+                                    marketTheme.positive.withValues(alpha: 0.45),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              textStyle: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            child: const Text('Buy'),
+                          ),
+                        ),
+                      if (onBuy != null && onSell != null)
+                        const SizedBox(width: 8),
+                      if (onSell != null)
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: onSell,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: marketTheme.negative,
+                              backgroundColor:
+                                  marketTheme.negative.withValues(alpha: 0.08),
+                              side: BorderSide(
+                                color:
+                                    marketTheme.negative.withValues(alpha: 0.45),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              textStyle: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            child: const Text('Sell'),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Row(
                   children: [

@@ -385,6 +385,10 @@ class _TradeAnalysisPageState extends ConsumerState<TradeAnalysisPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _PortfolioContextLabel(
+                name: widget.portfolioName,
+                id: widget.portfolioId,
+              ),
               if (mobile)
                 _MobileAnalysisChrome(
                   tab: _tab,
@@ -1005,4 +1009,39 @@ class _AnalysisTabBar extends StatelessWidget {
         _AnalysisTab.timing => 'Timing',
         _AnalysisTab.risk => 'Risk & Size',
       };
+}
+
+class _PortfolioContextLabel extends StatelessWidget {
+  const _PortfolioContextLabel({required this.name, required this.id});
+
+  final String? name;
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final label = (name == null || name!.trim().isEmpty) ? id : name!.trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          Icon(Icons.account_balance_wallet_outlined,
+              size: 16, color: colors.textSecondary),
+          const SizedBox(width: AppSpacing.xs),
+          Text('Analysis for',
+              style: context.text
+                  .label(compact: true)
+                  .copyWith(color: colors.textSecondary)),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.label(compact: true).copyWith(
+                    color: colors.textPrimary, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
 }

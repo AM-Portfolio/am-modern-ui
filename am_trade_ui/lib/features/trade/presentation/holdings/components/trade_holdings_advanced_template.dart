@@ -417,6 +417,8 @@ class _TradeHoldingsAdvancedTemplateState
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
+          // Never use solid white / grey.shade100 — reads as broken chrome on
+          // dark trade surfaces even when ThemeData.brightness is light.
           color: selected
               ? accent.withValues(alpha: isDark ? 0.22 : 0.15)
               : colors.cardSurface.withValues(alpha: isDark ? 0.55 : 0.75),
@@ -1091,9 +1093,7 @@ class _TradeHoldingsAdvancedTemplateState
             pageNumber = _currentPage - 2 + index;
           }
 
-          if (pageNumber < 0 || pageNumber >= _totalPages) {
-            return const SizedBox.shrink();
-          }
+        if (pageNumber < 0 || pageNumber >= _totalPages) return const SizedBox.shrink();
 
           final isCurrentPage = pageNumber == _currentPage;
           return Padding(

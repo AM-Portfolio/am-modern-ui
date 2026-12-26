@@ -27,9 +27,20 @@ Future<void> configureCoreDependencies() async {
   );
 
   _registerAuthDependencies();
+  // ApiClient (including Paper Trading OMS calls) uses package:http rather than
+  // Dio, so Dio's AuthInterceptor cannot refresh its requests. Reuse the same
+  // single-flight refresh service for those clients as well.
+  ApiClient.configureAuthTokenRefresh(
+    auth_ui.AuthProviders.tokenRefreshService.refreshAccessToken,
+  );
+  // Mirror Dio's session-expiry handling for ApiClient callers by triggering
+  // AuthCubit.logout(), which clears tokens and notifies GoRouter to redirect.
+  ApiClient.configureSessionExpired(() {
+    getIt<auth_ui.AuthCubit>().logout();
+  });
   _registerDashboardDependencies();
 
-  getIt.registerFactory<auth_ui.AuthCubit>(() {
+  getIt.registerLazySingleton<auth_ui.AuthCubit>(() {
     return auth_ui.AuthCubit(
       emailLoginUseCase: getIt<auth_ui.EmailLoginUseCase>(),
       googleLoginUseCase: getIt<auth_ui.GoogleLoginUseCase>(),
@@ -49,6 +60,8 @@ Future<void> configureCoreDependencies() async {
   getIt.registerLazySingleton<common.StompConnectionCubit>(
     () => common.StompConnectionCubit(
       stompClient: getIt<common.AmStompClient>(),
+      refreshAuthToken:
+          auth_ui.AuthProviders.tokenRefreshService.refreshAccessToken,
     ),
   );
 

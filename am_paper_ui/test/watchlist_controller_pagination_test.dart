@@ -19,7 +19,83 @@ class _FakePaperMarketClient extends PaperMarketClient {
 }
 
 void main() {
-  test('WatchlistController dynamic on-the-fly pagination & single-batch enrichment', () async {
+  test('Equity mode has no dedicated F&O dropdown source; F&O mode filters to 4 indices', () {
+    final controller = WatchlistController(onSelectSymbol: (_) {});
+    expect(controller.mode, PaperListMode.equity);
+    expect(controller.isFno, isFalse);
+    expect(
+      controller.visibleSources.map((source) => source.name),
+      isNot(contains('F&O')),
+    );
+
+    controller.mode = PaperListMode.fno;
+    expect(controller.isFno, isTrue);
+    expect(
+      controller.visibleSources.map((s) => s.name).toList(),
+      ['Nifty 50', 'Nifty Bank', 'SENSEX', 'FIN NIFTY'],
+    );
+    controller.dispose();
+  });
+
+  test('F&O mode prepends NIFTY 50 above constituents and routes taps to FoPage',
+      () async {
+    final client = _FakePaperMarketClient();
+    final selectedSymbols = <String>[];
+    final selectedFnoUnderlyings = <String>[];
+    final fnoTradeRequests = <String>[];
+    final controller = WatchlistController(
+      onSelectSymbol: selectedSymbols.add,
+      onFnoSelected: selectedFnoUnderlyings.add,
+      onFnoTradeRequested: (symbol, side) =>
+          fnoTradeRequests.add('$symbol:$side'),
+      client: client,
+    );
+
+    controller.allRows = [
+      WatchlistStock(
+        symbol: 'RELIANCE',
+        name: 'Reliance Industries',
+        exchange: 'NSE',
+        ltp: 0,
+        change: 0,
+        changePercent: 0,
+      ),
+      WatchlistStock(
+        symbol: 'TCS',
+        name: 'Tata Consultancy Services',
+        exchange: 'NSE',
+        ltp: 0,
+        change: 0,
+        changePercent: 0,
+      ),
+    ];
+
+    await controller.setMode(PaperListMode.fno);
+
+    expect(controller.isFno, isTrue);
+    expect(controller.allRows.first.symbol, 'NIFTY 50');
+    expect(controller.allRows.map((r) => r.symbol), ['NIFTY 50', 'RELIANCE', 'TCS']);
+    expect(client.enrichCalls, hasLength(1));
+
+    await controller.onCardTap(controller.allRows[0]);
+    await controller.onCardTap(controller.allRows[1]);
+
+    expect(selectedFnoUnderlyings, ['NIFTY 50', 'RELIANCE']);
+    expect(selectedSymbols, isEmpty);
+    expect(controller.expandedDepthSymbol, isNull);
+    controller.requestFnoTrade('RELIANCE', 'sell');
+    expect(fnoTradeRequests, ['RELIANCE:SELL']);
+
+    // Switching back to equity removes the prepended NIFTY 50 row.
+    await controller.setMode(PaperListMode.equity);
+    expect(controller.isFno, isFalse);
+    expect(controller.allRows.map((r) => r.symbol), ['RELIANCE', 'TCS']);
+    controller.dispose();
+  });
+
+  test(
+      'WatchlistController dynamic on-the-fly pagination & single-batch enrichment',
+      () async {
     final client = _FakePaperMarketClient();
     final testWatchlistApi = WatchlistApiClient(
       dio: Dio(BaseOptions(baseUrl: 'https://example.com/market')),

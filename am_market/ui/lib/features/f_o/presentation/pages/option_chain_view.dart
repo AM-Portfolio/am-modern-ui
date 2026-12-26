@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:am_design_system/am_design_system.dart';
+import 'package:am_market_ui/features/f_o/fo_lot_size_config.dart';
 import 'package:am_market_ui/core/styles/market_theme_extension.dart';
 import 'package:am_market_ui/features/f_o/providers/fo_provider.dart';
 import 'package:am_market_ui/features/f_o/providers/option_chain_provider.dart';
@@ -18,11 +19,69 @@ enum OptionChainColumnGroup {
 
 enum _OptionSideFocus { calls, puts }
 
+/// Contract identity passed to an optional paper-trading action. Keeping this
+/// in the market package avoids coupling the market UI to the paper OMS.
+class FnoOrderSelection {
+  const FnoOrderSelection({
+    required this.underlying,
+    required this.instrumentKey,
+    required this.expiry,
+    required this.strike,
+    required this.optionType,
+    required this.lotSize,
+    this.ltp = 0,
+    this.change = 0,
+    this.changePercent = 0,
+    this.underlyingLtp = 0,
+  });
+
+  final String underlying;
+  final String instrumentKey;
+  final String expiry;
+  final double strike;
+  final String optionType;
+  final int lotSize;
+  final double ltp;
+  final double change;
+  final double changePercent;
+  final double underlyingLtp;
+}
+
+/// Optional app-level handler so standalone [FoPage] can open the shared
+/// `PaperOrderTicket` without introducing a dependency from `am_market_ui`
+/// to `am_paper_ui`.
+typedef FnoStandaloneOrderHandler = void Function(
+  BuildContext context,
+  FnoOrderSelection selection,
+  String side,
+);
+
+abstract final class FnoPaperOrderBridge {
+  static FnoStandaloneOrderHandler? onOrder;
+}
+
 class OptionChainView extends ConsumerStatefulWidget {
-  const OptionChainView({super.key, this.showExpiryInToolbar = true});
+  const OptionChainView({
+    super.key,
+    this.showExpiryInToolbar = true,
+    this.layoutWidth,
+    this.onBuy,
+    this.onSell,
+    this.paperTradingActions = false,
+  });
 
   /// The full mobile F&O page hosts its compact expiry control in the tab row.
   final bool showExpiryInToolbar;
+
+  /// Host pane width when embedded beside another surface. This keeps the
+  /// option-chain layout responsive to a secondary sidebar opening.
+  final double? layoutWidth;
+  final ValueChanged<FnoOrderSelection>? onBuy;
+  final ValueChanged<FnoOrderSelection>? onSell;
+
+  /// Reveals both CALL and PUT Buy/Sell actions for the hovered strike row.
+  /// Disabled by default so the standalone F&O page keeps its current UI.
+  final bool paperTradingActions;
 
   @override
   ConsumerState<OptionChainView> createState() => OptionChainViewState();
@@ -36,12 +95,12 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
   String? _lastHorizontalCenterKey;
   String? _lastFocusKey;
   _OptionSideFocus? _focusedSide;
-  final GlobalKey _spotLineKey = GlobalKey();
   double? _mobileHomeOffset;
   double? _mobileCallsFocusOffset;
   double? _mobilePutsFocusOffset;
   double _horizontalOffset = 0;
   double _verticalOffset = 0;
+  int? _hoveredStrikeIndex;
 
   static const double _mobileRowMinExtent = 44.0;
   static const double _mobileHeaderMinExtent = 33.0;
@@ -129,7 +188,7 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final marketTheme = context.marketTheme;
-    final chainAsync = ref.watch(optionChainProvider);
+    final chainAsync = ref.watch(liveOptionChainProvider);
 
     return chainAsync.when(
       loading: () =>
@@ -245,7 +304,8 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
         }
 
         final isMobileLayout =
-            MediaQuery.sizeOf(context).width < AmBreakpoints.mobile;
+            (widget.layoutWidth ?? MediaQuery.sizeOf(context).width) <
+                AmBreakpoints.mobile;
 
         // Desktop keeps the inline Spot divider. Mobile uses the exact row
         // extent calculated below, once the ListView has a viewport.
@@ -261,17 +321,6 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
             _scrollController.jumpTo(
               estimate.clamp(0.0, position.maxScrollExtent).toDouble(),
             );
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted || !_scrollController.hasClients) return;
-              final renderObj = _spotLineKey.currentContext?.findRenderObject();
-              if (renderObj != null) {
-                _scrollController.position.ensureVisible(
-                  renderObj,
-                  alignment: 0.5,
-                  duration: Duration.zero,
-                );
-              }
-            });
           });
         }
 
@@ -514,76 +563,121 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
                                             final putMap = (strikeMap['put']
                                                     as Map<String, dynamic>?) ??
                                                 {};
-                                            return Column(
-                                              children: [
-                                                SizedBox(
-                                                  height: isMobileLayout
-                                                      ? mobileRowExtent - 1
-                                                      : null,
-                                                  child: Container(
-                                                    padding:
-                                                        EdgeInsets.symmetric(
-                                                      horizontal: rowPaddingH,
-                                                      vertical: rowPaddingV,
-                                                    ),
-                                                    child: Stack(
-                                                      children: [
-                                                        Row(
-                                                          children:
-                                                              _buildRowColumns(
-                                                            context,
-                                                            strikePrice,
-                                                            underlyingLtp,
-                                                            callMap,
-                                                            putMap,
-                                                            maxOi,
-                                                            colors,
-                                                            marketTheme,
-                                                            isMobileLayout:
-                                                                isMobileLayout,
-                                                            reserveStrike:
-                                                                isMobileLayout,
-                                                          ),
+                                            final rowActionsVisible = widget
+                                                    .paperTradingActions &&
+                                                _hoveredStrikeIndex == index;
+                                            return MouseRegion(
+                                              onEnter: (_) {
+                                                if (widget
+                                                        .paperTradingActions &&
+                                                    !isMobileLayout &&
+                                                    _hoveredStrikeIndex !=
+                                                        index) {
+                                                  setState(() =>
+                                                      _hoveredStrikeIndex =
+                                                          index);
+                                                }
+                                              },
+                                              onExit: (_) {
+                                                if (_hoveredStrikeIndex ==
+                                                    index) {
+                                                  setState(() =>
+                                                      _hoveredStrikeIndex =
+                                                          null);
+                                                }
+                                              },
+                                              child: GestureDetector(
+                                                behavior:
+                                                    HitTestBehavior.opaque,
+                                                onTap:
+                                                    widget.paperTradingActions &&
+                                                            isMobileLayout
+                                                        ? () => setState(() {
+                                                              _hoveredStrikeIndex =
+                                                                  _hoveredStrikeIndex ==
+                                                                          index
+                                                                      ? null
+                                                                      : index;
+                                                            })
+                                                        : null,
+                                                child: Column(
+                                                  children: [
+                                                    SizedBox(
+                                                      height: isMobileLayout
+                                                          ? mobileRowExtent - 1
+                                                          : null,
+                                                      child: Container(
+                                                        padding: EdgeInsets
+                                                            .symmetric(
+                                                          horizontal:
+                                                              rowPaddingH,
+                                                          vertical: rowPaddingV,
                                                         ),
-                                                        if (isMobileLayout)
-                                                          Positioned(
-                                                            left:
-                                                                stickyStrikeLeft,
-                                                            width: strikeWidth,
-                                                            top: 0,
-                                                            bottom: 0,
-                                                            child:
-                                                                _buildStickyStrikeCell(
-                                                              strikePrice,
-                                                              colors,
-                                                              pinned:
-                                                                  isStrikePinned,
+                                                        child: Stack(
+                                                          children: [
+                                                            Row(
+                                                              children:
+                                                                  _buildRowColumns(
+                                                                context,
+                                                                strikePrice,
+                                                                underlyingLtp,
+                                                                callMap,
+                                                                putMap,
+                                                                maxOi,
+                                                                colors,
+                                                                marketTheme,
+                                                                onBuy: widget
+                                                                    .onBuy,
+                                                                onSell: widget
+                                                                    .onSell,
+                                                                isMobileLayout:
+                                                                    isMobileLayout,
+                                                                reserveStrike:
+                                                                    isMobileLayout,
+                                                                paperActionRowActive:
+                                                                    rowActionsVisible,
+                                                              ),
                                                             ),
-                                                          ),
-                                                      ],
+                                                            if (isMobileLayout)
+                                                              Positioned(
+                                                                left:
+                                                                    stickyStrikeLeft,
+                                                                width:
+                                                                    strikeWidth,
+                                                                top: 0,
+                                                                bottom: 0,
+                                                                child:
+                                                                    _buildStickyStrikeCell(
+                                                                  strikePrice,
+                                                                  colors,
+                                                                  pinned:
+                                                                      isStrikePinned,
+                                                                ),
+                                                              ),
+                                                          ],
+                                                        ),
+                                                      ),
                                                     ),
-                                                  ),
+                                                    if (index == spotIndex)
+                                                      isMobileLayout
+                                                          ? const SizedBox(
+                                                              height: 1,
+                                                            )
+                                                          : _buildSpotPriceLine(
+                                                              context,
+                                                              underlyingLtp,
+                                                              colors,
+                                                              marketTheme,
+                                                            )
+                                                    else
+                                                      Divider(
+                                                        height: 1,
+                                                        indent: rowPaddingH,
+                                                        endIndent: rowPaddingH,
+                                                      ),
+                                                  ],
                                                 ),
-                                                if (index == spotIndex)
-                                                  isMobileLayout
-                                                      ? SizedBox(
-                                                          key: _spotLineKey,
-                                                          height: 1,
-                                                        )
-                                                      : _buildSpotPriceLine(
-                                                          context,
-                                                          underlyingLtp,
-                                                          colors,
-                                                          marketTheme,
-                                                          key: _spotLineKey,
-                                                        )
-                                                else
-                                                  Divider(
-                                                    height: 1,
-                                                    indent: rowPaddingH,
-                                                    endIndent: rowPaddingH,
-                                                  ),
-                                              ],
+                                              ),
                                             );
                                           },
                                         ),
@@ -1223,6 +1317,106 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     return cols;
   }
 
+  FnoOrderSelection? _selectionFor(
+    Map<String, dynamic> contract,
+    double strikePrice,
+    String optionType,
+  ) {
+    final key = (contract['instrumentKey'] ?? contract['instrument_key'])
+        ?.toString()
+        .trim();
+    final underlying = ref.read(foActiveSymbolProvider)?.trim() ?? '';
+    final expiry = (contract['expiry'] ??
+            contract['expiryDate'] ??
+            ref.read(foSelectedExpiryProvider) ??
+            ref.read(optionChainProvider).asData?.value?['expiry'])
+        ?.toString()
+        .trim();
+    if (key == null ||
+        key.isEmpty ||
+        underlying.isEmpty ||
+        expiry == null ||
+        expiry.isEmpty) {
+      return null;
+    }
+    final chainData = ref.read(liveOptionChainProvider).asData?.value ??
+        ref.read(optionChainProvider).asData?.value;
+    final lotSize = FoLotSizeConfig.resolveLotSize(
+      symbol: underlying,
+      contract: contract,
+      chainData: chainData,
+      allowConfiguredFallback: false,
+    );
+    if (lotSize < 1) return null;
+    final ltp = (contract['ltp'] ?? contract['lastPrice']) is num
+        ? ((contract['ltp'] ?? contract['lastPrice']) as num).toDouble()
+        : 0.0;
+    final previousClose = (contract['closePrice'] ??
+            contract['previousClose'] ??
+            contract['close_price']) is num
+        ? ((contract['closePrice'] ??
+                contract['previousClose'] ??
+                contract['close_price']) as num)
+            .toDouble()
+        : 0.0;
+    final change = previousClose > 0
+        ? ltp - previousClose
+        : ((contract['change'] as num?)?.toDouble() ?? 0);
+    final changePercent = previousClose > 0
+        ? change / previousClose * 100
+        : ((contract['changePercent'] ?? contract['change_percent']) as num?)
+                ?.toDouble() ??
+            0.0;
+    return FnoOrderSelection(
+      underlying: underlying,
+      instrumentKey: key,
+      expiry: expiry,
+      strike: strikePrice,
+      optionType: optionType,
+      lotSize: lotSize,
+      ltp: ltp,
+      change: change,
+      changePercent: changePercent,
+      underlyingLtp: (chainData?['underlyingLtp'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  Widget _paperRowAction(
+    BuildContext context, {
+    required String label,
+    required bool buy,
+    required bool enabled,
+    required VoidCallback? onPressed,
+  }) {
+    final color = buy
+        ? context.colors.marketPositiveIndicator
+        : context.colors.marketNegativeIndicator;
+    return Tooltip(
+      message: buy ? 'Paper buy' : 'Paper sell',
+      child: InkWell(
+        onTap: enabled ? onPressed : null,
+        borderRadius: BorderRadius.circular(5),
+        child: Container(
+          width: 23,
+          height: 21,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: enabled ? color : color.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: context.colors.actionPrimaryFg,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _buildRowColumns(
     BuildContext context,
     double strikePrice,
@@ -1232,17 +1426,30 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     double maxOi,
     AppColorsTheme colors,
     MarketThemeExtension marketTheme, {
+    ValueChanged<FnoOrderSelection>? onBuy,
+    ValueChanged<FnoOrderSelection>? onSell,
     required bool isMobileLayout,
     required bool reserveStrike,
+    bool paperActionRowActive = false,
   }) {
     final cellFont = isMobileLayout ? 11.0 : 12.0;
     final ltpFont = isMobileLayout ? 12.0 : 12.0;
     final chgFont = isMobileLayout ? 11.0 : 10.0;
     // Call metrics
     final callLtp = (callMap['ltp'] as num?)?.toDouble() ?? 0.0;
-    final callClose = (callMap['closePrice'] as num?)?.toDouble() ?? 0.0;
-    final callChgPct =
-        callClose > 0 ? ((callLtp - callClose) / callClose) * 100 : 0.0;
+    final callClose = (callMap['closePrice'] ??
+            callMap['previousClose'] ??
+            callMap['close_price']) is num
+        ? ((callMap['closePrice'] ??
+                callMap['previousClose'] ??
+                callMap['close_price']) as num)
+            .toDouble()
+        : 0.0;
+    final callDirectPct =
+        (callMap['changePercent'] ?? callMap['change_percent']) as num?;
+    final callChgPct = callDirectPct != null
+        ? callDirectPct.toDouble()
+        : (callClose > 0 ? ((callLtp - callClose) / callClose) * 100 : 0.0);
     final callOi = (callMap['oi'] as num?)?.toDouble() ?? 0.0;
     final callIv = ((callMap['greeks'] as Map<String, dynamic>?)?['iv'] as num?)
             ?.toDouble() ??
@@ -1267,9 +1474,19 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
 
     // Put metrics
     final putLtp = (putMap['ltp'] as num?)?.toDouble() ?? 0.0;
-    final putClose = (putMap['closePrice'] as num?)?.toDouble() ?? 0.0;
-    final putChgPct =
-        putClose > 0 ? ((putLtp - putClose) / putClose) * 100 : 0.0;
+    final putClose = (putMap['closePrice'] ??
+            putMap['previousClose'] ??
+            putMap['close_price']) is num
+        ? ((putMap['closePrice'] ??
+                putMap['previousClose'] ??
+                putMap['close_price']) as num)
+            .toDouble()
+        : 0.0;
+    final putDirectPct =
+        (putMap['changePercent'] ?? putMap['change_percent']) as num?;
+    final putChgPct = putDirectPct != null
+        ? putDirectPct.toDouble()
+        : (putClose > 0 ? ((putLtp - putClose) / putClose) * 100 : 0.0);
     final putOi = (putMap['oi'] as num?)?.toDouble() ?? 0.0;
     final putIv = ((putMap['greeks'] as Map<String, dynamic>?)?['iv'] as num?)
             ?.toDouble() ??
@@ -1291,6 +1508,9 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     final putBreakevenPct = underlyingLtp > 0
         ? ((underlyingLtp - putBreakeven) / underlyingLtp) * 100
         : 0.0;
+
+    final callSelection = _selectionFor(callMap, strikePrice, 'CE');
+    final putSelection = _selectionFor(putMap, strikePrice, 'PE');
 
     final callOiRatio = (callOi / maxOi).clamp(0.0, 1.0);
     final putOiRatio = (putOi / maxOi).clamp(0.0, 1.0);
@@ -1431,37 +1651,81 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     cols.add(
       Expanded(
         flex: isMobileLayout ? 4 : 3,
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '₹${callLtp.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: ltpFont,
-                  ),
-                ),
-                if (isMobileLayout || callChgPct != 0) ...[
-                  const SizedBox(width: 4),
+        child: InkWell(
+          mouseCursor: onBuy == null || widget.paperTradingActions
+              ? MouseCursor.defer
+              : SystemMouseCursors.click,
+          onTap: onBuy == null || widget.paperTradingActions
+              ? null
+              : () {
+                  if (callSelection == null) {
+                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'This CALL contract is missing its expiry or instrument key. Refresh the option chain and try again.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  onBuy(callSelection);
+                },
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.paperTradingActions && paperActionRowActive) ...[
+                    _paperRowAction(
+                      context,
+                      label: 'B',
+                      buy: true,
+                      enabled: callSelection != null && onBuy != null,
+                      onPressed: callSelection == null || onBuy == null
+                          ? null
+                          : () => onBuy(callSelection),
+                    ),
+                    const SizedBox(width: 3),
+                  ],
                   Text(
-                    '${callChgPct > 0 ? '+' : ''}${callChgPct.toStringAsFixed(1)}%',
+                    '₹${callLtp.toStringAsFixed(2)}',
                     style: TextStyle(
-                      color: callChgPct > 0
-                          ? marketTheme.positive
-                          : (callChgPct < 0
-                              ? marketTheme.negative
-                              : colors.textSecondary),
-                      fontSize: chgFont,
-                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: ltpFont,
                     ),
                   ),
+                  if (isMobileLayout || callChgPct != 0) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      '${callChgPct > 0 ? '+' : ''}${callChgPct.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        color: callChgPct > 0
+                            ? marketTheme.positive
+                            : (callChgPct < 0
+                                ? marketTheme.negative
+                                : colors.textSecondary),
+                        fontSize: chgFont,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                  if (widget.paperTradingActions && paperActionRowActive) ...[
+                    const SizedBox(width: 3),
+                    _paperRowAction(
+                      context,
+                      label: 'S',
+                      buy: false,
+                      enabled: callSelection != null && onSell != null,
+                      onPressed: callSelection == null || onSell == null
+                          ? null
+                          : () => onSell(callSelection),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -1488,37 +1752,81 @@ class OptionChainViewState extends ConsumerState<OptionChainView> {
     cols.add(
       Expanded(
         flex: isMobileLayout ? 4 : 3,
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '₹${putLtp.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: ltpFont,
-                  ),
-                ),
-                if (isMobileLayout || putChgPct != 0) ...[
-                  const SizedBox(width: 4),
+        child: InkWell(
+          mouseCursor: onSell == null || widget.paperTradingActions
+              ? MouseCursor.defer
+              : SystemMouseCursors.click,
+          onTap: onSell == null || widget.paperTradingActions
+              ? null
+              : () {
+                  if (putSelection == null) {
+                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'This PUT contract is missing its expiry or instrument key. Refresh the option chain and try again.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  onSell(putSelection);
+                },
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.paperTradingActions && paperActionRowActive) ...[
+                    _paperRowAction(
+                      context,
+                      label: 'B',
+                      buy: true,
+                      enabled: putSelection != null && onBuy != null,
+                      onPressed: putSelection == null || onBuy == null
+                          ? null
+                          : () => onBuy(putSelection),
+                    ),
+                    const SizedBox(width: 3),
+                  ],
                   Text(
-                    '${putChgPct > 0 ? '+' : ''}${putChgPct.toStringAsFixed(1)}%',
+                    '₹${putLtp.toStringAsFixed(2)}',
                     style: TextStyle(
-                      color: putChgPct > 0
-                          ? marketTheme.positive
-                          : (putChgPct < 0
-                              ? marketTheme.negative
-                              : colors.textSecondary),
-                      fontSize: chgFont,
-                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: ltpFont,
                     ),
                   ),
+                  if (isMobileLayout || putChgPct != 0) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      '${putChgPct > 0 ? '+' : ''}${putChgPct.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        color: putChgPct > 0
+                            ? marketTheme.positive
+                            : (putChgPct < 0
+                                ? marketTheme.negative
+                                : colors.textSecondary),
+                        fontSize: chgFont,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                  if (widget.paperTradingActions && paperActionRowActive) ...[
+                    const SizedBox(width: 3),
+                    _paperRowAction(
+                      context,
+                      label: 'S',
+                      buy: false,
+                      enabled: putSelection != null && onSell != null,
+                      onPressed: putSelection == null || onSell == null
+                          ? null
+                          : () => onSell(putSelection),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

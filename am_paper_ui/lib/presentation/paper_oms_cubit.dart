@@ -166,6 +166,7 @@ class PaperOmsCubit extends Cubit<PaperOmsState> {
     String? stopLoss,
     String? trailJump,
     String? entryType,
+    PaperOrderContract? contract,
   }) async {
     final wallet = state.wallet;
     if (wallet == null) {
@@ -188,6 +189,7 @@ class PaperOmsCubit extends Cubit<PaperOmsState> {
         stopLoss: stopLoss,
         trailJump: trailJump,
         entryType: entryType,
+        contract: contract,
       );
       OmsWallet next = wallet;
       if (order.available != null) {

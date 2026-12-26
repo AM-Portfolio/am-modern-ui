@@ -19,7 +19,11 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
     required this.selectedSymbol,
     required this.onSelectSymbol,
     required this.onBuySell,
+    this.onFnoSelected,
+    this.onFnoQuoteSelected,
+    this.onFnoTradeRequested,
     this.onOpenFundamentals,
+    this.onOpenFno,
     this.compactChrome = false,
     this.showRecentHistory = false,
     this.showSearch = true,
@@ -30,9 +34,16 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
   final String selectedSymbol;
   final ValueChanged<String> onSelectSymbol;
   final WatchlistSideCallback onBuySell;
+  final ValueChanged<String>? onFnoSelected;
+  final void Function(String symbol, double? change, double? changePercent)?
+      onFnoQuoteSelected;
+  final void Function(String symbol, String side)? onFnoTradeRequested;
 
   /// Opens Equity Insider / fundamental analysis for the symbol.
   final ValueChanged<String>? onOpenFundamentals;
+
+  /// Redirects to the standalone F&O page for the selected symbol.
+  final ValueChanged<String>? onOpenFno;
 
   /// Mobile: hide title/refresh row; discovery via Global Search.
   final bool compactChrome;
@@ -67,8 +78,12 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
       next.whenData(_controller.applyLiveQuotes);
     });
     if (widget.controller == null) {
-      _internalController =
-          WatchlistController(onSelectSymbol: widget.onSelectSymbol);
+      _internalController = WatchlistController(
+        onSelectSymbol: widget.onSelectSymbol,
+        onFnoSelected: widget.onFnoSelected,
+        onFnoQuoteSelected: widget.onFnoQuoteSelected,
+        onFnoTradeRequested: widget.onFnoTradeRequested,
+      );
       _internalController.bootstrap();
     }
   }
@@ -110,7 +125,8 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
         final visibleInstruments = _controller.pageRows
             .map((row) => MarketStreamInstrument(
                   symbol: row.symbol,
-                  isIndexSymbol: false,
+                  isIndexSymbol: _controller.isFno &&
+                      kPaperFnoIndexUnderlyings.contains(row.symbol),
                 ))
             .toList(growable: false);
         final streamKey = visibleInstruments.map((i) => i.symbol).join('|');
@@ -129,6 +145,7 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
             onSelectSymbol: widget.onSelectSymbol,
             onBuySell: widget.onBuySell,
             onOpenFundamentals: widget.onOpenFundamentals,
+            onOpenFno: widget.onOpenFno,
             showSearch: widget.showSearch,
             onOpenAllIndices: widget.onOpenAllIndices,
           );
@@ -150,6 +167,7 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
           onSelectSymbol: widget.onSelectSymbol,
           onBuySell: widget.onBuySell,
           onOpenFundamentals: widget.onOpenFundamentals,
+          onOpenFno: widget.onOpenFno,
           showSearch: widget.showSearch,
         );
         if (!widget.showRecentHistory) return web;

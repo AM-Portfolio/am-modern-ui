@@ -22,6 +22,35 @@ class ApiClient {
         category = category ?? 'API',
         _client = client ?? platform_http.createPlatformHttpClient();
 
+  /// Auth package can register its refresh flow without making this shared
+  /// networking package depend on the auth UI package.
+  static Future<bool> Function()? _refreshAuthToken;
+
+  static void configureAuthTokenRefresh(
+    Future<bool> Function() refreshAuthToken,
+  ) {
+    _refreshAuthToken = refreshAuthToken;
+  }
+
+  /// Optional callback invoked once when auth refresh fails so the host app
+  /// can clear tokens and redirect to login without coupling this shared
+  /// networking package to the auth UI or router packages.
+  static void Function()? _onSessionExpired;
+
+  /// Single-flight guard so parallel 401/expired-token requests trigger
+  /// [_onSessionExpired] only once until a valid token is attached again.
+  static bool _sessionExpiredNotified = false;
+
+  static void configureSessionExpired(void Function() onSessionExpired) {
+    _onSessionExpired = onSessionExpired;
+  }
+
+  static void _notifySessionExpiredOnce() {
+    if (_sessionExpiredNotified) return;
+    _sessionExpiredNotified = true;
+    _onSessionExpired?.call();
+  }
+
   static String _resolveBaseUrl(String? baseUrl) {
     if (baseUrl != null && baseUrl.isNotEmpty) return baseUrl;
     if (kIsWeb) {
@@ -81,13 +110,42 @@ class ApiClient {
     Map<String, String>? additionalHeaders,
     bool requireAuth = true,
   }) async {
-    final token = requireAuth ? await _getAuthToken() : null;
+    var token = requireAuth ? await _getAuthToken() : null;
+    // An expired JWT is intentionally returned as null by getAccessToken().
+    // Detect that case and refresh before sending the request, so authenticated
+    // calls never go out without Authorization and fail immediately with 401.
+    if (requireAuth && (token == null || token.isEmpty)) {
+      final storage = SecureStorageService();
+      final storedToken = await storage.getAccessToken(checkExpiry: false);
+      if (storedToken == null || _shouldAttachBearer(storedToken)) {
+        final refreshed = await _refreshAuthToken?.call() ?? false;
+        if (refreshed) {
+          token = await _getAuthToken();
+        } else if (_refreshAuthToken != null) {
+          // Single-flight guard prevents parallel unauthenticated calls from
+          // spamming session-expired redirects.
+          _notifySessionExpiredOnce();
+        }
+      }
+    }
     final attach =
         token != null && token.isNotEmpty && _shouldAttachBearer(token);
 
     if (attach) {
+      _sessionExpiredNotified = false;
       AppLogger.debug('Attach token to header (length: ${token.length})');
     } else {
+      final isSameOriginBff = kIsWeb &&
+          token != null &&
+          token.isNotEmpty &&
+          !_shouldAttachBearer(token) &&
+          (baseUrl.isEmpty || baseUrl == Uri.base.origin);
+      if (requireAuth && !isSameOriginBff) {
+        // Fail fast when no attachable JWT remains after refresh so
+        // unauthenticated requests never hit the server and cascade 401s.
+        _notifySessionExpiredOnce();
+        throw ApiException('Session expired', statusCode: 401);
+      }
       AppLogger.debug(
         'No Bearer auth for request (requireAuth: $requireAuth, token: ${token == null ? 'null' : 'present-non-jwt'})',
       );

@@ -137,13 +137,8 @@ class MarketContent extends ConsumerStatefulWidget {
 
 class _MarketContentState extends ConsumerState<MarketContent> {
   late SwipeNavigationController _swipeController;
-  final GlobalKey<UserDashboardPageState> _dashboardKey =
-      GlobalKey<UserDashboardPageState>();
-  late final Widget _dashboardPage = UserDashboardPage(
-    key: _dashboardKey,
-    onTopMoverSelected: _openEquityInsiderForSymbol,
-    onStockSelected: _openEquityInsiderForSymbol,
-  );
+  final ValueNotifier<bool> _dashboardActiveNotifier =
+      ValueNotifier<bool>(true);
   final GlobalKey<EquityInsiderPageState> _equityInsiderKey =
       GlobalKey<EquityInsiderPageState>();
   final GlobalKey<FoPageState> _foPageKey = GlobalKey<FoPageState>();
@@ -359,15 +354,14 @@ class _MarketContentState extends ConsumerState<MarketContent> {
       items: items,
       initialIndex: _indexForSlug(widget.initialTab, items),
     );
-    _dashboardKey.currentState?.setDashboardActive(
-      _isDashboardItem(_swipeController.currentItem),
-    );
+    _dashboardActiveNotifier.value =
+        _isDashboardItem(_swipeController.currentItem);
 
     _swipeController.addListener(() {
       if (!mounted) return;
       final currentTitle = _swipeController.currentItem.title;
-      _dashboardKey.currentState
-          ?.setDashboardActive(_isDashboardItem(_swipeController.currentItem));
+      _dashboardActiveNotifier.value =
+          _isDashboardItem(_swipeController.currentItem);
 
       final enteredFuturesOptions = currentTitle == 'Futures & Options' &&
           _lastNavigationTitle != currentTitle;
@@ -427,6 +421,12 @@ class _MarketContentState extends ConsumerState<MarketContent> {
   // URL navigation so dashboard tickers do not depend on an exact label.
   bool _isDashboardItem(NavigationItem item) =>
       _slugForTitle(item.title) == 'dashboard';
+
+  @override
+  void dispose() {
+    _dashboardActiveNotifier.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(MarketContent oldWidget) {
@@ -1008,7 +1008,11 @@ class _MarketContentState extends ConsumerState<MarketContent> {
         page: wrap(Builder(
           builder: (context) => AnimatedBuilder(
             animation: _swipeController,
-            child: _dashboardPage,
+            child: UserDashboardPage(
+              activeListenable: _dashboardActiveNotifier,
+              onTopMoverSelected: _openEquityInsiderForSymbol,
+              onStockSelected: _openEquityInsiderForSymbol,
+            ),
             builder: (context, child) {
               final index = _swipeController.currentIndex;
               final items = _swipeController.items;

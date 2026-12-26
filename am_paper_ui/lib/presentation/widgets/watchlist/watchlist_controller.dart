@@ -11,6 +11,33 @@ import '../../../data/watchlist_models.dart';
 const kNifty50Id = 'nifty-50';
 const kDefaultWatchlistPageSize = 15;
 
+/// Toggle mode for the Paper List pane.
+/// In [equity] mode, the list shows normal equity indices & user watchlists.
+/// In [fno] mode, the list filters to F&O-enabled index sources and routes
+/// every row selection to the F&O view (Option Chain / Futures / Margin).
+enum PaperListMode { equity, fno }
+
+/// F&O roots are sourced from the same configured universe as market-data.
+/// Keep this small allowlist here only as the UI fallback until the shared
+/// config endpoint is exposed to the client; arbitrary portfolio symbols must
+/// not silently enable derivative subscriptions.
+const List<String> kPaperFnoUnderlyings = [
+  'NIFTY 50',
+  'NIFTY BANK',
+  'SENSEX',
+  'NIFTY FIN SERVICES',
+  'HDFCBANK',
+  'RELIANCE',
+  'WIPRO',
+  'INFY',
+];
+const Set<String> kPaperFnoIndexUnderlyings = {
+  'NIFTY 50',
+  'NIFTY BANK',
+  'SENSEX',
+  'NIFTY FIN SERVICES',
+};
+
 class WatchlistSource {
   const WatchlistSource({required this.id, required this.name});
   final String id;
@@ -20,12 +47,19 @@ class WatchlistSource {
 class WatchlistController extends ChangeNotifier {
   WatchlistController({
     required this.onSelectSymbol,
+    this.onFnoSelected,
+    this.onFnoQuoteSelected,
+    this.onFnoTradeRequested,
     PaperMarketClient? client,
     WatchlistApiClient? watchlistApi,
   })  : _client = client ?? PaperMarketClient(),
         _watchlistApi = watchlistApi ?? WatchlistApiClient();
 
   final ValueChanged<String> onSelectSymbol;
+  final ValueChanged<String>? onFnoSelected;
+  final void Function(String symbol, double? change, double? changePercent)?
+      onFnoQuoteSelected;
+  final void Function(String symbol, String side)? onFnoTradeRequested;
   final PaperMarketClient _client;
   final WatchlistApiClient _watchlistApi;
 
@@ -39,7 +73,25 @@ class WatchlistController extends ChangeNotifier {
     WatchlistSource(id: 'index:NIFTY MIDCAP 100', name: 'Nifty Midcap 100'),
   ];
 
-  final List<WatchlistSource> sources = List.of(defaultIndexSources);
+  static const List<WatchlistSource> defaultFnoIndexSources = [
+    WatchlistSource(id: kNifty50Id, name: 'Nifty 50'),
+    WatchlistSource(id: 'index:NIFTY BANK', name: 'Nifty Bank'),
+    WatchlistSource(id: 'index:SENSEX', name: 'SENSEX'),
+    WatchlistSource(id: 'index:NIFTY FIN SERVICES', name: 'FIN NIFTY'),
+  ];
+
+  static const Set<String> _fnoAllowedAliases = {
+    'NIFTY 50',
+    'NIFTY BANK',
+    'SENSEX',
+    'NIFTY FIN SERVICES',
+    'FIN NIFTY',
+  };
+
+  final List<WatchlistSource> sources = [
+    ...defaultIndexSources,
+  ];
+  PaperListMode mode = PaperListMode.equity;
   String selectedSourceId = kNifty50Id;
   List<WatchlistStock> allRows = [];
   int pageIndex = 0;
@@ -70,6 +122,39 @@ class WatchlistController extends ChangeNotifier {
   bool get isNifty => selectedSourceId == kNifty50Id;
   bool get isIndex =>
       selectedSourceId == kNifty50Id || selectedSourceId.startsWith('index:');
+
+  bool get isFno => mode == PaperListMode.fno;
+
+  /// Sources exposed in the dropdown for the current [mode].
+  /// In [PaperListMode.fno], only the four F&O index aliases are shown.
+  List<WatchlistSource> get visibleSources {
+    if (!isFno) return sources;
+    final filtered = sources.where(_isFnoAllowedSource).toList();
+    // Ensure all four canonical F&O index sources exist in the dropdown.
+    for (final fallback in defaultFnoIndexSources) {
+      final exists = filtered.any(
+        (s) =>
+            s.id == fallback.id ||
+            _normalizeSourceAlias(s) == _normalizeSourceAlias(fallback),
+      );
+      if (!exists) filtered.add(fallback);
+    }
+    return filtered;
+  }
+
+  String _normalizeSourceAlias(WatchlistSource source) {
+    final raw = source.id == kNifty50Id
+        ? 'NIFTY 50'
+        : source.id.startsWith('index:')
+            ? source.id.substring(6)
+            : source.name;
+    return raw.trim().toUpperCase();
+  }
+
+  bool _isFnoAllowedSource(WatchlistSource source) {
+    return _fnoAllowedAliases.contains(_normalizeSourceAlias(source)) ||
+        _fnoAllowedAliases.contains(source.name.trim().toUpperCase());
+  }
 
   bool get pageNeedsQuoteSpinner {
     final page = pageRows;
@@ -129,10 +214,13 @@ class WatchlistController extends ChangeNotifier {
     return value;
   }
 
-  WatchlistSource get selectedSource => sources.firstWhere(
-        (s) => s.id == selectedSourceId,
-        orElse: () => sources.first,
-      );
+  WatchlistSource get selectedSource {
+    final list = visibleSources;
+    return list.firstWhere(
+      (s) => s.id == selectedSourceId,
+      orElse: () => list.isNotEmpty ? list.first : sources.first,
+    );
+  }
 
   PaperMarketClient get client => _client;
 
@@ -188,6 +276,63 @@ class WatchlistController extends ChangeNotifier {
     await selectSource(sourceId);
   }
 
+  /// Switches between [PaperListMode.equity] and [PaperListMode.fno].
+  /// Preserves internal symbol names for API/WebSocket calls.
+  Future<void> setMode(PaperListMode nextMode) async {
+    if (nextMode == mode) return;
+    mode = nextMode;
+    if (isFno) {
+      // Close equity depth panel when entering F&O mode.
+      expandedDepthSymbol = null;
+      depthQuote = null;
+      depthLoading = false;
+      final allowed = visibleSources;
+      if (!allowed.any((s) => s.id == selectedSourceId)) {
+        await selectSource(kNifty50Id);
+        return;
+      }
+      final indexSym = _fnoIndexSymbolFor(selectedSourceId);
+      if (indexSym != null) {
+        _prependIndexIfMissing(indexSym);
+        pageIndex = 0;
+        _notify();
+        await refreshVisibleQuotes();
+        return;
+      }
+      _notify();
+      return;
+    }
+
+    // Returning to equity mode: drop the synthetic F&O index row if present.
+    final indexSym = _fnoIndexSymbolFor(selectedSourceId);
+    if (indexSym != null) {
+      allRows = allRows
+          .where((r) => r.symbol.trim().toUpperCase() != indexSym)
+          .toList();
+      if (pageIndex >= pageCount) {
+        pageIndex = (pageCount - 1).clamp(0, 9999);
+      }
+    }
+    _notify();
+  }
+
+  String? _fnoIndexSymbolFor(String sourceId) {
+    if (sourceId == kNifty50Id) return 'NIFTY 50';
+    if (sourceId.startsWith('index:')) {
+      final sym = sourceId.substring(6).trim().toUpperCase();
+      if (kPaperFnoIndexUnderlyings.contains(sym)) return sym;
+    }
+    return null;
+  }
+
+  void _prependIndexIfMissing(String indexSymbol) {
+    final alreadyPresent =
+        allRows.any((r) => r.symbol.trim().toUpperCase() == indexSymbol);
+    if (!alreadyPresent) {
+      allRows = [_client.stockFromSymbol(indexSymbol), ...allRows];
+    }
+  }
+
   Future<void> selectSource(String id) async {
     _quoteGen++;
     _inflightPage = null;
@@ -221,6 +366,14 @@ class WatchlistController extends ChangeNotifier {
       }
       if (_disposed) return;
       allRows = rows;
+      // In F&O mode with an F&O index selected, prepend the index itself above
+      // its constituent stocks so the index itself is directly selectable.
+      if (isFno) {
+        final indexSym = _fnoIndexSymbolFor(id);
+        if (indexSym != null) {
+          _prependIndexIfMissing(indexSym);
+        }
+      }
       loadingList = false;
       listError = null;
       pageIndex = 0;
@@ -361,12 +514,30 @@ class WatchlistController extends ChangeNotifier {
   Future<void> onCardTap(WatchlistStock stock) async {
     actionSymbol = stock.symbol;
     _notify();
-    onSelectSymbol(stock.symbol);
+    if (isFno) {
+      onFnoQuoteSelected?.call(stock.symbol, stock.change, stock.changePercent);
+      onFnoSelected?.call(stock.symbol);
+    } else {
+      onSelectSymbol(stock.symbol);
+    }
     if (expandedDepthSymbol == stock.symbol) {
       closeDepth();
       return;
     }
     await openDepth(stock);
+  }
+
+  void requestFnoTrade(String symbol, String side) {
+    if (!isFno) return;
+    final normalizedSide = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
+    final match = allRows.where(
+      (row) => row.symbol.toUpperCase() == symbol.trim().toUpperCase(),
+    );
+    if (match.isNotEmpty) {
+      final stock = match.first;
+      onFnoQuoteSelected?.call(stock.symbol, stock.change, stock.changePercent);
+    }
+    onFnoTradeRequested?.call(symbol, normalizedSide);
   }
 
   void closeDepth() {

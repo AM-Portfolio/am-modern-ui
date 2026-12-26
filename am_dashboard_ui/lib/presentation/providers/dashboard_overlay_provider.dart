@@ -186,9 +186,10 @@ class DashboardOverlayNotifier extends Notifier<OverlayChartState> {
       var availableIds = mergedPortfolios.map((p) => p.id).toList();
 
       final portfolioSeries = <String, OverlaySeries>{};
-      final overallSource = singleId == null
-          ? history.aggregate
-          : (overallHistory?.aggregate ?? const <OverlayPoint>[]);
+      final overallSource =
+          (overallHistory != null && overallHistory.aggregate.isNotEmpty)
+              ? overallHistory.aggregate
+              : history.aggregate;
       final overallRaw = overallSource
           .where((p) => p.value.isFinite && p.value > 0)
           .toList();

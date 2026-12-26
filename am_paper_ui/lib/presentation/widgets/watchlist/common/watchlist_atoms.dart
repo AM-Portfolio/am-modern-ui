@@ -31,6 +31,14 @@ class WatchlistSourceDropdown extends StatelessWidget {
     final accent = _watchlistAccent(context);
     final isIndex =
         selected.id == 'nifty-50' || selected.id.startsWith('index:');
+    final indexSources = sources
+        .where((source) =>
+            source.id == 'nifty-50' || source.id.startsWith('index:'))
+        .toList();
+    final otherSources = sources
+        .where((source) =>
+            source.id != 'nifty-50' && !source.id.startsWith('index:'))
+        .toList();
     return PopupMenuButton<String>(
       tooltip: 'Choose watchlist or index',
       onSelected: (val) {
@@ -44,7 +52,7 @@ class WatchlistSourceDropdown extends StatelessWidget {
       },
       offset: const Offset(0, 40),
       itemBuilder: (context) => [
-        for (final s in sources)
+        for (final s in indexSources)
           PopupMenuItem(
             value: s.id,
             child: Row(
@@ -56,6 +64,28 @@ class WatchlistSourceDropdown extends StatelessWidget {
                   size: 16,
                   color: s.id == selected.id ? accent : null,
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.name,
+                    style: TextStyle(
+                      fontWeight: s.id == selected.id
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: s.id == selected.id ? accent : null,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        for (final s in otherSources)
+          PopupMenuItem(
+            value: s.id,
+            child: Row(
+              children: [
+                Icon(Icons.bookmark,
+                    size: 16, color: s.id == selected.id ? accent : null),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -297,11 +327,16 @@ class WatchlistRow extends StatelessWidget {
     required this.showActions,
     required this.depthExpanded,
     required this.enableHover,
+    this.actionsEnabled = true,
+    this.derivativeOnly = false,
+    this.showFnoBadge = false,
+    this.showRemove = true,
     required this.onHover,
     required this.onTap,
     required this.onBuy,
     required this.onSell,
     required this.onFundamentals,
+    this.onOpenFno,
     this.onAddToWatchlist,
     required this.onRemove,
   });
@@ -311,11 +346,16 @@ class WatchlistRow extends StatelessWidget {
   final bool showActions;
   final bool depthExpanded;
   final bool enableHover;
+  final bool actionsEnabled;
+  final bool derivativeOnly;
+  final bool showFnoBadge;
+  final bool showRemove;
   final ValueChanged<bool> onHover;
   final VoidCallback onTap;
   final VoidCallback onBuy;
   final VoidCallback onSell;
   final VoidCallback onFundamentals;
+  final VoidCallback? onOpenFno;
   final VoidCallback? onAddToWatchlist;
   final VoidCallback onRemove;
 
@@ -343,13 +383,46 @@ class WatchlistRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      stock.symbol,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            stock.symbol,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
                           ),
+                        ),
+                        if (showFnoBadge) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  ModuleColors.market.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: Text(
+                              'F&O',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: ModuleColors.market,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -361,7 +434,7 @@ class WatchlistRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (enableHover)
+              if (showRemove && actionsEnabled && enableHover)
                 SizedBox(
                   width: 144,
                   child: AnimatedOpacity(
@@ -375,18 +448,22 @@ class WatchlistRow extends StatelessWidget {
                         onBuy: onBuy,
                         onSell: onSell,
                         onFundamentals: onFundamentals,
+                        onOpenFno: onOpenFno,
                         onAddToWatchlist: onAddToWatchlist,
+                        derivativeOnly: derivativeOnly,
                       ),
                     ),
                   ),
                 )
-              else if (showActions) ...[
+              else if (actionsEnabled && showActions) ...[
                 WatchlistActionToolbar(
                   symbol: stock.symbol,
                   onBuy: onBuy,
                   onSell: onSell,
                   onFundamentals: onFundamentals,
+                  onOpenFno: onOpenFno,
                   onAddToWatchlist: onAddToWatchlist,
+                  derivativeOnly: derivativeOnly,
                 ),
                 const SizedBox(width: 8),
               ],
@@ -427,7 +504,7 @@ class WatchlistRow extends StatelessWidget {
                   ),
                 ],
               ),
-              if (enableHover)
+              if (showRemove && actionsEnabled && enableHover)
                 SizedBox(
                   width: 28,
                   child: AnimatedOpacity(
@@ -451,7 +528,7 @@ class WatchlistRow extends StatelessWidget {
                     ),
                   ),
                 )
-              else if (showActions)
+              else if (showRemove && actionsEnabled && showActions)
                 IconButton(
                   tooltip: 'Remove',
                   iconSize: 18,
@@ -484,14 +561,18 @@ class WatchlistActionToolbar extends StatelessWidget {
     required this.onBuy,
     required this.onSell,
     required this.onFundamentals,
+    this.onOpenFno,
     this.onAddToWatchlist,
+    this.derivativeOnly = false,
   });
 
   final String symbol;
   final VoidCallback onBuy;
   final VoidCallback onSell;
   final VoidCallback onFundamentals;
+  final VoidCallback? onOpenFno;
   final VoidCallback? onAddToWatchlist;
+  final bool derivativeOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -510,22 +591,37 @@ class WatchlistActionToolbar extends StatelessWidget {
           bg: colors.marketNegativeIndicator,
           onTap: onSell,
         ),
-        const SizedBox(width: 2),
-        IconButton(
-          tooltip: 'Fundamental analysis',
-          iconSize: 18,
-          visualDensity: VisualDensity.compact,
-          onPressed: onFundamentals,
-          icon: Icon(
-            Icons.analytics_outlined,
-            color: _watchlistAccent(context),
+        if (derivativeOnly && onOpenFno != null) ...[
+          const SizedBox(width: 2),
+          // Redirect to standalone F&O page in the same slot as Equity's FA icon.
+          IconButton(
+            tooltip: 'Open F&O page',
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            onPressed: onOpenFno,
+            icon: Icon(
+              Icons.open_in_new,
+              color: _watchlistAccent(context),
+            ),
           ),
-        ),
-        const SizedBox(width: 2),
-        MarketWatchlistStar(
-          symbol: symbol,
-          onTap: onAddToWatchlist,
-        ),
+        ] else if (!derivativeOnly) ...[
+          const SizedBox(width: 2),
+          IconButton(
+            tooltip: 'Fundamental analysis',
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            onPressed: onFundamentals,
+            icon: Icon(
+              Icons.analytics_outlined,
+              color: _watchlistAccent(context),
+            ),
+          ),
+          const SizedBox(width: 2),
+          MarketWatchlistStar(
+            symbol: symbol,
+            onTap: onAddToWatchlist,
+          ),
+        ],
       ],
     );
   }

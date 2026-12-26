@@ -13,6 +13,7 @@ class PaperOrderTicket extends StatefulWidget {
   const PaperOrderTicket({
     super.key,
     required this.symbol,
+    this.contract,
     this.side = 'BUY',
     this.initialQuantity,
     this.onSymbolChanged,
@@ -28,6 +29,7 @@ class PaperOrderTicket extends StatefulWidget {
   });
 
   final String symbol;
+  final PaperOrderContract? contract;
   final String side;
   final String? initialQuantity;
   final ValueChanged<String>? onSymbolChanged;
@@ -67,6 +69,7 @@ class _PaperOrderTicketState extends State<PaperOrderTicket> {
         side: widget.side,
         symbol: widget.symbol,
         initialQuantity: widget.initialQuantity,
+        contract: widget.contract,
       );
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -81,7 +84,12 @@ class _PaperOrderTicketState extends State<PaperOrderTicket> {
   void didUpdateWidget(covariant PaperOrderTicket oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncCallbacks();
-    _controller.syncFromWidget(symbol: widget.symbol, side: widget.side);
+    _controller.syncFromWidget(
+      symbol: widget.symbol,
+      side: widget.side,
+      contract: widget.contract,
+      initialQuantity: widget.initialQuantity,
+    );
   }
 
   void _syncCallbacks() {
@@ -100,6 +108,8 @@ class _PaperOrderTicketState extends State<PaperOrderTicket> {
   Widget build(BuildContext context) {
     return BlocBuilder<PaperOmsCubit, PaperOmsState>(
       builder: (context, state) {
+        _controller.availableBalance =
+            state.wallet == null ? null : double.tryParse(state.wallet!.available);
         return ListenableBuilder(
           listenable: _controller,
           builder: (context, _) {
