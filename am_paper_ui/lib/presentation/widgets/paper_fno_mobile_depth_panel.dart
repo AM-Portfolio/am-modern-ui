@@ -43,12 +43,19 @@ class _PaperFnoMobileDepthPanelState extends State<PaperFnoMobileDepthPanel> {
     setState(() {
       _loading = true;
     });
-    final detail = await _client.fetchQuoteDetail(targetSymbol);
-    if (!mounted || targetSymbol != widget.symbol) return;
-    setState(() {
-      _quote = detail;
-      _loading = false;
-    });
+    QuoteDetail? detail;
+    try {
+      detail = await _client.fetchQuoteDetail(targetSymbol);
+    } catch (_) {
+      detail = null;
+    } finally {
+      if (mounted && targetSymbol == widget.symbol) {
+        setState(() {
+          _quote = detail;
+          _loading = false;
+        });
+      }
+    }
   }
 
   void _toggle() {

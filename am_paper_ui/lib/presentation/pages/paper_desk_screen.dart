@@ -125,7 +125,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   void _openStandaloneFno(String symbol) {
     final value = symbol.trim().toUpperCase();
     if (value.isEmpty) return;
-    ProviderScope.containerOf(context)
+    ProviderScope.containerOf(context, listen: false)
         .read(foActiveSymbolProvider.notifier)
         .state = value;
     context.go('/app/market/futures-options');
