@@ -4,6 +4,7 @@ import 'package:am_market_ui/shared/widgets/market_stream_surface_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/watchlist_models.dart';
 import '../chart_sidebar_holdings.dart';
 import 'common/watchlist_list_body.dart';
 import 'mobile/paper_watchlist_mobile.dart';
@@ -122,12 +123,20 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        final visibleInstruments = _controller.pageRows
-            .map((row) => MarketStreamInstrument(
-                  symbol: row.symbol,
-                  isIndexSymbol: _controller.isFno &&
-                      kPaperFnoIndexUnderlyings.contains(row.symbol),
-                ))
+        final visibleInstruments = (_controller.isFno
+                ? _controller.displayRows
+                    .where((row) => row.kind == PaperWatchlistRowKind.fnoFuture)
+                    .map((row) => MarketStreamInstrument(
+                          symbol: (row.instrumentKey != null &&
+                                  row.instrumentKey!.isNotEmpty)
+                              ? row.instrumentKey!
+                              : row.symbol,
+                          isIndexSymbol: false,
+                        ))
+                : _controller.pageRows.map((row) => MarketStreamInstrument(
+                      symbol: row.symbol,
+                      isIndexSymbol: false,
+                    )))
             .toList(growable: false);
         final streamKey = visibleInstruments.map((i) => i.symbol).join('|');
         if (streamKey != _lastPublishedSymbols) {

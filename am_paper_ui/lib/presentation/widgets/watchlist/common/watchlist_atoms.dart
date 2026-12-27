@@ -368,6 +368,7 @@ class WatchlistRow extends StatelessWidget {
             ? colors.marketPositiveIndicator
             : colors.textPrimary;
     final fmt = NumberFormat('#,##0.00');
+    final isFnoOptions = stock.kind == PaperWatchlistRowKind.fnoOptions;
 
     final row = Material(
       color: selected || depthExpanded
@@ -388,7 +389,7 @@ class WatchlistRow extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            stock.symbol,
+                            stock.displayLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style:
@@ -467,43 +468,45 @@ class WatchlistRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
               ],
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        stock.ltp > 0 ? fmt.format(stock.ltp) : '—',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: priceColor,
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
-                      if (stock.ltp > 0) ...[
-                        const SizedBox(width: 4),
-                        Icon(
-                          stock.isNegative
-                              ? Icons.arrow_drop_down
-                              : Icons.arrow_drop_up,
-                          size: 18,
-                          color: priceColor,
+              if (!isFnoOptions)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          stock.ltp > 0 ? fmt.format(stock.ltp) : '—',
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: priceColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                         ),
+                        if (stock.ltp > 0) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            stock.isNegative
+                                ? Icons.arrow_drop_down
+                                : Icons.arrow_drop_up,
+                            size: 18,
+                            color: priceColor,
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  Text(
-                    stock.ltp > 0 && !stock.changeUnavailable
-                        ? '${fmt.format(stock.change)} (${stock.changePercent.toStringAsFixed(2)}%)'
-                        : stock.ltp > 0
-                            ? '—'
-                            : '',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: priceColor,
-                        ),
-                  ),
-                ],
-              ),
+                    ),
+                    Text(
+                      stock.ltp > 0 && !stock.changeUnavailable
+                          ? '${fmt.format(stock.change)} (${stock.changePercent.toStringAsFixed(2)}%)'
+                          : stock.ltp > 0
+                              ? '—'
+                              : '',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: priceColor,
+                          ),
+                    ),
+                  ],
+                ),
               if (showRemove && actionsEnabled && enableHover)
                 SizedBox(
                   width: 28,

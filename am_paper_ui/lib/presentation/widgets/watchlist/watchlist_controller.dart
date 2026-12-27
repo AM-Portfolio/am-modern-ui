@@ -94,6 +94,7 @@ class WatchlistController extends ChangeNotifier {
   PaperListMode mode = PaperListMode.equity;
   String selectedSourceId = kNifty50Id;
   List<WatchlistStock> allRows = [];
+  Map<String, List<WatchlistStock>> _futuresByUnderlying = {};
   int pageIndex = 0;
   int _pageSize = kDefaultWatchlistPageSize;
   String? hoveredSymbol;
@@ -157,7 +158,13 @@ class WatchlistController extends ChangeNotifier {
   }
 
   bool get pageNeedsQuoteSpinner {
-    final page = pageRows;
+    final page = isFno ? displayRows : pageRows;
+    if (isFno) {
+      final futs = page
+          .where((r) => r.kind == PaperWatchlistRowKind.fnoFuture)
+          .toList();
+      return futs.isNotEmpty && futs.every((r) => r.ltp <= 0);
+    }
     return page.isNotEmpty && page.every((r) => r.ltp <= 0);
   }
 
@@ -174,12 +181,45 @@ class WatchlistController extends ChangeNotifier {
     return allRows.sublist(start, end);
   }
 
+  /// Rows rendered by the list widget.
+  /// In [PaperListMode.equity], returns [pageRows] unchanged.
+  /// In [PaperListMode.fno], expands each underlying in [pageRows] into
+  /// `[fnoOptions, fut1, fut2, fut3]` while keeping pagination unit = underlyings.
+  List<WatchlistStock> get displayRows {
+    final underlyings = pageRows;
+    if (!isFno) return underlyings;
+    final out = <WatchlistStock>[];
+    for (final u in underlyings) {
+      final key = u.symbol.trim().toUpperCase();
+      out.add(WatchlistStock(
+        symbol: u.symbol,
+        name: u.name,
+        exchange: u.exchange,
+        ltp: 0,
+        change: 0,
+        changePercent: 0,
+        changeUnavailable: true,
+        kind: PaperWatchlistRowKind.fnoOptions,
+        underlyingSymbol: u.symbol,
+      ));
+      final futs = _futuresByUnderlying[key];
+      if (futs != null && futs.isNotEmpty) {
+        out.addAll(futs);
+      }
+    }
+    return out;
+  }
+
   /// Applies a live QuoteChange without rebuilding, reordering, or dropping
   /// rows. Invalid/missing day-change fields never become a fabricated zero.
   void applyLiveQuotes(Map<String, QuoteChange> updates) {
-    if (updates.isEmpty || allRows.isEmpty) return;
+    if (updates.isEmpty) return;
+    if (allRows.isEmpty && _futuresByUnderlying.isEmpty) return;
     final bySymbol = <String, QuoteChange>{};
+    final byExactKey = <String, QuoteChange>{};
     for (final entry in updates.entries) {
+      final rawUpper = entry.key.trim().toUpperCase();
+      byExactKey[rawUpper] = entry.value;
       bySymbol[_liveKey(entry.key)] = entry.value;
     }
     var changed = false;
@@ -201,6 +241,32 @@ class WatchlistController extends ChangeNotifier {
         changeUnavailable: !(validChange && validPercent),
       );
       changed = true;
+    }
+    if (_futuresByUnderlying.isNotEmpty) {
+      for (final entry in _futuresByUnderlying.entries) {
+        final list = entry.value;
+        for (var i = 0; i < list.length; i++) {
+          final fut = list[i];
+          final instKey = (fut.instrumentKey ?? '').trim().toUpperCase();
+          final update = (instKey.isNotEmpty ? byExactKey[instKey] : null) ??
+              bySymbol[_liveKey(fut.symbol)];
+          if (update == null) continue;
+          final ltp = update.lastPrice;
+          final dayChange = update.change;
+          final dayPercent = update.changePercent;
+          final validLtp = ltp != null && ltp.isFinite && ltp > 0;
+          final validChange = dayChange != null && dayChange.isFinite;
+          final validPercent = dayPercent != null && dayPercent.isFinite;
+          if (!validLtp && !validChange && !validPercent) continue;
+          list[i] = fut.copyWith(
+            ltp: validLtp ? ltp : null,
+            change: validChange ? dayChange : null,
+            changePercent: validPercent ? dayPercent : null,
+            changeUnavailable: !(validChange && validPercent),
+          );
+          changed = true;
+        }
+      }
     }
     if (changed) _notify();
   }
@@ -227,6 +293,10 @@ class WatchlistController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _futuresByUnderlying = {};
+    expandedDepthSymbol = null;
+    depthQuote = null;
+    depthLoading = false;
     super.dispose();
   }
 
@@ -303,7 +373,11 @@ class WatchlistController extends ChangeNotifier {
       return;
     }
 
-    // Returning to equity mode: drop the synthetic F&O index row if present.
+    // Returning to equity mode: drop synthetic F&O rows and stale depth state.
+    _futuresByUnderlying = {};
+    expandedDepthSymbol = null;
+    depthQuote = null;
+    depthLoading = false;
     final indexSym = _fnoIndexSymbolFor(selectedSourceId);
     if (indexSym != null) {
       allRows = allRows
@@ -338,6 +412,7 @@ class WatchlistController extends ChangeNotifier {
     _inflightPage = null;
     selectedSourceId = id;
     allRows = [];
+    _futuresByUnderlying = {};
     pageIndex = 0;
     loadingList = true;
     listError = null;
@@ -401,28 +476,74 @@ class WatchlistController extends ChangeNotifier {
     _notify();
 
     try {
-      // Compile all stocks on the page and execute strictly ONE batch request:
-      final enriched = await _client.enrichQuotes(
-        List.of(page),
-        forceRefresh: forceRefresh,
-      );
-      if (_disposed || gen != _quoteGen) {
-        if (_inflightPage == currentPageIndex) _inflightPage = null;
-        return;
+      if (isFno) {
+        // 1 batched POST /v1/instruments/search for all visible underlyings
+        final underlyingSymbols =
+            page.map((r) => r.symbol.trim().toUpperCase()).toList();
+        final fetchedFutures =
+            await _client.fetchMonthlyFuturesBatch(underlyingSymbols);
+        if (_disposed || gen != _quoteGen) {
+          if (_inflightPage == currentPageIndex) _inflightPage = null;
+          return;
+        }
+        final allFuts = <WatchlistStock>[];
+        for (final entry in fetchedFutures.entries) {
+          _futuresByUnderlying[entry.key] = List.of(entry.value);
+          allFuts.addAll(entry.value);
+        }
+        _notify();
+
+        if (allFuts.isNotEmpty) {
+          // 1 batched GET /v1/market-data/quotes?symbols=... for all contracts
+          final hydrated = await _client.fetchFnoFutureQuotesBatch(allFuts);
+          if (_disposed || gen != _quoteGen) {
+            if (_inflightPage == currentPageIndex) _inflightPage = null;
+            return;
+          }
+          if (hydrated.isNotEmpty) {
+            for (final entry in _futuresByUnderlying.entries) {
+              _futuresByUnderlying[entry.key] = [
+                for (final fut in entry.value)
+                  (fut.instrumentKey != null &&
+                          hydrated.containsKey(fut.instrumentKey!))
+                      ? hydrated[fut.instrumentKey!]!
+                      : fut,
+              ];
+            }
+          }
+        }
+      } else {
+        // Compile all stocks on the page and execute strictly ONE batch request:
+        final enriched = await _client.enrichQuotes(
+          List.of(page),
+          forceRefresh: forceRefresh,
+        );
+        if (_disposed || gen != _quoteGen) {
+          if (_inflightPage == currentPageIndex) _inflightPage = null;
+          return;
+        }
+        final bySymbol = {for (final r in enriched) r.symbol: r};
+        allRows = [
+          for (final r in allRows) mergeQuoteRow(r, bySymbol[r.symbol]),
+        ];
       }
-      final bySymbol = {for (final r in enriched) r.symbol: r};
-      allRows = [
-        for (final r in allRows) mergeQuoteRow(r, bySymbol[r.symbol]),
-      ];
     } catch (_) {
       // Silent catch or handled by quotesUnavailable
     } finally {
       if (!_disposed && gen == _quoteGen) {
         _inflightPage = null;
         refreshing = false;
-        final visible = pageRows;
-        quotesUnavailable =
-            visible.isNotEmpty && visible.every((r) => r.ltp <= 0);
+        if (isFno) {
+          final visibleFuts = displayRows
+              .where((r) => r.kind == PaperWatchlistRowKind.fnoFuture)
+              .toList();
+          quotesUnavailable =
+              visibleFuts.isNotEmpty && visibleFuts.every((r) => r.ltp <= 0);
+        } else {
+          final visible = pageRows;
+          quotesUnavailable =
+              visible.isNotEmpty && visible.every((r) => r.ltp <= 0);
+        }
         _notify();
       }
     }
@@ -512,15 +633,29 @@ class WatchlistController extends ChangeNotifier {
   }
 
   Future<void> onCardTap(WatchlistStock stock) async {
-    actionSymbol = stock.symbol;
+    actionSymbol = stock.rowKey;
     _notify();
+    if (stock.kind == PaperWatchlistRowKind.fnoOptions) {
+      final underlying = stock.underlyingSymbol ?? stock.symbol;
+      closeDepth();
+      onFnoSelected?.call(underlying);
+      return;
+    }
+    if (stock.kind == PaperWatchlistRowKind.fnoFuture) {
+      if (expandedDepthSymbol == stock.rowKey) {
+        closeDepth();
+        return;
+      }
+      await openDepth(stock);
+      return;
+    }
     if (isFno) {
       onFnoQuoteSelected?.call(stock.symbol, stock.change, stock.changePercent);
       onFnoSelected?.call(stock.symbol);
     } else {
       onSelectSymbol(stock.symbol);
     }
-    if (expandedDepthSymbol == stock.symbol) {
+    if (expandedDepthSymbol == stock.rowKey) {
       closeDepth();
       return;
     }
@@ -548,17 +683,23 @@ class WatchlistController extends ChangeNotifier {
   }
 
   Future<void> openDepth(WatchlistStock stock) async {
-    expandedDepthSymbol = stock.symbol;
+    final key = stock.rowKey;
+    expandedDepthSymbol = key;
     depthQuote = null;
     depthLoading = true;
     _notify();
     final detail = await _client.fetchQuoteDetail(
       stock.symbol,
-      name: stock.name,
+      name: stock.kind == PaperWatchlistRowKind.fnoFuture
+          ? stock.displayLabel
+          : stock.name,
       exchange: stock.exchange,
+      instrumentKey: stock.kind == PaperWatchlistRowKind.fnoFuture
+          ? stock.instrumentKey
+          : null,
     );
     if (_disposed) return;
-    if (expandedDepthSymbol != stock.symbol) return;
+    if (expandedDepthSymbol != key) return;
     depthQuote = detail;
     depthLoading = false;
     _notify();

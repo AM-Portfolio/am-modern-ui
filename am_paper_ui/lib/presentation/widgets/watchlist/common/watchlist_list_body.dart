@@ -4,6 +4,7 @@ import 'package:am_design_system/am_design_system.dart';
 import 'package:am_market_ui/am_market_ui.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../data/watchlist_models.dart';
 import '../watchlist_controller.dart';
 import 'watchlist_atoms.dart';
 
@@ -32,7 +33,7 @@ class WatchlistListBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final pageRows = controller.pageRows;
+    final pageRows = controller.displayRows;
 
     return Expanded(
       child: RefreshIndicator(
@@ -112,38 +113,46 @@ class WatchlistListBody extends StatelessWidget {
                         itemCount: pageRows.length,
                         itemBuilder: (context, index) {
                           final stock = pageRows[index];
-                          final selected =
+                          final rowKey = stock.rowKey;
+                          final isFnoOptions =
+                              stock.kind == PaperWatchlistRowKind.fnoOptions;
+                          final isGroupStart = index > 0 && isFnoOptions;
+                          final selected = stock.kind ==
+                                  PaperWatchlistRowKind.equity &&
                               stock.symbol == selectedSymbol.toUpperCase();
-                          final hovered = !compact &&
-                              controller.hoveredSymbol == stock.symbol;
-                          final expanded =
-                              controller.expandedDepthSymbol == stock.symbol;
+                          final hovered =
+                              !compact && controller.hoveredSymbol == rowKey;
+                          final expanded = !isFnoOptions &&
+                              controller.expandedDepthSymbol == rowKey;
                           final showActions = controller.isFno
                               ? (!compact && hovered)
                               : (compact
-                                  ? controller.actionSymbol == stock.symbol
+                                  ? controller.actionSymbol == rowKey
                                   : hovered);
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               if (index > 0)
                                 Divider(
-                                  height: 1,
-                                  color: colors.divider,
+                                  height: isGroupStart ? 6 : 1,
+                                  thickness: isGroupStart ? 2 : 1,
+                                  color: isGroupStart
+                                      ? colors.border
+                                      : colors.divider,
                                 ),
                               WatchlistRow(
                                 stock: stock,
                                 selected: selected ||
-                                    controller.actionSymbol == stock.symbol,
+                                    controller.actionSymbol == rowKey,
                                 showActions: showActions,
                                 depthExpanded: expanded,
                                 enableHover: !compact,
                                 actionsEnabled: true,
                                 derivativeOnly: controller.isFno,
-                                showFnoBadge: controller.isFno,
+                                showFnoBadge: false,
                                 showRemove: false,
                                 onHover: (h) => controller.setHoveredSymbol(
-                                  h ? stock.symbol : null,
+                                  h ? rowKey : null,
                                 ),
                                 onTap: () {
                                   unawaited(controller.onCardTap(stock));

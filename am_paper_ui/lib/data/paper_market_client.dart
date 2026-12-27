@@ -571,39 +571,302 @@ class PaperMarketClient {
         data['_'];
   }
 
-  /// Full quote + optional market depth for one symbol.
+  /// Batch-fetch up to 3 nearest non-expired monthly FUT contracts per underlying
+  /// via a single POST `/v1/instruments/search` call (no N+1 loops).
+  Future<Map<String, List<WatchlistStock>>> fetchMonthlyFuturesBatch(
+    List<String> underlyingSymbols,
+  ) async {
+    final normalizedInput = underlyingSymbols
+        .map((s) => s.trim().toUpperCase())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList();
+    if (normalizedInput.isEmpty) return const {};
+    await _ensureAuth();
+
+    final searchAliases = <String>{};
+    for (final sym in normalizedInput) {
+      searchAliases.add(sym);
+      final shortName = formatFnoShortName(sym);
+      if (shortName.isNotEmpty) searchAliases.add(shortName);
+    }
+
+    try {
+      final uri = Uri.parse('${EnvDomains.market}/v1/instruments/search');
+      final headers = <String, String>{
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        if (_bearer != null && _bearer!.isNotEmpty)
+          'Authorization': 'Bearer $_bearer',
+      };
+      final response = await http.post(
+        uri,
+        headers: headers,
+        body: jsonEncode({
+          'underlyingSymbols': searchAliases.toList(),
+          'instrumentTypes': const ['FUT'],
+          'segments': const ['NSE_FO', 'BSE_FO'],
+          'limit': (normalizedInput.length * 6).clamp(50, 500),
+        }),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const {};
+      }
+      final decoded = jsonDecode(response.body);
+      List<dynamic> items = const [];
+      if (decoded is List) {
+        items = decoded;
+      } else if (decoded is Map) {
+        final rawList = decoded['data'] ??
+            decoded['instruments'] ??
+            decoded['results'] ??
+            decoded['content'];
+        if (rawList is List) items = rawList;
+      }
+      if (items.isEmpty) return const {};
+
+      // Expiry-day rollover in IST (UTC+5:30). After 15:30 IST, exclude today.
+      final nowIst =
+          DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+      final todayIst = DateTime(nowIst.year, nowIst.month, nowIst.day);
+      final afterClose =
+          nowIst.hour > 15 || (nowIst.hour == 15 && nowIst.minute >= 30);
+      final minExpiryDate =
+          afterClose ? todayIst.add(const Duration(days: 1)) : todayIst;
+
+      final byShortName = <String, List<_ParsedFuture>>{};
+      for (final raw in items) {
+        if (raw is! Map) continue;
+        final instType = (raw['instrumentType'] ?? raw['instrument_type'] ?? '')
+            .toString()
+            .trim()
+            .toUpperCase();
+        if (instType.isNotEmpty && instType != 'FUT') continue;
+
+        final instrumentKey =
+            (raw['instrumentKey'] ?? raw['instrument_key'] ?? '')
+                .toString()
+                .trim();
+        if (instrumentKey.isEmpty) continue;
+
+        final segment = (raw['segment'] ?? '').toString().trim().toUpperCase();
+        final exchange = segment == 'BSE_FO' ? 'BSE' : 'NSE';
+
+        final rawUnderlying =
+            (raw['underlyingSymbol'] ?? raw['underlying_symbol'] ?? '')
+                .toString()
+                .trim()
+                .toUpperCase();
+        if (rawUnderlying.isEmpty) continue;
+        final shortKey = formatFnoShortName(rawUnderlying);
+
+        final rawExpiry = (raw['expiry'] ?? '').toString().trim();
+        final datePart = rawExpiry.split('T').first;
+        final parsedExpiry = DateTime.tryParse(datePart);
+        if (parsedExpiry == null) continue;
+        final expDate =
+            DateTime(parsedExpiry.year, parsedExpiry.month, parsedExpiry.day);
+        if (expDate.isBefore(minExpiryDate)) continue;
+
+        final tradingSymbol =
+            (raw['tradingSymbol'] ?? raw['trading_symbol'] ?? raw['symbol'] ?? '')
+                .toString()
+                .trim();
+        final lotRaw = raw['lotSize'] ?? raw['lot_size'];
+        final lotSize = lotRaw is num
+            ? lotRaw.toInt()
+            : int.tryParse(lotRaw?.toString() ?? '');
+
+        final list = byShortName.putIfAbsent(shortKey, () => []);
+        // Deduplicate by instrumentKey.
+        if (list.any((f) => f.instrumentKey == instrumentKey)) continue;
+        list.add(_ParsedFuture(
+          instrumentKey: instrumentKey,
+          tradingSymbol: tradingSymbol,
+          exchange: exchange,
+          expiryDate: expDate,
+          expiryIso: datePart,
+          lotSize: lotSize,
+        ));
+      }
+
+      final result = <String, List<WatchlistStock>>{};
+      for (final underlying in normalizedInput) {
+        final shortKey = formatFnoShortName(underlying);
+        final list = byShortName[shortKey];
+        if (list == null || list.isEmpty) continue;
+        list.sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
+        result[underlying] = list.take(3).map((f) {
+          final ddMmm = formatExpiryDdMmm(f.expiryIso) ?? f.expiryIso;
+          final fallbackSym = '$shortKey $ddMmm Fut';
+          return WatchlistStock(
+            symbol: f.tradingSymbol.isNotEmpty ? f.tradingSymbol : fallbackSym,
+            name: fallbackSym,
+            exchange: f.exchange,
+            ltp: 0,
+            change: 0,
+            changePercent: 0,
+            changeUnavailable: true,
+            kind: PaperWatchlistRowKind.fnoFuture,
+            instrumentKey: f.instrumentKey,
+            expiry: f.expiryIso,
+            lotSize: f.lotSize,
+            underlyingSymbol: underlying,
+          );
+        }).toList();
+      }
+      return result;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Batch-hydrate quotes for F&O future contracts via a single
+  /// GET `/v1/market-data/quotes?symbols=...` call keyed by `instrumentKey`.
+  Future<Map<String, WatchlistStock>> fetchFnoFutureQuotesBatch(
+    List<WatchlistStock> futures,
+  ) async {
+    final withKeys = futures
+        .where((f) =>
+            f.instrumentKey != null && f.instrumentKey!.trim().isNotEmpty)
+        .toList();
+    if (withKeys.isEmpty) return const {};
+    await _ensureAuth();
+
+    final keys =
+        withKeys.map((f) => f.instrumentKey!.trim()).toSet().toList();
+    try {
+      final uri = Uri.parse('${EnvDomains.market}/v1/market-data/quotes')
+          .replace(queryParameters: {'symbols': keys.join(',')});
+      final headers = <String, String>{
+        'Accept': 'application/json',
+        if (_bearer != null && _bearer!.isNotEmpty)
+          'Authorization': 'Bearer $_bearer',
+      };
+      final response = await http.get(uri, headers: headers);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const {};
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) return const {};
+      Map data = decoded;
+      if (decoded['quotes'] is Map) {
+        data = decoded['quotes'] as Map;
+      } else if (decoded['data'] is Map) {
+        data = decoded['data'] as Map;
+      }
+
+      final byKey = <String, Map<String, dynamic>>{};
+      data.forEach((k, v) {
+        if (v is! Map) return;
+        byKey[k.toString().trim().toUpperCase()] =
+            Map<String, dynamic>.from(v);
+      });
+
+      final out = <String, WatchlistStock>{};
+      for (final f in withKeys) {
+        final key = f.instrumentKey!.trim();
+        final item = byKey[key.toUpperCase()] ??
+            byKey[key.replaceAll('|', ':').toUpperCase()] ??
+            byKey[_bareSymbol(f.symbol)];
+        if (item == null) continue;
+        final parsed = _parsePriceFields(item);
+        if (parsed.ltp <= 0) continue;
+        out[key] = f.copyWith(
+          ltp: parsed.ltp,
+          change: parsed.change ?? f.change,
+          changePercent: parsed.changePercent ?? f.changePercent,
+          changeUnavailable:
+              parsed.change == null || parsed.changePercent == null,
+        );
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Full quote + optional market depth for one symbol (or exact F&O
+  /// contract when [instrumentKey] is provided).
   Future<QuoteDetail?> fetchQuoteDetail(
     String symbol, {
     String? name,
     String exchange = 'NSE',
+    String? instrumentKey,
     bool forceRefresh = false,
   }) async {
-    final sym = _bareSymbol(symbol);
+    final hasInstrumentKey =
+        instrumentKey != null && instrumentKey.trim().isNotEmpty;
+    final sym = hasInstrumentKey ? instrumentKey.trim() : _bareSymbol(symbol);
     if (sym.isEmpty) return null;
     final ex = _normalizeExchange(exchange);
     await _ensureAuth();
 
     Map<String, dynamic>? quoteItem;
-    try {
-      final quotes = await _fetchQuotesHttp(
-        sym,
-        exchange: ex,
-        forceRefresh: forceRefresh,
-      );
-      quoteItem = _extractQuoteItem(quotes, sym, exchange: ex);
-    } catch (_) {}
+    if (hasInstrumentKey) {
+      try {
+        final uri = Uri.parse('${EnvDomains.market}/v1/market-data/quotes')
+            .replace(queryParameters: {'symbols': sym});
+        final headers = <String, String>{
+          'Accept': 'application/json',
+          if (_bearer != null && _bearer!.isNotEmpty)
+            'Authorization': 'Bearer $_bearer',
+        };
+        final response = await http.get(uri, headers: headers);
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map) {
+            final asObjects = <String, Object>{};
+            decoded.forEach((k, v) {
+              if (v != null) asObjects[k.toString()] = v as Object;
+            });
+            quoteItem = _extractQuoteItem(asObjects, sym, exchange: ex);
+            if (quoteItem == null) {
+              Map data = decoded;
+              if (decoded['quotes'] is Map) {
+                data = decoded['quotes'] as Map;
+              } else if (decoded['data'] is Map) {
+                data = decoded['data'] as Map;
+              }
+              final upperSym = sym.toUpperCase();
+              for (final entry in data.entries) {
+                final k = entry.key.toString().trim().toUpperCase();
+                if (entry.value is Map &&
+                    (k == upperSym ||
+                        k == upperSym.replaceAll('|', ':'))) {
+                  quoteItem = Map<String, dynamic>.from(entry.value as Map);
+                  break;
+                }
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    } else {
+      try {
+        final quotes = await _fetchQuotesHttp(
+          sym,
+          exchange: ex,
+          forceRefresh: forceRefresh,
+        );
+        quoteItem = _extractQuoteItem(quotes, sym, exchange: ex);
+      } catch (_) {}
+    }
 
-    // Always merge live-ltp for LTP / previousClose / day change (Insider parity).
+    // Always merge live-ltp for LTP / previousClose / day change (Insider parity)
+    // for equity/index rows; skip cash live-ltp for contract-specific F&O keys.
     Map<String, dynamic>? ltpItem;
-    try {
-      final map = await _fetchLiveLtpMap(
-        [sym],
-        isIndexSymbol: _isIndexSymbol(sym),
-        refresh: forceRefresh,
-        exchange: ex,
-      );
-      ltpItem = _lookupInParsedMap(map, sym, exchange: ex);
-    } catch (_) {}
+    if (!hasInstrumentKey) {
+      try {
+        final map = await _fetchLiveLtpMap(
+          [sym],
+          isIndexSymbol: _isIndexSymbol(sym),
+          refresh: forceRefresh,
+          exchange: ex,
+        );
+        ltpItem = _lookupInParsedMap(map, sym, exchange: ex);
+      } catch (_) {}
+    }
 
     final item = _mergeQuoteMaps(quoteItem, ltpItem);
     if (item == null) {
@@ -843,6 +1106,24 @@ class PaperMarketClient {
     if (v is num) return v.toDouble();
     return double.tryParse(v.toString());
   }
+}
+
+class _ParsedFuture {
+  const _ParsedFuture({
+    required this.instrumentKey,
+    required this.tradingSymbol,
+    required this.exchange,
+    required this.expiryDate,
+    required this.expiryIso,
+    this.lotSize,
+  });
+
+  final String instrumentKey;
+  final String tradingSymbol;
+  final String exchange;
+  final DateTime expiryDate;
+  final String expiryIso;
+  final int? lotSize;
 }
 
 class _PriceFields {
