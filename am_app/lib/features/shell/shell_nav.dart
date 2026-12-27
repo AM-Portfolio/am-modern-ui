@@ -14,17 +14,19 @@ mixin ShellNav on State<AppShell> {
   }
 
   List<SidebarItem> _sidebarItemsFor({required bool isAdmin}) => [
-        const SidebarItem(title: 'Dashboard', icon: Icons.dashboard_rounded),
-        const SidebarItem(
-            title: 'Portfolio', icon: Icons.account_balance_wallet_rounded),
-        const SidebarItem(title: 'Trade', icon: Icons.swap_horiz_rounded),
-        const SidebarItem(title: 'Market', icon: Icons.show_chart_rounded),
-        if (_showMutualFunds)
-          const SidebarItem(title: 'Mutual Funds', icon: Icons.savings_outlined),
-        const SidebarItem(title: 'AI Chat', icon: Icons.auto_awesome_rounded),
-        if (isAdmin)
-          const SidebarItem(title: 'Analysis', icon: Icons.analytics_outlined),
-      ];
+    const SidebarItem(title: 'Dashboard', icon: Icons.dashboard_rounded),
+    const SidebarItem(
+      title: 'Portfolio',
+      icon: Icons.account_balance_wallet_rounded,
+    ),
+    const SidebarItem(title: 'Trade', icon: Icons.swap_horiz_rounded),
+    const SidebarItem(title: 'Market', icon: Icons.show_chart_rounded),
+    if (_showMutualFunds)
+      const SidebarItem(title: 'Mutual Funds', icon: Icons.savings_outlined),
+    const SidebarItem(title: 'AI Chat', icon: Icons.auto_awesome_rounded),
+    if (isAdmin)
+      const SidebarItem(title: 'Analysis', icon: Icons.analytics_outlined),
+  ];
 
   bool get _showMutualFunds {
     if (!kIsWeb || !GetIt.instance.isRegistered<common.FeatureFlagService>()) {
@@ -32,7 +34,9 @@ mixin ShellNav on State<AppShell> {
     }
     final flags = GetIt.instance<common.FeatureFlagService>();
     return flags.isOn(common.FeatureFlagKeys.mutualFundsEnabled) &&
-        flags.isOn(common.FeatureFlagKeys.mutualFundsStandaloneNavigationEnabled);
+        flags.isOn(
+          common.FeatureFlagKeys.mutualFundsStandaloneNavigationEnabled,
+        );
   }
 
   Color _moduleAccentFor(String title) {
@@ -101,7 +105,9 @@ mixin ShellNav on State<AppShell> {
 
   void _onGlobalNavigate(String title, String userId) {
     if (title == 'Mutual Funds' && _showMutualFunds) {
-      navigateToSameOrigin('/app/mutual-funds/');
+      common.navigateToExternal(
+        '${common.ConfigService.override('mfUi') ?? 'https://mf-dev.asrax.in'}/app/mutual-funds/',
+      );
       return;
     }
     var path = AppRoutes.pathForNavTitle(title);
@@ -175,10 +181,8 @@ mixin ShellNav on State<AppShell> {
     _coordinateStreamingAfterNavigation(navTitle);
     common.SessionPersistenceService.instance.patch(
       userId,
-      (s) => s.copyWith(
-        globalNav: navTitle,
-        clearBasket: navTitle != 'Portfolio',
-      ),
+      (s) =>
+          s.copyWith(globalNav: navTitle, clearBasket: navTitle != 'Portfolio'),
     );
   }
 

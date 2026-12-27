@@ -1,9 +1,10 @@
 environment: dev
 appConfig:
-  domain: am-dev.asrax.in
+  domain: mf-dev.asrax.in
 ingress:
+  enabled: true
   hosts:
-    - host: am-dev.asrax.in
+    - host: mf-dev.asrax.in
       paths:
-        - path: /app/mutual-funds
+        - path: /
           pathType: Prefix

@@ -54,7 +54,7 @@ jobs:
           flutter test
       - name: Verify health, deep links, assets and prefix redirect
         run: |
-          printf '%s\n' '{"domain":"localhost","env":"dev"}' > "$RUNNER_TEMP/mf-config.json"
+          printf '%s\n' '{"domain":"mf-dev.asrax.in","env":"dev"}' > "$RUNNER_TEMP/mf-config.json"
           docker run --rm --detach --name mf-ui -p 127.0.0.1:18080:8080 \
             -v "$RUNNER_TEMP/mf-config.json:/usr/share/nginx/html/app/mutual-funds/config.json:ro" mf-ui:test
           trap 'docker rm -f mf-ui >/dev/null 2>&1 || true' EXIT

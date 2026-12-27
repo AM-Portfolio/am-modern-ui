@@ -1,0 +1,1 @@
+void navigateToExternal(String url) {}
