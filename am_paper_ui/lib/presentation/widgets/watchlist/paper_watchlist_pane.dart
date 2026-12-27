@@ -23,6 +23,7 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
     this.onFnoSelected,
     this.onFnoQuoteSelected,
     this.onFnoTradeRequested,
+    this.onFnoFutureTradeRequested,
     this.onOpenFundamentals,
     this.onOpenFno,
     this.compactChrome = false,
@@ -39,6 +40,8 @@ class PaperWatchlistPane extends ConsumerStatefulWidget {
   final void Function(String symbol, double? change, double? changePercent)?
       onFnoQuoteSelected;
   final void Function(String symbol, String side)? onFnoTradeRequested;
+  final void Function(WatchlistStock stock, String side)?
+      onFnoFutureTradeRequested;
 
   /// Opens Equity Insider / fundamental analysis for the symbol.
   final ValueChanged<String>? onOpenFundamentals;
@@ -84,6 +87,7 @@ class _PaperWatchlistPaneState extends ConsumerState<PaperWatchlistPane> {
         onFnoSelected: widget.onFnoSelected,
         onFnoQuoteSelected: widget.onFnoQuoteSelected,
         onFnoTradeRequested: widget.onFnoTradeRequested,
+        onFnoFutureTradeRequested: widget.onFnoFutureTradeRequested,
       );
       _internalController.bootstrap();
     }

@@ -157,14 +157,30 @@ class WatchlistListBody extends StatelessWidget {
                                 onTap: () {
                                   unawaited(controller.onCardTap(stock));
                                 },
-                                onBuy: () => controller.isFno
-                                    ? controller.requestFnoTrade(
-                                        stock.symbol, 'BUY')
-                                    : onBuySell(stock.symbol, 'BUY'),
-                                onSell: () => controller.isFno
-                                    ? controller.requestFnoTrade(
-                                        stock.symbol, 'SELL')
-                                    : onBuySell(stock.symbol, 'SELL'),
+                                onBuy: () {
+                                  if (stock.kind ==
+                                      PaperWatchlistRowKind.fnoFuture) {
+                                    controller.requestFnoFutureTrade(
+                                        stock, 'BUY');
+                                  } else if (controller.isFno) {
+                                    controller.requestFnoTrade(
+                                        stock.symbol, 'BUY');
+                                  } else {
+                                    onBuySell(stock.symbol, 'BUY');
+                                  }
+                                },
+                                onSell: () {
+                                  if (stock.kind ==
+                                      PaperWatchlistRowKind.fnoFuture) {
+                                    controller.requestFnoFutureTrade(
+                                        stock, 'SELL');
+                                  } else if (controller.isFno) {
+                                    controller.requestFnoTrade(
+                                        stock.symbol, 'SELL');
+                                  } else {
+                                    onBuySell(stock.symbol, 'SELL');
+                                  }
+                                },
                                 onFundamentals: () {
                                   final cb = onOpenFundamentals;
                                   if (cb != null) {

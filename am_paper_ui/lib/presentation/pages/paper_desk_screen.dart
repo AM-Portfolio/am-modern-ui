@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/oms_models.dart';
+import '../../data/watchlist_models.dart';
 import '../../providers/paper_oms_providers.dart';
 import '../paper_oms_cubit.dart';
 import '../paper_oms_state.dart';
@@ -315,6 +316,40 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
     );
   }
 
+  void _openFutureFromWatchlist(WatchlistStock stock, String side) {
+    final underlying =
+        (stock.underlyingSymbol ?? stock.symbol).trim().toUpperCase();
+    if (underlying.isEmpty) return;
+    final normalizedSide = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
+    _openFno(underlying, orderSide: normalizedSide);
+
+    final key = stock.instrumentKey?.trim();
+    final expiry = stock.expiry?.trim();
+    final lotSize = stock.lotSize;
+    if (key == null ||
+        key.isEmpty ||
+        expiry == null ||
+        expiry.isEmpty ||
+        lotSize == null ||
+        lotSize < 1) {
+      return;
+    }
+
+    final contract = PaperOrderContract.future(
+      instrumentKey: key,
+      initialPrice: stock.ltp,
+      underlying: underlying,
+      expiry: expiry,
+      lotSize: lotSize,
+    );
+    _buySell(
+      key,
+      normalizedSide,
+      quantity: '1',
+      contract: contract,
+    );
+  }
+
   void _reorderOrder(OmsOrder order) {
     _buySell(order.symbol, order.side, quantity: order.quantity);
   }
@@ -544,6 +579,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
               onFnoQuoteSelected: _onFnoQuoteSelected,
               onFnoTradeRequested: (symbol, side) =>
                   _openFno(symbol, orderSide: side),
+              onFnoFutureTradeRequested: _openFutureFromWatchlist,
               midTabBar: (ctx) => _midPane(
                 ctx,
                 onBack: () => setState(() => _narrowShowDesk = false),
@@ -600,6 +636,8 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                                     onFnoQuoteSelected: _onFnoQuoteSelected,
                                     onFnoTradeRequested: (symbol, side) =>
                                         _openFno(symbol, orderSide: side),
+                                    onFnoFutureTradeRequested:
+                                        _openFutureFromWatchlist,
                                     onOpenFundamentals:
                                         _openFundamentalAnalysis,
                                     showSearch: false,
@@ -677,6 +715,7 @@ class _NarrowDeskBody extends StatefulWidget {
     this.onOpenFno,
     this.onFnoQuoteSelected,
     required this.onFnoTradeRequested,
+    this.onFnoFutureTradeRequested,
     required this.midTabBar,
   });
 
@@ -694,6 +733,8 @@ class _NarrowDeskBody extends StatefulWidget {
   final void Function(String symbol, double? change, double? changePercent)?
       onFnoQuoteSelected;
   final void Function(String symbol, String side) onFnoTradeRequested;
+  final void Function(WatchlistStock stock, String side)?
+      onFnoFutureTradeRequested;
   final Widget Function(BuildContext context) midTabBar;
 
   @override
@@ -725,6 +766,7 @@ class _NarrowDeskBodyState extends State<_NarrowDeskBody> {
         onOpenFno: widget.onOpenFno,
         onFnoQuoteSelected: widget.onFnoQuoteSelected,
         onFnoTradeRequested: widget.onFnoTradeRequested,
+        onFnoFutureTradeRequested: widget.onFnoFutureTradeRequested,
         onOpenFundamentals: widget.onOpenFundamentals,
         compactChrome: true,
         showSearch: false,

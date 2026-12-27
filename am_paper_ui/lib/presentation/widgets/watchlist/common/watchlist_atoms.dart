@@ -452,6 +452,7 @@ class WatchlistRow extends StatelessWidget {
                         onOpenFno: onOpenFno,
                         onAddToWatchlist: onAddToWatchlist,
                         derivativeOnly: derivativeOnly,
+                        showBuySell: !isFnoOptions,
                       ),
                     ),
                   ),
@@ -465,6 +466,7 @@ class WatchlistRow extends StatelessWidget {
                   onOpenFno: onOpenFno,
                   onAddToWatchlist: onAddToWatchlist,
                   derivativeOnly: derivativeOnly,
+                  showBuySell: !isFnoOptions,
                 ),
                 const SizedBox(width: 8),
               ],
@@ -567,6 +569,7 @@ class WatchlistActionToolbar extends StatelessWidget {
     this.onOpenFno,
     this.onAddToWatchlist,
     this.derivativeOnly = false,
+    this.showBuySell = true,
   });
 
   final String symbol;
@@ -576,6 +579,7 @@ class WatchlistActionToolbar extends StatelessWidget {
   final VoidCallback? onOpenFno;
   final VoidCallback? onAddToWatchlist;
   final bool derivativeOnly;
+  final bool showBuySell;
 
   @override
   Widget build(BuildContext context) {
@@ -583,31 +587,40 @@ class WatchlistActionToolbar extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        WatchlistSq(
-          label: 'B',
-          bg: _watchlistAccent(context),
-          onTap: onBuy,
-        ),
-        const SizedBox(width: 4),
-        WatchlistSq(
-          label: 'S',
-          bg: colors.marketNegativeIndicator,
-          onTap: onSell,
-        ),
-        if (derivativeOnly && onOpenFno != null) ...[
-          const SizedBox(width: 2),
-          // Redirect to standalone F&O page in the same slot as Equity's FA icon.
-          IconButton(
-            tooltip: 'Open F&O page',
-            iconSize: 18,
-            visualDensity: VisualDensity.compact,
-            onPressed: onOpenFno,
-            icon: Icon(
-              Icons.open_in_new,
-              color: _watchlistAccent(context),
-            ),
+        if (showBuySell) ...[
+          WatchlistSq(
+            label: 'B',
+            bg: _watchlistAccent(context),
+            onTap: onBuy,
           ),
-        ] else if (!derivativeOnly) ...[
+          const SizedBox(width: 4),
+          WatchlistSq(
+            label: 'S',
+            bg: colors.marketNegativeIndicator,
+            onTap: onSell,
+          ),
+        ],
+        if (derivativeOnly) ...[
+          if (onOpenFno != null) ...[
+            if (showBuySell) const SizedBox(width: 2),
+            // Redirect to standalone F&O page in the same slot as Equity's FA icon.
+            IconButton(
+              tooltip: 'Open F&O page',
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              onPressed: onOpenFno,
+              icon: Icon(
+                Icons.open_in_new,
+                color: _watchlistAccent(context),
+              ),
+            ),
+          ],
+          const SizedBox(width: 2),
+          MarketWatchlistStar(
+            symbol: symbol,
+            onTap: onAddToWatchlist,
+          ),
+        ] else ...[
           const SizedBox(width: 2),
           IconButton(
             tooltip: 'Fundamental analysis',

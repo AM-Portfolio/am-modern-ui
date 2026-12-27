@@ -606,7 +606,6 @@ class PaperMarketClient {
           'underlyingSymbols': searchAliases.toList(),
           'instrumentTypes': const ['FUT'],
           'segments': const ['NSE_FO', 'BSE_FO'],
-          'limit': (normalizedInput.length * 6).clamp(50, 500),
         }),
       );
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -660,9 +659,32 @@ class PaperMarketClient {
         if (rawUnderlying.isEmpty) continue;
         final shortKey = formatFnoShortName(rawUnderlying);
 
-        final rawExpiry = (raw['expiry'] ?? '').toString().trim();
-        final datePart = rawExpiry.split('T').first;
-        final parsedExpiry = DateTime.tryParse(datePart);
+        final rawExpiry = raw['expiry'];
+        DateTime? parsedExpiry;
+        String datePart;
+        if (rawExpiry is num) {
+          final ms = rawExpiry.toInt();
+          parsedExpiry = DateTime.fromMillisecondsSinceEpoch(
+            ms,
+            isUtc: true,
+          ).add(const Duration(hours: 5, minutes: 30));
+          datePart =
+              '${parsedExpiry.year.toString().padLeft(4, '0')}-${parsedExpiry.month.toString().padLeft(2, '0')}-${parsedExpiry.day.toString().padLeft(2, '0')}';
+        } else {
+          final expiryStr = (rawExpiry ?? '').toString().trim();
+          final asInt = int.tryParse(expiryStr);
+          if (asInt != null) {
+            parsedExpiry = DateTime.fromMillisecondsSinceEpoch(
+              asInt,
+              isUtc: true,
+            ).add(const Duration(hours: 5, minutes: 30));
+            datePart =
+                '${parsedExpiry.year.toString().padLeft(4, '0')}-${parsedExpiry.month.toString().padLeft(2, '0')}-${parsedExpiry.day.toString().padLeft(2, '0')}';
+          } else {
+            datePart = expiryStr.split('T').first;
+            parsedExpiry = DateTime.tryParse(datePart);
+          }
+        }
         if (parsedExpiry == null) continue;
         final expDate =
             DateTime(parsedExpiry.year, parsedExpiry.month, parsedExpiry.day);
@@ -722,7 +744,7 @@ class PaperMarketClient {
   }
 
   /// Batch-hydrate quotes for F&O future contracts via a single
-  /// GET `/v1/market-data/quotes?symbols=...` call keyed by `instrumentKey`.
+  /// POST `/v1/market-data/quotes` call with `timeFrame: "1d"` keyed by `instrumentKey`.
   Future<Map<String, WatchlistStock>> fetchFnoFutureQuotesBatch(
     List<WatchlistStock> futures,
   ) async {
@@ -736,14 +758,23 @@ class PaperMarketClient {
     final keys =
         withKeys.map((f) => f.instrumentKey!.trim()).toSet().toList();
     try {
-      final uri = Uri.parse('${EnvDomains.market}/v1/market-data/quotes')
-          .replace(queryParameters: {'symbols': keys.join(',')});
+      final uri = quotesUriFor(baseUrl: EnvDomains.market);
       final headers = <String, String>{
         'Accept': 'application/json',
+        'Content-Type': 'application/json',
         if (_bearer != null && _bearer!.isNotEmpty)
           'Authorization': 'Bearer $_bearer',
       };
-      final response = await http.get(uri, headers: headers);
+      final response = await http.post(
+        uri,
+        headers: headers,
+        body: jsonEncode({
+          'symbols': keys,
+          'timeFrame': '1d',
+          'indexSymbol': false,
+          'forceRefresh': false,
+        }),
+      );
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return const {};
       }

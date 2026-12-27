@@ -50,6 +50,7 @@ class WatchlistController extends ChangeNotifier {
     this.onFnoSelected,
     this.onFnoQuoteSelected,
     this.onFnoTradeRequested,
+    this.onFnoFutureTradeRequested,
     PaperMarketClient? client,
     WatchlistApiClient? watchlistApi,
   })  : _client = client ?? PaperMarketClient(),
@@ -60,6 +61,8 @@ class WatchlistController extends ChangeNotifier {
   final void Function(String symbol, double? change, double? changePercent)?
       onFnoQuoteSelected;
   final void Function(String symbol, String side)? onFnoTradeRequested;
+  final void Function(WatchlistStock stock, String side)?
+      onFnoFutureTradeRequested;
   final PaperMarketClient _client;
   final WatchlistApiClient _watchlistApi;
 
@@ -642,6 +645,10 @@ class WatchlistController extends ChangeNotifier {
       return;
     }
     if (stock.kind == PaperWatchlistRowKind.fnoFuture) {
+      final underlying = (stock.underlyingSymbol ?? stock.symbol).trim();
+      if (underlying.isNotEmpty) {
+        onFnoSelected?.call(underlying);
+      }
       if (expandedDepthSymbol == stock.rowKey) {
         closeDepth();
         return;
@@ -662,6 +669,18 @@ class WatchlistController extends ChangeNotifier {
     await openDepth(stock);
   }
 
+  void requestFnoFutureTrade(WatchlistStock stock, String side) {
+    final normalizedSide = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
+    actionSymbol = stock.rowKey;
+    _notify();
+    final underlying = (stock.underlyingSymbol ?? stock.symbol).trim();
+    if (underlying.isNotEmpty) {
+      onFnoQuoteSelected?.call(underlying, stock.change, stock.changePercent);
+      onFnoSelected?.call(underlying);
+    }
+    onFnoFutureTradeRequested?.call(stock, normalizedSide);
+  }
+
   void requestFnoTrade(String symbol, String side) {
     if (!isFno) return;
     final normalizedSide = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
@@ -670,7 +689,14 @@ class WatchlistController extends ChangeNotifier {
     );
     if (match.isNotEmpty) {
       final stock = match.first;
-      onFnoQuoteSelected?.call(stock.symbol, stock.change, stock.changePercent);
+      if (stock.kind == PaperWatchlistRowKind.fnoFuture) {
+        requestFnoFutureTrade(stock, normalizedSide);
+        return;
+      }
+      final underlying = (stock.underlyingSymbol ?? stock.symbol).trim();
+      onFnoQuoteSelected?.call(underlying, stock.change, stock.changePercent);
+      onFnoTradeRequested?.call(underlying, normalizedSide);
+      return;
     }
     onFnoTradeRequested?.call(symbol, normalizedSide);
   }

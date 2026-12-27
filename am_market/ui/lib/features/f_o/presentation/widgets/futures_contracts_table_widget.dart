@@ -46,6 +46,7 @@ class FuturesContractsTableWidget extends ConsumerStatefulWidget {
 class _FuturesContractsTableWidgetState
     extends ConsumerState<FuturesContractsTableWidget> {
   String? _revealedSymbol;
+  String? _hoveredSymbol;
 
   @override
   Widget build(BuildContext context) {
@@ -138,29 +139,6 @@ class _FuturesContractsTableWidgetState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text(
-                    'Futures Contracts',
-                    style: TextStyle(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: isMobile ? 15 : 16,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Tooltip(
-                    message:
-                        'All available futures contracts for the selected symbol sorted by expiry.',
-                    child: Icon(
-                      Icons.info_outline_rounded,
-                      color: colors.textSecondary,
-                      size: 16,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: isMobile ? 10 : 12),
               AMFilterPillsBar<String>(
                 options: [activeSymbol, 'All underlyings'],
                 selectedOption:
@@ -356,55 +334,91 @@ class _FuturesContractsTableWidgetState
                                         : marketTheme.negative;
                                     final lotSizeStr =
                                         built.enriched['lot_size'].toString();
-                                    final isRevealed = hasOrderActions &&
+                                    final isSelectedOrTapped = hasOrderActions &&
                                         _revealedSymbol == built.tradingSymbol;
+                                    final isHovered = hasOrderActions &&
+                                        _hoveredSymbol == built.tradingSymbol;
+                                    final isRevealed =
+                                        isSelectedOrTapped || isHovered;
 
                                     return Padding(
                                       padding: const EdgeInsets.only(bottom: 4),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(8),
-                                        onTap: () {
-                                          ref
-                                              .read(
-                                                selectedFutureContractProvider
-                                                    .notifier,
-                                              )
-                                              .state = built.enriched;
-                                          if (hasOrderActions) {
-                                            setState(() {
-                                              _revealedSymbol =
-                                                  _revealedSymbol ==
-                                                          built.tradingSymbol
-                                                      ? null
-                                                      : built.tradingSymbol;
-                                            });
-                                          }
-                                        },
-                                        child: AnimatedContainer(
-                                          duration:
-                                              const Duration(milliseconds: 150),
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: rowPaddingH,
-                                            vertical: isCompact ? 8 : 10,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: built.isSelected || isRevealed
-                                                ? ModuleColors.market
-                                                    .withValues(alpha: 0.12)
-                                                : colors.surface
-                                                    .withValues(alpha: 0.3),
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                            border: Border.all(
-                                              color: built.isSelected ||
-                                                      isRevealed
-                                                  ? ModuleColors.market
-                                                      .withValues(alpha: 0.4)
-                                                  : colors.border
-                                                      .withValues(alpha: 0.0),
+                                      child: MouseRegion(
+                                        onEnter: hasOrderActions
+                                            ? (_) {
+                                                if (_hoveredSymbol !=
+                                                    built.tradingSymbol) {
+                                                  setState(
+                                                    () => _hoveredSymbol =
+                                                        built.tradingSymbol,
+                                                  );
+                                                }
+                                              }
+                                            : null,
+                                        onExit: hasOrderActions
+                                            ? (_) {
+                                                if (_hoveredSymbol ==
+                                                    built.tradingSymbol) {
+                                                  setState(
+                                                    () => _hoveredSymbol = null,
+                                                  );
+                                                }
+                                              }
+                                            : null,
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          onTap: () {
+                                            ref
+                                                .read(
+                                                  selectedFutureContractProvider
+                                                      .notifier,
+                                                )
+                                                .state = built.enriched;
+                                            if (hasOrderActions) {
+                                              setState(() {
+                                                _revealedSymbol =
+                                                    _revealedSymbol ==
+                                                            built.tradingSymbol
+                                                        ? null
+                                                        : built.tradingSymbol;
+                                              });
+                                            }
+                                          },
+                                          child: AnimatedContainer(
+                                            duration: const Duration(
+                                              milliseconds: 150,
                                             ),
-                                          ),
-                                          child: Column(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: rowPaddingH,
+                                              vertical: isCompact ? 8 : 10,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: built.isSelected ||
+                                                      isSelectedOrTapped
+                                                  ? ModuleColors.market
+                                                      .withValues(alpha: 0.12)
+                                                  : isHovered
+                                                      ? ModuleColors.market
+                                                          .withValues(
+                                                          alpha: 0.08,
+                                                        )
+                                                      : colors.surface
+                                                          .withValues(
+                                                          alpha: 0.3,
+                                                        ),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: built.isSelected ||
+                                                        isSelectedOrTapped
+                                                    ? ModuleColors.market
+                                                        .withValues(alpha: 0.4)
+                                                    : colors.border
+                                                        .withValues(alpha: 0.0),
+                                              ),
+                                            ),
+                                            child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
                                             children: [
@@ -562,107 +576,26 @@ class _FuturesContractsTableWidgetState
                                                       MainAxisAlignment.end,
                                                   children: [
                                                     if (onFutureBuy != null)
-                                                      OutlinedButton(
-                                                        onPressed: () =>
+                                                      _FuturesActionPill(
+                                                        label: 'B',
+                                                        bg: ModuleColors.market,
+                                                        onTap: () =>
                                                             onFutureBuy(
                                                           built.enriched,
                                                         ),
-                                                        style: OutlinedButton
-                                                            .styleFrom(
-                                                          foregroundColor:
-                                                              marketTheme
-                                                                  .positive,
-                                                          backgroundColor:
-                                                              marketTheme
-                                                                  .positive
-                                                                  .withValues(
-                                                            alpha: 0.08,
-                                                          ),
-                                                          side: BorderSide(
-                                                            color: marketTheme
-                                                                .positive
-                                                                .withValues(
-                                                              alpha: 0.45,
-                                                            ),
-                                                          ),
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .symmetric(
-                                                            horizontal: 18,
-                                                            vertical: 6,
-                                                          ),
-                                                          minimumSize:
-                                                              const Size(0, 30),
-                                                          shape:
-                                                              RoundedRectangleBorder(
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                              8,
-                                                            ),
-                                                          ),
-                                                          textStyle:
-                                                              const TextStyle(
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            fontSize: 12,
-                                                          ),
-                                                        ),
-                                                        child:
-                                                            const Text('Buy'),
                                                       ),
                                                     if (onFutureBuy != null &&
                                                         onFutureSell != null)
-                                                      const SizedBox(width: 8),
+                                                      const SizedBox(width: 4),
                                                     if (onFutureSell != null)
-                                                      OutlinedButton(
-                                                        onPressed: () =>
+                                                      _FuturesActionPill(
+                                                        label: 'S',
+                                                        bg: colors
+                                                            .marketNegativeIndicator,
+                                                        onTap: () =>
                                                             onFutureSell(
                                                           built.enriched,
                                                         ),
-                                                        style: OutlinedButton
-                                                            .styleFrom(
-                                                          foregroundColor:
-                                                              marketTheme
-                                                                  .negative,
-                                                          backgroundColor:
-                                                              marketTheme
-                                                                  .negative
-                                                                  .withValues(
-                                                            alpha: 0.08,
-                                                          ),
-                                                          side: BorderSide(
-                                                            color: marketTheme
-                                                                .negative
-                                                                .withValues(
-                                                              alpha: 0.45,
-                                                            ),
-                                                          ),
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .symmetric(
-                                                            horizontal: 18,
-                                                            vertical: 6,
-                                                          ),
-                                                          minimumSize:
-                                                              const Size(0, 30),
-                                                          shape:
-                                                              RoundedRectangleBorder(
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                              8,
-                                                            ),
-                                                          ),
-                                                          textStyle:
-                                                              const TextStyle(
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            fontSize: 12,
-                                                          ),
-                                                        ),
-                                                        child:
-                                                            const Text('Sell'),
                                                       ),
                                                   ],
                                                 ),
@@ -671,7 +604,8 @@ class _FuturesContractsTableWidgetState
                                           ),
                                         ),
                                       ),
-                                    );
+                                    ),
+                                  );
                                   }),
                                 ],
                               ),
@@ -859,6 +793,43 @@ class _FuturesRowData {
   final int volume;
   final bool isSelected;
   final Map<String, dynamic> enriched;
+}
+
+class _FuturesActionPill extends StatelessWidget {
+  const _FuturesActionPill({
+    required this.label,
+    required this.bg,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color bg;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(4),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: Center(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: context.colors.actionPrimaryFg,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 extension _StringExt on String {
