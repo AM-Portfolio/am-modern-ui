@@ -1,0 +1,29 @@
+replicaCount: 1
+language: flutter
+port: 8080
+service:
+  port: 8080
+image:
+  repository: am-modern-ui/am-mutual-fund-ui
+configMap:
+  enabled: true
+  mountPath: /usr/share/nginx/html/app/mutual-funds/config.json
+  subPath: config.json
+probes:
+  port: 8080
+  startup:
+    path: /app/mutual-funds/index.html
+  readiness:
+    path: /app/mutual-funds/config.json
+  liveness:
+    path: /healthz
+ingress:
+  enabled: false
+  className: traefik
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi

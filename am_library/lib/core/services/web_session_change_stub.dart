@@ -1,0 +1,3 @@
+void notifyWebSessionChange() {}
+
+void reloadOnWebSessionChange() {}

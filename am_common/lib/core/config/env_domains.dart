@@ -80,6 +80,11 @@ class EnvDomains {
       ConfigService.override('logging') ?? '$apiBase/logging';
   static String get ai => ConfigService.override('ai') ?? '$apiBase/ai';
   static String get news => ConfigService.override('news') ?? '$apiBase/news';
+  static String get mutualFund {
+    const proxy = String.fromEnvironment('AM_MF_PROXY_BASE');
+    if (proxy.isNotEmpty) return proxy;
+    return ConfigService.override('mutualFund') ?? '$apiBase/router/am/mf';
+  }
   /// Dig/Contabo ingress is `/v1/user-platform` (no strip). Paths are
   /// `v1/user-platform/...` on this base — same pattern as AI sessions.
   static String get userPlatform =>

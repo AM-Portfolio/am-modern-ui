@@ -1,0 +1,104 @@
+name: Mutual Fund UI
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - am_mutual_fund_ui/**
+      - am_auth_app/nginx.profiles/security-headers.inc
+      - am_auth_ui/**
+      - am_common/**
+      - am_design_system/**
+      - am_library/**
+      - am_analysis/**
+      - am_market/**
+      - .dockerignore
+      - .github/workflows/mf-ui-ci.yml
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the MF UI image to GHCR
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan for secrets
+        uses: trufflesecurity/trufflehog@v3.94.3
+        with:
+          path: ./
+          extra_args: --only-verified
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Test MF paths and build the standalone image
+        run: |
+          dart am_mutual_fund_ui/live/test/mf_web_path_check.dart
+          docker build -f am_mutual_fund_ui/live/Dockerfile -t mf-ui:test .
+      - name: Test MF screens and models
+        run: |
+          set -e
+          for module in am_common am_design_system am_auth_ui; do
+            (cd "$module" && flutter pub get && dart run build_runner build --delete-conflicting-outputs)
+          done
+          cd am_mutual_fund_ui
+          flutter pub get
+          flutter test
+      - name: Verify health, deep links, assets and prefix redirect
+        run: |
+          printf '%s\n' '{"domain":"localhost","env":"dev"}' > "$RUNNER_TEMP/mf-config.json"
+          docker run --rm --detach --name mf-ui -p 127.0.0.1:18080:8080 \
+            -v "$RUNNER_TEMP/mf-config.json:/usr/share/nginx/html/app/mutual-funds/config.json:ro" mf-ui:test
+          trap 'docker rm -f mf-ui >/dev/null 2>&1 || true' EXIT
+          origin=http://localhost:18080
+          prefix="$origin/app/mutual-funds"
+          curl --fail --retry 8 --retry-connrefused "$origin/healthz"
+          curl --fail "$prefix/schemes/TEST-ISIN" | grep -F '<base href="/app/mutual-funds/">'
+          curl --fail "$prefix/config.json" | jq -e '.env == "dev"'
+          curl --fail "$prefix/flutter_bootstrap.js" >/dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$prefix/missing.js")" = 404
+          test "$(curl -Ls -o /dev/null -w '%{url_effective}' "$prefix?from=test")" = "$prefix/?from=test"
+      - name: Save the verified image for publishing
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        run: docker save mf-ui:test | gzip > "$RUNNER_TEMP/mf-ui.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        with:
+          name: mf-ui-image
+          path: ${{ runner.temp }}/mf-ui.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mf-ui-image
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the verified image and record its digest
+        env:
+          IMAGE: ghcr.io/am-portfolio/am-modern-ui/am-mutual-fund-ui:${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          docker load --input mf-ui.tar.gz
+          docker tag mf-ui:test "$IMAGE"
+          docker push "$IMAGE"
+          reference=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          printf 'MF UI image `%s`\n' "$reference" >> "$GITHUB_STEP_SUMMARY"

@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'web_session_change.dart';
 
 /// Service for securely storing sensitive data like tokens.
 ///
@@ -110,8 +113,10 @@ class SecureStorageService {
 
   /// Save user ID — writes to both in-memory cache and secure storage.
   Future<void> saveUserId(String userId) async {
+    final previousUserId = kIsWeb ? await _storage.read(key: _userIdKey) : null;
     _cachedUserId = userId;
     await _storage.write(key: _userIdKey, value: userId);
+    if (kIsWeb && previousUserId != userId) notifyWebSessionChange();
   }
 
   /// Get user ID — returns from in-memory cache if available.
@@ -286,25 +291,28 @@ class SecureStorageService {
     required String email,
     String? displayName,
   }) async {
-    await saveUserId(userId);
     await saveUserEmail(email);
     if (displayName != null && displayName.isNotEmpty) {
       await saveUserDisplayName(displayName);
     }
     await saveAccessToken(_cookieSessionMarker);
     await saveTokenExpiry(DateTime.now().add(const Duration(days: 7)));
+    await saveUserId(userId);
   }
 
   // ── Clearing ─────────────────────────────────────────────────────────────
 
   /// Clear all stored data (persistent + in-memory cache).
   Future<void> clearAll() async {
+    final hadSession = kIsWeb && await _storage.containsKey(key: _userIdKey);
     evictCache();
     await _storage.deleteAll();
+    if (hadSession) notifyWebSessionChange();
   }
 
   /// Clear only authentication data (persistent + in-memory cache).
   Future<void> clearAuthData() async {
+    final hadSession = kIsWeb && await _storage.containsKey(key: _userIdKey);
     evictCache();
     await _storage.delete(key: _accessTokenKey);
     await _storage.delete(key: _refreshTokenKey);
@@ -314,5 +322,6 @@ class SecureStorageService {
     await _storage.delete(key: _userPhotoUrlKey);
     await _storage.delete(key: _tokenExpiryKey);
     await _storage.delete(key: _lastAppUnlockAtKey);
+    if (hadSession) notifyWebSessionChange();
   }
 }

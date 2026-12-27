@@ -10,6 +10,7 @@ import 'url_strategy_noop.dart'
     if (dart.library.html) 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
+import 'package:am_library/core/services/web_session_change.dart';
 
 import 'core/di/injection.dart';
 import 'app.dart';
@@ -41,6 +42,7 @@ void main() {
 
   if (kIsWeb) {
     usePathUrlStrategy();
+    reloadOnWebSessionChange();
   }
 
   // App-wide live Market SDK + portfolio-wealth history (PORTFOLIO:… symbols).

@@ -19,10 +19,21 @@ mixin ShellNav on State<AppShell> {
             title: 'Portfolio', icon: Icons.account_balance_wallet_rounded),
         const SidebarItem(title: 'Trade', icon: Icons.swap_horiz_rounded),
         const SidebarItem(title: 'Market', icon: Icons.show_chart_rounded),
+        if (_showMutualFunds)
+          const SidebarItem(title: 'Mutual Funds', icon: Icons.savings_outlined),
         const SidebarItem(title: 'AI Chat', icon: Icons.auto_awesome_rounded),
         if (isAdmin)
           const SidebarItem(title: 'Analysis', icon: Icons.analytics_outlined),
       ];
+
+  bool get _showMutualFunds {
+    if (!kIsWeb || !GetIt.instance.isRegistered<common.FeatureFlagService>()) {
+      return false;
+    }
+    final flags = GetIt.instance<common.FeatureFlagService>();
+    return flags.isOn(common.FeatureFlagKeys.mutualFundsEnabled) &&
+        flags.isOn(common.FeatureFlagKeys.mutualFundsStandaloneNavigationEnabled);
+  }
 
   Color _moduleAccentFor(String title) {
     switch (title.toLowerCase()) {
@@ -34,6 +45,8 @@ mixin ShellNav on State<AppShell> {
         return ModuleColors.trade;
       case 'market':
         return ModuleColors.market;
+      case 'mutual funds':
+        return ModuleColors.mutualFund;
       case 'ai chat':
         return ModuleColors.aiChat;
       case 'analysis':
@@ -87,6 +100,10 @@ mixin ShellNav on State<AppShell> {
   }
 
   void _onGlobalNavigate(String title, String userId) {
+    if (title == 'Mutual Funds' && _showMutualFunds) {
+      navigateToSameOrigin('/app/mutual-funds/');
+      return;
+    }
     var path = AppRoutes.pathForNavTitle(title);
     if (path == null) return;
 

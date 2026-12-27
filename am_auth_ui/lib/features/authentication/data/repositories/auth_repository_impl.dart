@@ -116,12 +116,12 @@ class AuthRepositoryImpl implements AuthRepository {
       if (result.tokens.refreshToken != null) {
         await _storageService.saveRefreshToken(result.tokens.refreshToken!);
       }
-      await _storageService.saveUserId(result.user.id);
       await _storageService.saveUserEmail(result.user.email);
       if (result.user.displayName != null) {
         await _storageService.saveUserDisplayName(result.user.displayName!);
       }
       await _storageService.saveTokenExpiry(result.tokens.expiresAt);
+      await _storageService.saveUserId(result.user.id);
       await ReferralInstallStore.instance.clearPendingReferralCode();
 
       return Right(_enrichedEntity(result.toEntity()));
@@ -175,7 +175,6 @@ class AuthRepositoryImpl implements AuthRepository {
     if (entity.tokens.refreshToken != null) {
       await _storageService.saveRefreshToken(entity.tokens.refreshToken!);
     }
-    await _storageService.saveUserId(entity.user.id);
     await _storageService.saveUserEmail(entity.user.email);
     if (entity.user.displayName != null) {
       await _storageService.saveUserDisplayName(entity.user.displayName!);
@@ -184,6 +183,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await _storageService.saveUserPhotoUrl(entity.user.photoUrl!);
     }
     await _storageService.saveTokenExpiry(entity.tokens.expiresAt);
+    await _storageService.saveUserId(entity.user.id);
 
     final enriched = _enrichedEntity(entity);
 
@@ -284,7 +284,6 @@ class AuthRepositoryImpl implements AuthRepository {
         await _storageService.saveRefreshToken(result.tokens.refreshToken!);
         CommonLogger.debug('🟢 [GOOGLE OAUTH] Refresh token saved');
       }
-      await _storageService.saveUserId(result.user.id);
       await _storageService.saveUserEmail(result.user.email);
       if (result.user.displayName != null &&
           result.user.displayName!.isNotEmpty) {
@@ -294,6 +293,7 @@ class AuthRepositoryImpl implements AuthRepository {
         await _storageService.saveUserPhotoUrl(result.user.photoUrl!);
       }
       await _storageService.saveTokenExpiry(result.tokens.expiresAt);
+      await _storageService.saveUserId(result.user.id);
 
       CommonLogger.info(
           '🟢 [GOOGLE OAUTH] Step 9: All tokens saved successfully');
@@ -331,9 +331,9 @@ class AuthRepositoryImpl implements AuthRepository {
       if (result.tokens.refreshToken != null) {
         await _storageService.saveRefreshToken(result.tokens.refreshToken!);
       }
-      await _storageService.saveUserId(result.user.id);
       await _storageService.saveUserEmail(result.user.email);
       await _storageService.saveTokenExpiry(result.tokens.expiresAt);
+      await _storageService.saveUserId(result.user.id);
 
       return Right(_enrichedEntity(result.toEntity()));
     } on AuthException catch (e) {
@@ -759,12 +759,12 @@ class AuthRepositoryImpl implements AuthRepository {
       if (refreshToken != null && refreshToken.isNotEmpty) {
         await _storageService.saveRefreshToken(refreshToken);
       }
-      await _storageService.saveUserId(userId);
       await _storageService.saveUserEmail(email);
       if (displayName != null) {
         await _storageService.saveUserDisplayName(displayName);
       }
       await _storageService.saveTokenExpiry(expiresAt);
+      await _storageService.saveUserId(userId);
 
       final userEntity = UserEntity(
         id: userId,

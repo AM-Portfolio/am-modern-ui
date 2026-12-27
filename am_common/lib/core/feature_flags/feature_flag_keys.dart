@@ -1,4 +1,7 @@
 class FeatureFlagKeys {
+  static const mutualFundsEnabled = 'mutual-funds-enabled';
+  static const mutualFundsStandaloneNavigationEnabled =
+      'mutual-funds-standalone-navigation-enabled';
   static const subscriptionPageEnabled = 'subscription-page-enabled';
   static const ipoPageEnabled = 'ipo-page-enabled';
   /// Trade mobile Metrics pill (TradeAnalysisPage). Default OFF when unset.
