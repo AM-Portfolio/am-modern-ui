@@ -73,7 +73,10 @@ jobs:
           trap 'docker rm -f mf-ui >/dev/null 2>&1 || true' EXIT
           origin=http://localhost:18080
           prefix="$origin/app/mutual-funds"
-          curl --fail --retry 8 --retry-connrefused "$origin/healthz"
+          curl --fail --retry 15 --retry-delay 1 --retry-all-errors "$origin/healthz" || {
+            docker logs mf-ui
+            exit 1
+          }
           curl --fail "$prefix/schemes/TEST-ISIN" | grep -F '<base href="/app/mutual-funds/">'
           curl --fail "$prefix/config.json" | jq -e '.env == "dev"'
           curl --fail "$prefix/flutter_bootstrap.js" >/dev/null
