@@ -13,7 +13,7 @@ name: Web CI/CD
 
 on:
   push:
-    branches: ["main", "develop", "feature/**", "hotfix/**", "fix/**"]
+    branches: ["main", "develop", "feat/**", "feature/**", "hotfix/**", "fix/**"]
     paths-ignore:
       - "docs/**"
       - "README.md"
@@ -63,16 +63,21 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       web: ${{ steps.filter.outputs.web }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Detect changed paths
         uses: dorny/paths-filter@v3
         id: filter
         with:
+          # On pushes, compare with the previous tip of this branch.
+          base: ${{ github.event_name == 'push' && github.ref || '' }}
           filters: |
             web:
               - 'am_app/Dockerfile'
@@ -88,6 +93,9 @@ jobs:
               - 'am_app/lib/**'
               - 'am_app/analysis_options.yaml'
               - '.flutter-version'
+              - '.dockerignore'
+              - 'scripts/inject_build_id.sh'
+              - 'scripts/docker_build_web.sh'
               - 'am_library/**'
               - 'am_common/**'
               - 'am_design_system/**'
@@ -103,10 +111,14 @@ jobs:
               - 'am_diagnostic_ui/**'
               - 'am_doc_intelligence_ui/**'
               - 'am_news_ui/**'
+              - 'am_chart_ui/**'
+              - 'am_paper_ui/**'
               - '.github/workflows/web-ci.yml'
 
   security-scan:
     name: Security Scan (Secrets)
+    needs: detect-changes
+    if: needs.detect-changes.outputs.web == 'true' || inputs.force_web == true
     runs-on: ubuntu-latest
     permissions:
       contents: read

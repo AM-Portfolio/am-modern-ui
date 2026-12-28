@@ -1,6 +1,19 @@
 name: Mutual Fund UI
 
 on:
+  push:
+    branches: [main, develop, "feat/**", "feature/**", "hotfix/**", "fix/**"]
+    paths:
+      - am_mutual_fund_ui/**
+      - am_auth_app/nginx.profiles/security-headers.inc
+      - am_auth_ui/**
+      - am_common/**
+      - am_design_system/**
+      - am_library/**
+      - am_analysis/sdk/**
+      - am_market/sdk/**
+      - .dockerignore
+      - .github/workflows/mf-ui-ci.yml
   pull_request:
     branches: [main, develop]
     paths:
@@ -10,8 +23,8 @@ on:
       - am_common/**
       - am_design_system/**
       - am_library/**
-      - am_analysis/**
-      - am_market/**
+      - am_analysis/sdk/**
+      - am_market/sdk/**
       - .dockerignore
       - .github/workflows/mf-ui-ci.yml
   workflow_dispatch:
