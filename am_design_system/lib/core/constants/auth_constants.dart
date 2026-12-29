@@ -11,8 +11,8 @@ class AuthConstants {
   static const String googleSignInCancelled = 'Google Sign-In was cancelled';
   static const String googleSignInFailed = 'Google Sign-In failed';
   static const String googleSignInNotConfigured =
-      'Google Sign-In is not configured. Set google.webClientId in config '
-      'or AM_GOOGLE_CLIENT_ID.';
+      'Google Sign-In is still loading its settings. Please wait a few '
+      'seconds and try again.';
   static const String tokenExpired = 'Session expired. Please login again';
   static const String unknownError = 'An unknown error occurred';
 

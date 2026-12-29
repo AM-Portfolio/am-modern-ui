@@ -150,9 +150,11 @@ class ConfigService {
       };
     }
 
+    // Essential files: a slow network (prod can take 2–10 s for a tiny file)
+    // must not silently drop them — that left Google Sign-In with no client ID.
     final parallel = await Future.wait([
-      _fetchJson('/config.template.json'),
-      _fetchJson('/config.json'),
+      _fetchJson('/config.template.json', essential: true),
+      _fetchJson('/config.json', essential: true),
     ]);
 
     var merged = parallel[0] ??
@@ -170,7 +172,8 @@ class ConfigService {
         : (_envFromDefine.isNotEmpty ? _envFromDefine : null);
     if (rawEnv != null && rawEnv.isNotEmpty) {
       _resolvedEnv = _normalizeEnvLabel(rawEnv);
-      final envConfig = await _fetchJson('/config.$_resolvedEnv.json');
+      final envConfig =
+          await _fetchJson('/config.$_resolvedEnv.json', essential: true);
       if (envConfig != null) {
         merged = _deepMerge(merged, envConfig);
       } else {
@@ -193,7 +196,8 @@ class ConfigService {
         _resolvedEnv.isNotEmpty &&
         _resolvedEnv != 'local';
     if (explicitRemoteEnv) {
-      final envConfig = await _fetchJson('/config.$_resolvedEnv.json');
+      final envConfig =
+          await _fetchJson('/config.$_resolvedEnv.json', essential: true);
       if (envConfig != null) {
         merged = _deepMerge(merged, envConfig);
       }
@@ -288,7 +292,35 @@ class ConfigService {
     }
   }
 
-  static Future<Map<String, dynamic>?> _fetchJson(String path) async {
+  /// Timeout for optional files (e.g. gitignored `config.local.json`).
+  static const _optionalFetchTimeout = Duration(milliseconds: 1500);
+
+  /// Timeout for essential config files; prod can be slow under load.
+  static const _essentialFetchTimeout = Duration(seconds: 12);
+
+  /// Fetches a JSON config file. [essential] files get a long timeout and one
+  /// retry when the request times out or fails (a non-200 answer is final).
+  static Future<Map<String, dynamic>?> _fetchJson(
+    String path, {
+    bool essential = false,
+  }) async {
+    final attempts = essential ? 2 : 1;
+    for (var attempt = 1; attempt <= attempts; attempt++) {
+      final result = await _fetchJsonOnce(
+        path,
+        timeout: essential ? _essentialFetchTimeout : _optionalFetchTimeout,
+      );
+      if (result.completed) return result.json;
+    }
+    return null;
+  }
+
+  /// One attempt. `completed` is false only when the request itself failed
+  /// (timeout / network error), which is the case worth retrying.
+  static Future<({bool completed, Map<String, dynamic>? json})> _fetchJsonOnce(
+    String path, {
+    required Duration timeout,
+  }) async {
     final fetchSw = Stopwatch()..start();
     try {
       final uri = Uri.base
@@ -298,8 +330,7 @@ class ConfigService {
           'cb': DateTime.now().millisecondsSinceEpoch.toString(),
         },
       );
-      final res =
-          await http.get(uri).timeout(const Duration(milliseconds: 1500));
+      final res = await http.get(uri).timeout(timeout);
       fetchSw.stop();
       BootTrace.instance.mark(
         'config_fetch_done',
@@ -312,9 +343,13 @@ class ConfigService {
       if (res.statusCode == 200) {
         final body = res.body.trimLeft();
         // Flutter web-server returns index.html (200) for missing paths.
-        if (body.startsWith('<')) return null;
-        return jsonDecode(res.body) as Map<String, dynamic>;
+        if (body.startsWith('<')) return (completed: true, json: null);
+        return (
+          completed: true,
+          json: jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
+      return (completed: true, json: null);
     } catch (e) {
       fetchSw.stop();
       BootTrace.instance.mark(
@@ -326,8 +361,8 @@ class ConfigService {
         },
       );
       // Optional file — normal in CI or when template is bundled only
+      return (completed: false, json: null);
     }
-    return null;
   }
 
   static Map<String, dynamic> _deepMerge(
