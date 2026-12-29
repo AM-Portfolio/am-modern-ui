@@ -603,14 +603,14 @@ class WatchlistActionToolbar extends StatelessWidget {
         if (derivativeOnly) ...[
           if (onOpenFno != null) ...[
             if (showBuySell) const SizedBox(width: 2),
-            // Redirect to standalone F&O page in the same slot as Equity's FA icon.
+            // Open F&O overview inside Paper Desk in the same slot as Equity's FA icon.
             IconButton(
-              tooltip: 'Open F&O page',
+              tooltip: 'Open F&O overview',
               iconSize: 18,
               visualDensity: VisualDensity.compact,
               onPressed: onOpenFno,
               icon: Icon(
-                Icons.open_in_new,
+                Icons.analytics_outlined,
                 color: _watchlistAccent(context),
               ),
             ),
@@ -691,13 +691,6 @@ class WatchlistDepthExpandPanel extends StatelessWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Market depth',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
                     WatchlistDepthPressureBar(quote: quote!),
                     const SizedBox(height: 8),
                     WatchlistDepthTable(quote: quote!, fmt: fmt),

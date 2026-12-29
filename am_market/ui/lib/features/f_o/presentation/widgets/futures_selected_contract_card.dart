@@ -46,124 +46,162 @@ class FuturesSelectedContractCard extends ConsumerWidget {
         ? 'Instrument Type: Index Futures Contract'
         : 'Instrument Type: Stock Futures Contract';
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surface.withValues(alpha: 0.5),
-        border: Border.all(color: colors.border.withValues(alpha: 0.5)),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Selected Contract',
-              style: TextStyle(
-                  color: colors.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tradingSymbol,
-                  style: TextStyle(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18),
-                ),
-              ),
-              _buildReadOnlyBadge(
-                  context, instType, ModuleColors.market, instDesc),
-              const SizedBox(width: 6),
-              _buildReadOnlyBadge(context, 'NSE_FO', colors.textSecondary,
-                  'Exchange Segment: National Stock Exchange F&O'),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '$activeSymbol Futures - NSE Segment',
-            style: TextStyle(color: colors.textSecondary, fontSize: 12),
-          ),
-          const SizedBox(height: 14),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 320;
+        final headingSize = isNarrow ? 15.0 : 18.0;
+        final priceSize = isNarrow ? 20.0 : 24.0;
+        final cardPadding = isNarrow ? 12.0 : 16.0;
 
-          // Price Readout
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+        return Container(
+          padding: EdgeInsets.all(cardPadding),
+          decoration: BoxDecoration(
+            color: colors.surface.withValues(alpha: 0.5),
+            border: Border.all(color: colors.border.withValues(alpha: 0.5)),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text('Selected Contract',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: colors.textSecondary,
+                      fontSize: isNarrow ? 11 : 12,
+                      fontWeight: FontWeight.w500)),
+              SizedBox(height: isNarrow ? 8 : 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    tradingSymbol,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: headingSize),
+                  ),
+                  _buildReadOnlyBadge(
+                      context, instType, ModuleColors.market, instDesc),
+                  _buildReadOnlyBadge(context, 'NSE_FO', colors.textSecondary,
+                      'Exchange Segment: National Stock Exchange F&O'),
+                ],
+              ),
+              const SizedBox(height: 4),
               Text(
-                ltp == null ? '—' : '₹${ltp.toStringAsFixed(2)}',
+                '$activeSymbol Futures - NSE Segment',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 24),
+                    color: colors.textSecondary, fontSize: isNarrow ? 11 : 12),
               ),
-              if (change != null) ...[
-                const SizedBox(width: 10),
-                Icon(
-                  isPositive ? Icons.arrow_drop_up : Icons.arrow_drop_down,
-                  color: deltaColor,
-                  size: 20,
+              SizedBox(height: isNarrow ? 10 : 14),
+
+              // Price Readout
+              Wrap(
+                spacing: 8,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    ltp == null ? '—' : '₹${ltp.toStringAsFixed(2)}',
+                    style: TextStyle(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: priceSize),
+                  ),
+                  if (change != null)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isPositive
+                              ? Icons.arrow_drop_up
+                              : Icons.arrow_drop_down,
+                          color: deltaColor,
+                          size: 20,
+                        ),
+                        Flexible(
+                          child: Text(
+                            '${change.toStringAsFixed(2)}${pChange == null ? '' : ' (${pChange.toStringAsFixed(2)}%)'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: deltaColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: isNarrow ? 12 : 14),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(formatFutureQuoteTimestamp(selectedContract),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.textSecondary, fontSize: 11)),
+              SizedBox(height: isNarrow ? 10 : 14),
+
+              // Expiry & Lot Size Footer
+              Container(
+                padding: EdgeInsets.symmetric(
+                    horizontal: isNarrow ? 10 : 12, vertical: isNarrow ? 8 : 10),
+                decoration: BoxDecoration(
+                  color: colors.surface.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                Text(
-                  '${change.toStringAsFixed(2)}${pChange == null ? '' : ' (${pChange.toStringAsFixed(2)}%)'}',
-                  style: TextStyle(
-                      color: deltaColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Expiry',
+                              style: TextStyle(
+                                  color: colors.textSecondary, fontSize: 11)),
+                          const SizedBox(height: 2),
+                          Text(expiryStr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: colors.textPrimary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: isNarrow ? 12 : 13)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text('Lot Size',
+                              style: TextStyle(
+                                  color: colors.textSecondary, fontSize: 11)),
+                          const SizedBox(height: 2),
+                          Text('$lotSize',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: colors.textPrimary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: isNarrow ? 12 : 13)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(formatFutureQuoteTimestamp(selectedContract),
-              style: TextStyle(color: colors.textSecondary, fontSize: 11)),
-          const SizedBox(height: 14),
-
-          // Expiry & Lot Size Footer
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: colors.surface.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Expiry',
-                        style: TextStyle(
-                            color: colors.textSecondary, fontSize: 11)),
-                    const SizedBox(height: 2),
-                    Text(expiryStr,
-                        style: TextStyle(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13)),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('Lot Size',
-                        style: TextStyle(
-                            color: colors.textSecondary, fontSize: 11)),
-                    const SizedBox(height: 2),
-                    Text('$lotSize',
-                        style: TextStyle(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 

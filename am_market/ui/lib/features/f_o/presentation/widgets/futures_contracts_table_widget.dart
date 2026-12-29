@@ -139,26 +139,6 @@ class _FuturesContractsTableWidgetState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AMFilterPillsBar<String>(
-                options: [activeSymbol, 'All underlyings'],
-                selectedOption:
-                    showAllUnderlyings ? 'All underlyings' : activeSymbol,
-                activeColor: ModuleColors.market,
-                onSelected: (value) {
-                  ref.read(futuresShowAllUnderlyingsProvider.notifier).state =
-                      value == 'All underlyings';
-                },
-              ),
-              SizedBox(height: isMobile ? 8 : 10),
-              AMFilterPillsBar<String>(
-                options: filters,
-                selectedOption: activeFilter,
-                activeColor: ModuleColors.market,
-                onSelected: (val) {
-                  ref.read(futuresExpiryFilterProvider.notifier).state = val;
-                },
-              ),
-              SizedBox(height: isMobile ? 10 : 14),
               if (filteredContracts.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(24),
@@ -427,9 +407,7 @@ class _FuturesContractsTableWidgetState
                                                   Expanded(
                                                     flex: 4,
                                                     child: Text(
-                                                      isCompact
-                                                          ? '${built.tradingSymbol}${built.expiryStr.isNotEmpty ? ' ${built.expiryStr}' : ''}'
-                                                          : built.tradingSymbol,
+                                                      built.tradingSymbol,
                                                       style: TextStyle(
                                                         color:
                                                             ModuleColors.market,
@@ -438,7 +416,7 @@ class _FuturesContractsTableWidgetState
                                                         fontSize:
                                                             isCompact ? 12 : 13,
                                                       ),
-                                                      maxLines: 2,
+                                                      maxLines: 1,
                                                       overflow:
                                                           TextOverflow.ellipsis,
                                                     ),

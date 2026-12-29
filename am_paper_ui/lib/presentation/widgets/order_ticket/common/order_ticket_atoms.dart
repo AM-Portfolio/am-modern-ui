@@ -1,5 +1,6 @@
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 class OrderTicketHeaderBlock extends StatelessWidget {
@@ -690,12 +691,14 @@ class OrderTicketPriceStepper extends AmNumericStepper {
     required VoidCallback onPlus,
     TextInputType keyboardType =
         const TextInputType.numberWithOptions(decimal: true),
+    List<TextInputFormatter>? inputFormatters,
     bool compact = false,
   }) : super(
           controller: controller,
           onMinus: onMinus,
           onPlus: onPlus,
           keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
           compact: compact,
         );
 }
@@ -834,12 +837,6 @@ class OrderTicketDerivativeSellSummary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           row('Required Margin', '₹${fmt.format(requiredMargin)}'),
-          const SizedBox(height: 3),
-          row(
-            'Premium Credit',
-            '₹${fmt.format(premiumCredit)}',
-            valueColor: colors.marketPositiveIndicator,
-          ),
           if (shortfall > 0) ...[
             const SizedBox(height: 3),
             row(
