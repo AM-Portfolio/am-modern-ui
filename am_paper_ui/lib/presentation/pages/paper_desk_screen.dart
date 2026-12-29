@@ -1,17 +1,16 @@
 import 'package:am_design_system/am_design_system.dart';
 import 'package:am_market_ui/features/f_o/presentation/pages/fo_page.dart';
 import 'package:am_market_ui/features/f_o/presentation/pages/option_chain_view.dart';
-import 'package:am_market_ui/features/f_o/providers/fo_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../data/oms_models.dart';
 import '../../data/watchlist_models.dart';
 import '../../providers/paper_oms_providers.dart';
 import '../paper_oms_cubit.dart';
 import '../paper_oms_state.dart';
+import '../widgets/empty_state/paper_trading_empty_state.dart';
 import '../widgets/paper_analyser_pane.dart';
 import '../widgets/paper_fno_mobile_depth_panel.dart';
 import '../widgets/paper_order_ticket.dart';
@@ -121,15 +120,6 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
     } finally {
       sub.close();
     }
-  }
-
-  void _openStandaloneFno(String symbol) {
-    final value = symbol.trim().toUpperCase();
-    if (value.isEmpty) return;
-    ProviderScope.containerOf(context, listen: false)
-        .read(foActiveSymbolProvider.notifier)
-        .state = value;
-    context.go('/app/market/futures-options');
   }
 
   bool get _hasSymbol => _symbol.trim().isNotEmpty;
@@ -528,18 +518,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
           );
         }
         if (!_hasSymbol) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Select a symbol from the watchlist',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.colors.textSecondary,
-                    ),
-              ),
-            ),
-          );
+          return const PaperTradingEmptyState();
         }
         return PaperAnalyserPane(symbol: _symbol);
       case _MidTab.orders:
@@ -575,7 +554,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
               onBuySell: _buySell,
               onOpenFundamentals: _openFundamentalAnalysis,
               onFnoSelected: _openFno,
-              onOpenFno: _openStandaloneFno,
+              onOpenFno: _openFno,
               onFnoQuoteSelected: _onFnoQuoteSelected,
               onFnoTradeRequested: (symbol, side) =>
                   _openFno(symbol, orderSide: side),
@@ -632,7 +611,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                                     onSelectSymbol: _selectSymbol,
                                     onBuySell: _buySell,
                                     onFnoSelected: _openFno,
-                                    onOpenFno: _openStandaloneFno,
+                                    onOpenFno: _openFno,
                                     onFnoQuoteSelected: _onFnoQuoteSelected,
                                     onFnoTradeRequested: (symbol, side) =>
                                         _openFno(symbol, orderSide: side),
