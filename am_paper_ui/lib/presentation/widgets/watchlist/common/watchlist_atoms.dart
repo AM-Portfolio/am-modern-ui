@@ -1244,26 +1244,10 @@ class WatchlistSq extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return AmTradeActionButton(
+      label: label,
       color: bg,
-      borderRadius: BorderRadius.circular(4),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: SizedBox(
-          width: 28,
-          height: 28,
-          child: Center(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: context.colors.actionPrimaryFg,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-          ),
-        ),
-      ),
+      onTap: onTap,
     );
   }
 }

@@ -10,7 +10,6 @@ import '../../data/watchlist_models.dart';
 import '../../providers/paper_oms_providers.dart';
 import '../paper_oms_cubit.dart';
 import '../paper_oms_state.dart';
-import '../widgets/empty_state/paper_trading_empty_state.dart';
 import '../widgets/paper_analyser_pane.dart';
 import '../widgets/paper_fno_mobile_depth_panel.dart';
 import '../widgets/paper_order_ticket.dart';

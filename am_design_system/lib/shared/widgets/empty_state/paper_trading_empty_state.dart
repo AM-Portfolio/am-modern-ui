@@ -1,12 +1,28 @@
-import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/module/module_config.dart';
+import '../../../core/theme/color_extensions.dart';
 import 'bull_bear_chess_painter.dart';
 
-/// Empty state displayed on the Paper Trading Overview tab when no stock
-/// symbol is selected from the watchlist.
+/// Empty state featuring an animated Bull & Bear playing chess illustration.
+///
+/// Defaults to the Paper Trading Overview copy, with optional overrides for
+/// reuse across other screens.
 class PaperTradingEmptyState extends StatefulWidget {
-  const PaperTradingEmptyState({super.key});
+  const PaperTradingEmptyState({
+    super.key,
+    this.title = "It's quiet here...",
+    this.subtitlePrefix = 'Bull and Bear are playing chess until you ',
+    this.subtitleHighlight = 'pick a stock',
+    this.subtitleSuffix = '.',
+    this.accentColor,
+  });
+
+  final String title;
+  final String subtitlePrefix;
+  final String subtitleHighlight;
+  final String subtitleSuffix;
+  final Color? accentColor;
 
   @override
   State<PaperTradingEmptyState> createState() => _PaperTradingEmptyStateState();
@@ -99,6 +115,7 @@ class _PaperTradingEmptyStateState extends State<PaperTradingEmptyState>
     final colors = context.colors;
     final textTheme = Theme.of(context).textTheme;
     final palette = _buildPalette(context);
+    final accent = widget.accentColor ?? ModuleColors.market;
 
     return Center(
       child: LayoutBuilder(
@@ -130,7 +147,7 @@ class _PaperTradingEmptyStateState extends State<PaperTradingEmptyState>
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  "It's quiet here...",
+                  widget.title,
                   textAlign: TextAlign.center,
                   style: textTheme.titleMedium?.copyWith(
                     color: colors.textPrimary,
@@ -142,19 +159,21 @@ class _PaperTradingEmptyStateState extends State<PaperTradingEmptyState>
                   constraints: const BoxConstraints(maxWidth: 320),
                   child: Text.rich(
                     TextSpan(
-                      text: 'Bull and Bear are playing chess until you ',
+                      text: widget.subtitlePrefix,
                       style: textTheme.bodyMedium?.copyWith(
                         color: colors.textSecondary,
                       ),
                       children: [
-                        TextSpan(
-                          text: 'pick a stock',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: ModuleColors.market,
-                            fontWeight: FontWeight.w600,
+                        if (widget.subtitleHighlight.isNotEmpty)
+                          TextSpan(
+                            text: widget.subtitleHighlight,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const TextSpan(text: '.'),
+                        if (widget.subtitleSuffix.isNotEmpty)
+                          TextSpan(text: widget.subtitleSuffix),
                       ],
                     ),
                     textAlign: TextAlign.center,
