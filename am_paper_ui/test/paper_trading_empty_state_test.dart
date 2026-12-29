@@ -1,6 +1,4 @@
 import 'package:am_design_system/am_design_system.dart';
-import 'package:am_paper_ui/presentation/widgets/empty_state/bull_bear_chess_painter.dart';
-import 'package:am_paper_ui/presentation/widgets/empty_state/paper_trading_empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

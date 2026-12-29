@@ -104,6 +104,7 @@ export 'shared/widgets/platform_widget.dart';
 
 // --- Inputs & Controls ---
 export 'shared/widgets/buttons/am_back_button.dart';
+export 'shared/widgets/buttons/am_trade_action_button.dart';
 export 'shared/widgets/buttons/app_button.dart';
 export 'shared/widgets/buttons/glossy_button.dart';
 export 'shared/widgets/buttons/reset_button.dart';
@@ -197,6 +198,8 @@ export 'shared/widgets/selectors/shared_family_filter_dropdown.dart';
 export 'shared/widgets/selectors/family_aware_portfolio_picker.dart';
 
 // --- Feedback & Loading ---
+export 'shared/widgets/empty_state/bull_bear_chess_painter.dart';
+export 'shared/widgets/empty_state/paper_trading_empty_state.dart';
 export 'shared/widgets/feedback/shimmer_loading.dart';
 export 'shared/widgets/feedback/error_widget.dart';
 export 'shared/widgets/feedback/animated_page_transition.dart';

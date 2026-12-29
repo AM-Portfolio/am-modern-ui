@@ -554,9 +554,10 @@ class _FuturesContractsTableWidgetState
                                                       MainAxisAlignment.end,
                                                   children: [
                                                     if (onFutureBuy != null)
-                                                      _FuturesActionPill(
+                                                      AmTradeActionButton(
                                                         label: 'B',
-                                                        bg: ModuleColors.market,
+                                                        color:
+                                                            ModuleColors.market,
                                                         onTap: () =>
                                                             onFutureBuy(
                                                           built.enriched,
@@ -566,9 +567,9 @@ class _FuturesContractsTableWidgetState
                                                         onFutureSell != null)
                                                       const SizedBox(width: 4),
                                                     if (onFutureSell != null)
-                                                      _FuturesActionPill(
+                                                      AmTradeActionButton(
                                                         label: 'S',
-                                                        bg: colors
+                                                        color: colors
                                                             .marketNegativeIndicator,
                                                         onTap: () =>
                                                             onFutureSell(
@@ -771,43 +772,6 @@ class _FuturesRowData {
   final int volume;
   final bool isSelected;
   final Map<String, dynamic> enriched;
-}
-
-class _FuturesActionPill extends StatelessWidget {
-  const _FuturesActionPill({
-    required this.label,
-    required this.bg,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color bg;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(4),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: SizedBox(
-          width: 28,
-          height: 28,
-          child: Center(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: context.colors.actionPrimaryFg,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 extension _StringExt on String {
