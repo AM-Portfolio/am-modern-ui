@@ -103,7 +103,9 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
           final matchedOrder = match;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            if (matchedOrder.isWorking) {
+            if (matchedOrder.isWorking ||
+                matchedOrder.isRejected ||
+                matchedOrder.isCancelled) {
               setState(() => _expandedOrderId = matchedOrder.orderId);
             } else {
               _showActionsSheet(context, state, matchedOrder);
@@ -307,49 +309,23 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
 
   Widget _sideChip(BuildContext context, String side) {
     final c = _sideColor(context, side);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: c.withValues(alpha: 0.55)),
-      ),
-      child: Text(
-        side,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: c,
-              fontWeight: FontWeight.w700,
-            ),
-      ),
+    return Text(
+      side,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: c,
+            fontWeight: FontWeight.w700,
+          ),
     );
   }
 
   Widget _statusPill(BuildContext context, String displayStatus) {
     final c = _statusColor(context, displayStatus);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.withValues(alpha: 0.65)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+    return Text(
+      displayStatus,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: c,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(width: 6),
-          Text(
-            displayStatus,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: c,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -474,53 +450,39 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
         child: const Text('Re-order'),
       );
     }
-    if (o.isRejected) {
-      return Row(
+    if (o.isRejected || o.isCancelled) {
+      final isExpanded = _expandedOrderId == o.orderId;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           TextButton(
-            onPressed: () => _showDetails(context, o),
+            onPressed: () => setState(() {
+              _expandedOrderId = isExpanded ? null : o.orderId;
+            }),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text('Details'),
+            child: Text(isExpanded ? 'Hide' : 'Details'),
           ),
-          TextButton(
-            onPressed:
-                widget.onReorder == null ? null : () => widget.onReorder!(o),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          if (isExpanded)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 6),
+              child: Text(
+                o.rejectReason == null || o.rejectReason!.isEmpty
+                    ? 'No reject reason.'
+                    : omsRejectMessage(o.rejectReason),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.colors.textSecondary,
+                    ),
+              ),
             ),
-            child: const Text('Retry'),
-          ),
         ],
       );
     }
     return const SizedBox.shrink();
-  }
-
-  void _showDetails(BuildContext context, OmsOrder o) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${o.displayStatus} · ${o.symbol}'),
-        content: Text(
-          o.rejectReason == null || o.rejectReason!.isEmpty
-              ? 'No reject reason.'
-              : omsRejectMessage(o.rejectReason),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _showActionsSheet(
@@ -580,27 +542,15 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                             widget.onReorder!(o);
                           },
                   ),
-                if (o.isRejected) ...[
+                if (o.isRejected)
                   ListTile(
                     leading: const Icon(Icons.info_outline),
                     title: const Text('Details'),
                     onTap: () {
                       Navigator.of(ctx).pop();
-                      _showDetails(context, o);
+                      setState(() => _expandedOrderId = o.orderId);
                     },
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.refresh),
-                    title: const Text('Retry'),
-                    enabled: widget.onReorder != null,
-                    onTap: widget.onReorder == null
-                        ? null
-                        : () {
-                            Navigator.of(ctx).pop();
-                            widget.onReorder!(o);
-                          },
-                  ),
-                ],
                 if (!o.isWorking && !o.isFilled && !o.isRejected)
                   ListTile(
                     leading: const Icon(Icons.close),
@@ -677,7 +627,13 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
   }
 
   Widget _buildCard(BuildContext context, PaperOmsState state, _OrderRow r) {
-    final canActInline = r.order.isWorking;
+    final isFailed = r.order.isRejected || r.order.isCancelled;
+    final canActInline = r.order.isWorking || isFailed;
+    final failureReason = isFailed
+        ? (r.order.rejectReason == null || r.order.rejectReason!.isEmpty
+            ? 'No reject reason.'
+            : omsRejectMessage(r.order.rejectReason))
+        : null;
     return PaperOrderMobileCard(
       side: r.side,
       symbol: r.symbol,
@@ -696,7 +652,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                     : r.order.orderId;
               })
           : () => _showActionsSheet(context, state, r.order),
-      actionsExpanded: _expandedOrderId == r.order.orderId,
+      actionsExpanded: r.order.isWorking && _expandedOrderId == r.order.orderId,
       onToggleActions: canActInline
           ? () => setState(() {
                 _expandedOrderId = _expandedOrderId == r.order.orderId
@@ -704,6 +660,8 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                     : r.order.orderId;
               })
           : null,
+      failureReason: failureReason,
+      failureExpanded: isFailed && _expandedOrderId == r.order.orderId,
       enableSwipe: MediaQuery.sizeOf(context).width < 720 && r.order.isWorking,
       onCancel: () => context.read<PaperOmsCubit>().cancel(r.order.orderId),
       onEdit: () => _showEditTicket(context, r.order),

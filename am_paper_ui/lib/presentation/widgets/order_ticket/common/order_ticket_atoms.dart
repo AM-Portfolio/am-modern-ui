@@ -324,7 +324,6 @@ class OrderTicketExchangeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isNse = exchange.toUpperCase() != 'BSE';
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -337,15 +336,9 @@ class OrderTicketExchangeToggle extends StatelessWidget {
         children: [
           OrderTicketSeg(
             label: 'NSE',
-            selected: isNse,
+            selected: true,
             color: ModuleColors.market,
             onTap: () => onChanged?.call('NSE'),
-          ),
-          OrderTicketSeg(
-            label: 'BSE',
-            selected: !isNse,
-            color: ModuleColors.market,
-            onTap: () => onChanged?.call('BSE'),
           ),
         ],
       ),

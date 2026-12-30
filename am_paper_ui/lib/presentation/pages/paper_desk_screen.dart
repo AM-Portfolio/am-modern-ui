@@ -148,12 +148,22 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
     _fnoFallbackChangePercent = changePercent;
   }
 
-  void _openFno(String underlying, {String? orderSide}) {
+  int _fnoInitialTabIndex = 0;
+  Map<String, dynamic>? _fnoInitialFutureContract;
+
+  void _openFno(
+    String underlying, {
+    String? orderSide,
+    int initialTabIndex = 0,
+    Map<String, dynamic>? initialFutureContract,
+  }) {
     final value = underlying.trim().toUpperCase();
     if (value.isEmpty) return;
     setState(() {
       _fnoUnderlying = value;
       _fnoOrderSide = orderSide?.toUpperCase();
+      _fnoInitialTabIndex = initialTabIndex;
+      _fnoInitialFutureContract = initialFutureContract;
       _midTab = _MidTab.overview;
       _narrowShowDesk = true;
     });
@@ -310,11 +320,23 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
         (stock.underlyingSymbol ?? stock.symbol).trim().toUpperCase();
     if (underlying.isEmpty) return;
     final normalizedSide = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
-    _openFno(underlying, orderSide: normalizedSide);
-
     final key = stock.instrumentKey?.trim();
     final expiry = stock.expiry?.trim();
     final lotSize = stock.lotSize;
+    final initialContract = <String, dynamic>{
+      if (key != null && key.isNotEmpty) 'instrument_key': key,
+      'trading_symbol': stock.symbol,
+      if (expiry != null && expiry.isNotEmpty) 'expiry': expiry,
+      if (lotSize != null && lotSize > 0) 'lot_size': lotSize,
+      'ltp': stock.ltp,
+    };
+    _openFno(
+      underlying,
+      orderSide: normalizedSide,
+      initialTabIndex: 1,
+      initialFutureContract: initialContract,
+    );
+
     if (key == null ||
         key.isEmpty ||
         expiry == null ||
@@ -500,8 +522,10 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
       case _MidTab.overview:
         if (_fnoUnderlying != null) {
           return FoPage(
-            key: ValueKey('paper-fno-$_fnoUnderlying'),
+            key: ValueKey('paper-fno-$_fnoUnderlying-$_fnoInitialTabIndex'),
             initialSymbol: _fnoUnderlying,
+            initialTabIndex: _fnoInitialTabIndex,
+            initialFutureContract: _fnoInitialFutureContract,
             embed: true,
             showFullPageInEmbed: true,
             paperOrderSide: _fnoOrderSide,

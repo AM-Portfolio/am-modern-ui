@@ -210,6 +210,7 @@ export 'shared/widgets/feedback/demo_account_badge.dart';
 export 'shared/widgets/feedback/demo_account_inline_banner.dart';
 export 'shared/widgets/feedback/demo_portfolio_banner.dart';
 export 'shared/widgets/feedback/am_value_meter.dart';
+export 'shared/widgets/feedback/am_top_notification_banner.dart';
 
 // --- Filters ---
 export 'shared/widgets/filters/am_filter_panel.dart';

@@ -22,6 +22,8 @@ class PaperOrderMobileCard extends StatelessWidget {
     this.onEdit,
     this.actionsExpanded = false,
     this.onToggleActions,
+    this.failureReason,
+    this.failureExpanded = false,
   });
 
   final String side;
@@ -44,6 +46,8 @@ class PaperOrderMobileCard extends StatelessWidget {
   final VoidCallback? onEdit;
   final bool actionsExpanded;
   final VoidCallback? onToggleActions;
+  final String? failureReason;
+  final bool failureExpanded;
 
   Color _sideColor(BuildContext context) {
     final colors = context.colors;
@@ -149,12 +153,42 @@ class PaperOrderMobileCard extends StatelessWidget {
                         ),
                         const Spacer(),
                         Icon(
-                          Icons.chevron_right,
+                          failureReason != null
+                              ? (failureExpanded
+                                  ? Icons.keyboard_arrow_up
+                                  : Icons.keyboard_arrow_down)
+                              : Icons.chevron_right,
                           size: 20,
                           color: colors.textSecondary,
                         ),
                       ],
                     ),
+                    if (failureExpanded &&
+                        failureReason != null &&
+                        failureReason!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Divider(height: 1, color: colors.divider),
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            size: 14,
+                            color: colors.statusError,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              failureReason!,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -167,43 +201,57 @@ class PaperOrderMobileCard extends StatelessWidget {
     // This keeps the web and mobile order actions visually consistent.
     Widget content = card;
     if (actionsExpanded && (onCancel != null || onEdit != null)) {
-      content = IntrinsicHeight(
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      content = LayoutBuilder(
+        builder: (context, constraints) {
+          final hasBoth = onCancel != null && onEdit != null;
+          final actionWidth = (constraints.maxWidth * 0.19).clamp(60.0, 80.0);
+          return IntrinsicHeight(
+            child: Stack(
+              clipBehavior: Clip.hardEdge,
               children: [
-                if (onCancel != null)
-                  Expanded(
-                    child: _ActionSurface(
-                      color: colors.statusError,
-                      icon: Icons.close,
-                      label: 'Cancel',
-                      onTap: () => _confirmCancel(context),
-                    ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (onCancel != null)
+                      SizedBox(
+                        width: actionWidth,
+                        child: _ActionSurface(
+                          color: colors.statusError,
+                          icon: Icons.close,
+                          label: 'Cancel',
+                          onTap: () => _confirmCancel(context),
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    if (onEdit != null)
+                      SizedBox(
+                        width: actionWidth,
+                        child: _ActionSurface(
+                          color: colors.marketPositiveIndicator,
+                          icon: Icons.edit,
+                          label: 'Edit',
+                          onTap: onEdit!,
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                  ],
+                ),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  margin: EdgeInsets.only(
+                    left: onCancel != null ? actionWidth : 0,
+                    right: onEdit != null ? actionWidth : (hasBoth ? 0 : 0),
                   ),
-                if (onEdit != null)
-                  Expanded(
-                    child: _ActionSurface(
-                      color: colors.marketPositiveIndicator,
-                      icon: Icons.edit,
-                      label: 'Edit',
-                      onTap: onEdit!,
-                    ),
-                  ),
+                  child: card,
+                ),
               ],
             ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              margin: EdgeInsets.symmetric(
-                horizontal: (onCancel != null && onEdit != null) ? 84 : 0,
-              ),
-              child: card,
-            ),
-          ],
-        ),
+          );
+        },
       );
     }
     if (!enableSwipe) return content;
@@ -288,19 +336,25 @@ class _ActionSurface extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: context.colors.actionPrimaryFg),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: context.colors.actionPrimaryFg,
-                  fontWeight: FontWeight.w700,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: context.colors.actionPrimaryFg),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: context.colors.actionPrimaryFg,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -338,6 +338,7 @@ class _FundamentalsBodyState extends ConsumerState<_FundamentalsBody> {
 
         return CustomScrollView(
           controller: _scrollController,
+          clipBehavior: Clip.hardEdge,
           physics: const BouncingScrollPhysics(),
           slivers: [
             SliverPersistentHeader(

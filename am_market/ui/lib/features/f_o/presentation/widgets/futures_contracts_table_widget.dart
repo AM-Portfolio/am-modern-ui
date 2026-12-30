@@ -13,12 +13,13 @@ List<dynamic> filterActiveFutureContracts(
   List<dynamic> contracts, {
   required int nowMs,
 }) {
+  final now = DateTime.fromMillisecondsSinceEpoch(nowMs, isUtc: true);
   return contracts.where((contract) {
     if (contract is Map) {
-      final rawExpiry = contract['expiry'];
-      if (rawExpiry is num && rawExpiry > 0) {
-        return rawExpiry.toInt() >= nowMs - 86400000 * 30;
-      }
+      return isActiveFutureContract(
+        Map<String, dynamic>.from(contract),
+        now: now,
+      );
     }
     return true;
   }).toList();

@@ -128,56 +128,21 @@ class FuturesContractMobileTile extends StatelessWidget {
                 if (onBuy != null || onSell != null) ...[
                   const SizedBox(height: 8),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       if (onBuy != null)
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: onBuy,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: marketTheme.positive,
-                              backgroundColor:
-                                  marketTheme.positive.withValues(alpha: 0.08),
-                              side: BorderSide(
-                                color:
-                                    marketTheme.positive.withValues(alpha: 0.45),
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              textStyle: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                            ),
-                            child: const Text('Buy'),
-                          ),
+                        AmTradeActionButton(
+                          label: 'B',
+                          color: ModuleColors.market,
+                          onTap: onBuy!,
                         ),
                       if (onBuy != null && onSell != null)
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 4),
                       if (onSell != null)
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: onSell,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: marketTheme.negative,
-                              backgroundColor:
-                                  marketTheme.negative.withValues(alpha: 0.08),
-                              side: BorderSide(
-                                color:
-                                    marketTheme.negative.withValues(alpha: 0.45),
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              textStyle: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                            ),
-                            child: const Text('Sell'),
-                          ),
+                        AmTradeActionButton(
+                          label: 'S',
+                          color: colors.marketNegativeIndicator,
+                          onTap: onSell!,
                         ),
                     ],
                   ),

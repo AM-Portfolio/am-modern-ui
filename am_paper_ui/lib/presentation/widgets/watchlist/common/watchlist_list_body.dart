@@ -191,7 +191,14 @@ class WatchlistListBody extends StatelessWidget {
                                 },
                                 onOpenFno: onOpenFno == null
                                     ? null
-                                    : () => onOpenFno!(stock.symbol),
+                                    : () {
+                                        final target = stock.kind ==
+                                                PaperWatchlistRowKind.fnoFuture
+                                            ? (stock.underlyingSymbol ??
+                                                stock.symbol)
+                                            : stock.symbol;
+                                        onOpenFno!(target);
+                                      },
                                 onAddToWatchlist: () async {
                                   final saved = await AddToWatchlistPopup.show(
                                       context, stock.symbol);

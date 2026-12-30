@@ -29,6 +29,8 @@ class FoPage extends ConsumerStatefulWidget {
     this.fallbackChangePercent,
     this.mobileHeaderFooter,
     this.embedSection = FoEmbedSection.optionChain,
+    this.initialTabIndex = 0,
+    this.initialFutureContract,
     this.onFnoBuy,
     this.onFnoSell,
     this.onFutureBuy,
@@ -57,6 +59,8 @@ class FoPage extends ConsumerStatefulWidget {
 
   /// Chart bottom: which of the three main F&O sections to show.
   final FoEmbedSection embedSection;
+  final int initialTabIndex;
+  final Map<String, dynamic>? initialFutureContract;
   final ValueChanged<FnoOrderSelection>? onFnoBuy;
   final ValueChanged<FnoOrderSelection>? onFnoSell;
   final ValueChanged<Map<String, dynamic>>? onFutureBuy;
@@ -112,7 +116,11 @@ class FoPageState extends ConsumerState<FoPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this, initialIndex: 0);
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: widget.initialTabIndex.clamp(0, 2),
+    );
     final initial = widget.initialSymbol?.trim().toUpperCase();
     if (initial != null && initial.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -125,10 +133,15 @@ class FoPageState extends ConsumerState<FoPage>
   void _activateInitialSymbol(String symbol) {
     ref.read(recentlyViewedFoSymbolsProvider.notifier).add(symbol);
     ref.read(foSelectedExpiryProvider.notifier).state = null;
-    ref.read(selectedFutureContractProvider.notifier).state = null;
+    ref.read(selectedFutureContractProvider.notifier).state =
+        widget.initialFutureContract;
     ref.read(futuresShowAllUnderlyingsProvider.notifier).state = false;
     ref.read(futuresExpiryFilterProvider.notifier).state = 'All';
     ref.read(foActiveSymbolProvider.notifier).state = symbol;
+    final targetTab = widget.initialTabIndex.clamp(0, 2);
+    if (_tabController.index != targetTab) {
+      _tabController.index = targetTab;
+    }
   }
 
   /// Called by the parent market navigator whenever it enters F&O. The page is

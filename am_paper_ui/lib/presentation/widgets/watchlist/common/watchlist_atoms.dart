@@ -863,42 +863,12 @@ class WatchlistDepthPressureBar extends StatelessWidget {
     final colors = context.colors;
     final buyQty = quote.totalBuyQty;
     final sellQty = quote.totalSellQty;
-    final buyOrders = quote.totalBuyOrders;
-    final sellOrders = quote.totalSellOrders;
     final totalQty = buyQty + sellQty;
     final buyFrac = totalQty > 0 ? buyQty / totalQty : 0.5;
-
-    final hasOrders = buyOrders > 0 || sellOrders > 0;
-    final meta = hasOrders
-        ? 'Buy $buyQty ($buyOrders ord) · Sell $sellQty ($sellOrders ord)'
-        : 'Buy $buyQty · Sell $sellQty';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Text(
-              'Book',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colors.textSecondary,
-                  ),
-            ),
-            const Spacer(),
-            Flexible(
-              child: Text(
-                meta,
-                textAlign: TextAlign.end,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
         ClipRRect(
           borderRadius: BorderRadius.circular(3),
           child: SizedBox(

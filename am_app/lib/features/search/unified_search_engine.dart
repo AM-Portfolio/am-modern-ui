@@ -343,6 +343,8 @@ class UnifiedSearchEngine {
                         : 'Holding · ${h.companyName}',
                     icon: Icons.account_balance_wallet_outlined,
                     category: 'Portfolio',
+                    trailingBuilder: (context) =>
+                        MarketWatchlistStar(symbol: h.symbol),
                     onSelected: () {
                       rememberSymbol(h.symbol);
                       nav.openHolding(h.symbol);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -349,8 +350,7 @@ class OrderTicketController extends ChangeNotifier {
     if (detail?.name != null && detail!.name!.isNotEmpty) {
       displayName = detail.name!;
     }
-    final ex = (detail?.exchange ?? 'NSE').toUpperCase();
-    exchange = ex == 'BSE' ? 'BSE' : 'NSE';
+    exchange = 'NSE';
     seedPricesFromLtp(force: true);
     notifyListeners();
   }
@@ -463,12 +463,12 @@ class OrderTicketController extends ChangeNotifier {
     final sym = symbol.trim().toUpperCase();
     final submittedQuantity = omsQuantity;
     if (sym.isEmpty || submittedQuantity == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isDerivative
-              ? 'Enter a whole number of lots'
-              : 'Select a symbol and enter quantity'),
-        ),
+      AmTopNotificationBanner.show(
+        context,
+        type: AmNotificationType.warning,
+        message: isDerivative
+            ? 'Enter a whole number of lots'
+            : 'Select a symbol and enter quantity',
       );
       return;
     }
@@ -503,8 +503,10 @@ class OrderTicketController extends ChangeNotifier {
         }
       }
       if (ltp <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Live quote unavailable — try again')),
+        AmTopNotificationBanner.show(
+          context,
+          type: AmNotificationType.error,
+          message: 'Live quote unavailable — try again',
         );
         return;
       }
@@ -521,10 +523,10 @@ class OrderTicketController extends ChangeNotifier {
           stopLoss = stop.text.trim();
         }
         if (targetPrice == null && stopLoss == null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Enable Target and/or Stop Loss for SUPER'),
-            ),
+          AmTopNotificationBanner.show(
+            context,
+            type: AmNotificationType.warning,
+            message: 'Enable Target and/or Stop Loss for SUPER',
           );
           return;
         }
@@ -544,22 +546,20 @@ class OrderTicketController extends ChangeNotifier {
       if (available != null) {
         final fmt = NumberFormat('#,##0.00');
         if (side == 'BUY' && requiredCash > available) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
+          AmTopNotificationBanner.show(
+            context,
+            type: AmNotificationType.error,
+            message:
                 'Insufficient balance — need ₹${fmt.format(requiredCash)}, available ₹${fmt.format(available)}',
-              ),
-            ),
           );
           return;
         }
         if (isDerivativeSell && requiredMargin > available) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
+          AmTopNotificationBanner.show(
+            context,
+            type: AmNotificationType.error,
+            message:
                 'Insufficient margin — need ₹${fmt.format(requiredMargin)}, available ₹${fmt.format(available)}',
-              ),
-            ),
           );
           return;
         }

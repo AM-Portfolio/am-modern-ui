@@ -212,7 +212,18 @@ bool isActiveFutureContract(Map<String, dynamic> contract, {DateTime? now}) {
   final expiry =
       _futureExpiryMillis(contract['expiry'] ?? contract['expiry_ms']);
   if (expiry == null || expiry <= 0) return true;
-  return expiry >= (now ?? DateTime.now()).millisecondsSinceEpoch;
+  final nowIst = (now ?? DateTime.now())
+      .toUtc()
+      .add(const Duration(hours: 5, minutes: 30));
+  final todayIst = DateTime(nowIst.year, nowIst.month, nowIst.day);
+  final afterClose =
+      nowIst.hour > 15 || (nowIst.hour == 15 && nowIst.minute >= 30);
+  final minExpiryDate =
+      afterClose ? todayIst.add(const Duration(days: 1)) : todayIst;
+  final expIst = DateTime.fromMillisecondsSinceEpoch(expiry, isUtc: true)
+      .add(const Duration(hours: 5, minutes: 30));
+  final expDate = DateTime(expIst.year, expIst.month, expIst.day);
+  return !expDate.isBefore(minExpiryDate);
 }
 
 String futureContractIdentity(Map<String, dynamic> contract) {
