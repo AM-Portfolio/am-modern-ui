@@ -22,8 +22,10 @@ class PaperHoldingsPane extends StatelessWidget {
       webOnlyWindowName: '_blank',
     );
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open $uri')),
+      AmTopNotificationBanner.show(
+        context,
+        message: 'Could not open $uri',
+        type: AmNotificationType.error,
       );
     }
   }

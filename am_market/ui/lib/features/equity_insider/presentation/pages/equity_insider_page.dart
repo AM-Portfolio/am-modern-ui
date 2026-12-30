@@ -278,20 +278,40 @@ class _FundamentalsBodyState extends ConsumerState<_FundamentalsBody> {
     }
   }
 
-  void _scrollToSection(int index) async {
-    final key = _sectionKeys[index];
-    if (key.currentContext != null) {
-      setState(() {
-        _activeIndex = index;
-        _isManualScrolling = true;
-      });
-      await Scrollable.ensureVisible(
-        key.currentContext!,
+  Future<void> _scrollToSection(int index) async {
+    final targetContext = _sectionKeys[index].currentContext;
+    if (targetContext == null || !_scrollController.hasClients) return;
+
+    final targetBox = targetContext.findRenderObject() as RenderBox?;
+    final scrollBox = _scrollController.position.context.notificationContext
+        ?.findRenderObject() as RenderBox?;
+    if (targetBox == null || scrollBox == null) return;
+
+    setState(() {
+      _activeIndex = index;
+      _isManualScrolling = true;
+    });
+
+    final width = MediaQuery.sizeOf(context).width;
+    final heroExtent =
+        width < 800 ? _stickyHeroExtentMobile : _stickyHeroExtentDesktop;
+    // Leave room under the pinned hero + section nav bar.
+    final pinnedHeaderOffset = heroExtent + _stickyNavExtent + 12.0;
+
+    final deltaY = targetBox.localToGlobal(Offset.zero, ancestor: scrollBox).dy;
+    final rawOffset = _scrollController.offset + deltaY - pinnedHeaderOffset;
+    final clampedOffset = rawOffset.clamp(
+      _scrollController.position.minScrollExtent,
+      _scrollController.position.maxScrollExtent,
+    );
+
+    try {
+      await _scrollController.animateTo(
+        clampedOffset,
         duration: const Duration(milliseconds: 500),
         curve: Curves.easeInOut,
-        // Leave room under the pinned section nav.
-        alignment: 0.08,
       );
+    } finally {
       if (mounted) {
         setState(() => _isManualScrolling = false);
       } else {

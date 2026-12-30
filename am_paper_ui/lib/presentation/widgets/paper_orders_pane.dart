@@ -452,34 +452,19 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
     }
     if (o.isRejected || o.isCancelled) {
       final isExpanded = _expandedOrderId == o.orderId;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextButton(
-            onPressed: () => setState(() {
-              _expandedOrderId = isExpanded ? null : o.orderId;
-            }),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(isExpanded ? 'Hide' : 'Details'),
-          ),
-          if (isExpanded)
-            Padding(
-              padding: const EdgeInsets.only(top: 4, left: 6),
-              child: Text(
-                o.rejectReason == null || o.rejectReason!.isEmpty
-                    ? 'No reject reason.'
-                    : omsRejectMessage(o.rejectReason),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.colors.textSecondary,
-                    ),
-              ),
-            ),
-        ],
+      final accent =
+          ModuleColorProvider.maybeOf(context) ?? ModuleColors.market;
+      return TextButton(
+        onPressed: () => setState(() {
+          _expandedOrderId = isExpanded ? null : o.orderId;
+        }),
+        style: TextButton.styleFrom(
+          foregroundColor: accent,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Text(isExpanded ? 'Hide' : 'Details'),
       );
     }
     return const SizedBox.shrink();
@@ -568,60 +553,135 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
   Widget _buildTable(
       BuildContext context, PaperOmsState state, List<_OrderRow> items) {
     final fmt = NumberFormat('#,##0.00');
-    return PaginatedSortableTable<_OrderRow>(
-      items: items,
-      pageSize: _defaultPageSize,
-      pageSizeOptions: _pageSizeOptions,
-      initialSortColumnIndex: 0,
-      initialSortDirection: SortDirection.descending,
-      emptyMessage: 'No orders today.',
-      columns: [
-        SortableColumn(
-          title: 'Time',
-          sortBy: (r) => r.time.millisecondsSinceEpoch,
-          builder: (r) => Text(r.timeLabel),
-        ),
-        SortableColumn(
-          title: 'Side',
-          sortBy: (r) => r.side,
-          builder: (r) => _sideChip(context, r.side),
-        ),
-        SortableColumn(
-          title: 'Symbol',
-          flex: 2,
-          sortBy: (r) => r.symbol,
-          builder: (r) => _symbolCell(context, r.symbol),
-        ),
-        SortableColumn(
-          title: 'Type',
-          sortBy: (r) => r.orderType,
-          builder: (r) => Text(r.orderType),
-        ),
-        SortableColumn(
-          title: 'Qty',
-          sortBy: (r) => r.order.quantityAsDouble,
-          textAlign: TextAlign.end,
-          builder: (r) => Text(r.qtyLabel, textAlign: TextAlign.end),
-        ),
-        SortableColumn(
-          title: 'Price',
-          sortBy: (r) => r.price,
-          textAlign: TextAlign.end,
-          builder: (r) => Text(
-            r.price > 0 ? '₹${fmt.format(r.price)}' : '—',
-            textAlign: TextAlign.end,
+    final colors = context.colors;
+    _OrderRow? expandedRow;
+    if (_expandedOrderId != null) {
+      for (final r in items) {
+        if (r.order.orderId == _expandedOrderId &&
+            (r.order.isRejected || r.order.isCancelled)) {
+          expandedRow = r;
+          break;
+        }
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: PaginatedSortableTable<_OrderRow>(
+            items: items,
+            pageSize: _defaultPageSize,
+            pageSizeOptions: _pageSizeOptions,
+            initialSortColumnIndex: 0,
+            initialSortDirection: SortDirection.descending,
+            emptyMessage: 'No orders today.',
+            columns: [
+              SortableColumn(
+                title: 'Time',
+                sortBy: (r) => r.time.millisecondsSinceEpoch,
+                builder: (r) => Text(r.timeLabel),
+              ),
+              SortableColumn(
+                title: 'Side',
+                sortBy: (r) => r.side,
+                builder: (r) => _sideChip(context, r.side),
+              ),
+              SortableColumn(
+                title: 'Symbol',
+                flex: 2,
+                sortBy: (r) => r.symbol,
+                builder: (r) => _symbolCell(context, r.symbol),
+              ),
+              SortableColumn(
+                title: 'Type',
+                sortBy: (r) => r.orderType,
+                builder: (r) => Text(r.orderType),
+              ),
+              SortableColumn(
+                title: 'Qty',
+                sortBy: (r) => r.order.quantityAsDouble,
+                textAlign: TextAlign.end,
+                builder: (r) => Text(r.qtyLabel, textAlign: TextAlign.end),
+              ),
+              SortableColumn(
+                title: 'Price',
+                sortBy: (r) => r.price,
+                textAlign: TextAlign.end,
+                builder: (r) => Text(
+                  r.price > 0 ? '₹${fmt.format(r.price)}' : '—',
+                  textAlign: TextAlign.end,
+                ),
+              ),
+              SortableColumn(
+                title: 'Status',
+                sortBy: (r) => r.displayStatus,
+                builder: (r) => _statusPill(context, r.displayStatus),
+              ),
+              SortableColumn(
+                title: 'Actions',
+                sortBy: (r) => r.displayStatus,
+                builder: (r) => _actions(context, state, r),
+              ),
+            ],
           ),
         ),
-        SortableColumn(
-          title: 'Status',
-          sortBy: (r) => r.displayStatus,
-          builder: (r) => _statusPill(context, r.displayStatus),
-        ),
-        SortableColumn(
-          title: 'Actions',
-          sortBy: (r) => r.displayStatus,
-          builder: (r) => _actions(context, state, r),
-        ),
+        if (expandedRow != null)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.statusError.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: colors.statusError.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 16,
+                  color: colors.statusError,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${expandedRow.symbol} · ${expandedRow.side} ${expandedRow.orderType} (${expandedRow.displayStatus})',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: colors.statusError,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        expandedRow.order.rejectReason == null ||
+                                expandedRow.order.rejectReason!.isEmpty
+                            ? 'No reject reason.'
+                            : omsRejectMessage(expandedRow.order.rejectReason),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: colors.textPrimary,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: Icon(Icons.close, size: 16, color: colors.textSecondary),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'Hide',
+                  onPressed: () => setState(() => _expandedOrderId = null),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

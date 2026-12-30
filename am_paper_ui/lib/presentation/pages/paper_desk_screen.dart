@@ -112,8 +112,10 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
       );
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open order ticket: $e')),
+        AmTopNotificationBanner.show(
+          context,
+          message: 'Could not open order ticket: $e',
+          type: AmNotificationType.error,
         );
       }
     } finally {
@@ -558,8 +560,13 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
       listener: (context, state) {
         final toast = state.toast;
         if (toast == null) return;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(toast)));
+        AmTopNotificationBanner.show(
+          context,
+          message: toast,
+          type: state.error != null
+              ? AmNotificationType.error
+              : AmNotificationType.info,
+        );
       },
       child: LayoutBuilder(
         builder: (context, constraints) {
