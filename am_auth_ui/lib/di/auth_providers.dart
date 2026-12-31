@@ -11,6 +11,7 @@ import '../features/authentication/data/datasources/auth_remote_datasource.dart'
 import '../features/authentication/data/datasources/device_link_remote_datasource.dart';
 import '../features/authentication/data/datasources/identity_auth_remote_datasource.dart';
 import '../features/authentication/data/datasources/login_sessions_remote_datasource.dart';
+import '../features/authentication/data/datasources/mcp_tokens_remote_datasource.dart';
 import '../features/authentication/data/datasources/mock_auth_datasource.dart';
 import '../features/authentication/data/repositories/auth_repository_impl.dart';
 import '../features/authentication/data/services/device_link_poll_service.dart';
@@ -37,6 +38,7 @@ class AuthProviders {
   static DeviceLinkRemoteDataSource? _deviceLinkRemoteDataSource;
   static DeviceLinkPollService? _deviceLinkPollService;
   static LoginSessionsRemoteDataSource? _loginSessionsRemoteDataSource;
+  static McpTokensRemoteDataSource? _mcpTokensRemoteDataSource;
   static SecurityAlertService? _securityAlertService;
   static StepUpService? _stepUpService;
   static MockAuthDataSource? _mockAuthDataSource;
@@ -110,6 +112,15 @@ class AuthProviders {
       cookieDio: cookieDio,
     );
     return _loginSessionsRemoteDataSource!;
+  }
+
+  static McpTokensRemoteDataSource get mcpTokensRemoteDataSource {
+    _mcpTokensRemoteDataSource ??= McpTokensRemoteDataSource(
+      dio,
+      storage: secureStorageService,
+      cookieDio: cookieDio,
+    );
+    return _mcpTokensRemoteDataSource!;
   }
 
   static SecurityAlertService get securityAlertService {

@@ -403,6 +403,7 @@ Widget buildProfileRoute({
   VoidCallback? onOpenReferral,
   VoidCallback? onOpenSupport,
   VoidCallback? onOpenActiveSessions,
+  VoidCallback? onOpenAgentTokens,
   VoidCallback? onOpenScanWebLogin,
   bool highlightSubscription = false,
 }) {
@@ -423,6 +424,7 @@ Widget buildProfileRoute({
         onOpenReferral: onOpenReferral,
         onOpenSupport: onOpenSupport,
         onOpenActiveSessions: onOpenActiveSessions,
+        onOpenAgentTokens: onOpenAgentTokens,
         onOpenScanWebLogin: onOpenScanWebLogin,
         highlightSubscription: highlightSubscription,
         subscriptionStatusLabel: statusLabel,
@@ -486,6 +488,21 @@ Widget buildActiveSessionsRoute({VoidCallback? onOpenSecuritySettings}) {
     loadingMessage: 'Loading sessions…',
     builder: () => user_ui.ActiveSessionsPage(
       onOpenSecuritySettings: onOpenSecuritySettings,
+    ),
+  );
+}
+
+Widget buildAgentTokensRoute({
+  required bool canManageOthers,
+  VoidCallback? onBackToProfile,
+}) {
+  return DeferredModuleLoader(
+    load: _loadUser,
+    skeleton: const GenericModuleSkeleton(),
+    loadingMessage: 'Loading tokens…',
+    builder: () => user_ui.AgentTokensPage(
+      canManageOthers: canManageOthers,
+      onBackToProfile: onBackToProfile,
     ),
   );
 }

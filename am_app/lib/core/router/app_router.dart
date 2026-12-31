@@ -720,6 +720,8 @@ GoRouter createAppRouter({
                   onOpenSupport: openSupport,
                   onOpenActiveSessions: () =>
                       context.go(AppRoutes.activeSessions),
+                  onOpenAgentTokens: () =>
+                      context.go(AppRoutes.agentTokens),
                   onOpenScanWebLogin: kIsWeb
                       ? null
                       : () => context.go(AppRoutes.scanWebLogin),
@@ -736,6 +738,8 @@ GoRouter createAppRouter({
                 onOpenSupport: openSupport,
                 onOpenActiveSessions: () =>
                     context.go(AppRoutes.activeSessions),
+                onOpenAgentTokens: () =>
+                    context.go(AppRoutes.agentTokens),
                 onOpenScanWebLogin: kIsWeb
                     ? null
                     : () => context.go(AppRoutes.scanWebLogin),
@@ -863,6 +867,20 @@ GoRouter createAppRouter({
                 deviceLinkId: state.uri.queryParameters['id'] ?? '',
               ),
             ),
+          GoRoute(
+            path: AppRoutes.agentTokens,
+            builder: (context, state) {
+              final authState = context.read<AuthCubit>().state;
+              final canManageOthers = authState is Authenticated &&
+                  authState.user.roles.any(
+                    (role) => const {'am-admin', 'super_admin'}.contains(role),
+                  );
+              return buildAgentTokensRoute(
+                canManageOthers: canManageOthers,
+                onBackToProfile: () => context.go(AppRoutes.profile),
+              );
+            },
+          ),
           GoRoute(
             path: AppRoutes.activeSessions,
             builder: (context, state) => buildActiveSessionsRoute(
