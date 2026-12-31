@@ -1,7 +1,7 @@
 # Mobile CI — Android + iOS (parallel), GitHub-owned store ladder
 #
 # Branch policy:
-#   non-main branch push → Play Internal + TestFlight (dev backend)
+#   develop push → Play Internal + TestFlight (dev backend)
 #   main → one prod-backed build per platform, promoted through testing and production
 #   Codemagic: no auto builds — use codemagic-fallback.yml (approval) only
 #
@@ -11,7 +11,7 @@ name: Mobile CI
 
 on:
   push:
-    branches: ["**"]
+    branches: ["main", "develop"]
     paths:
       - "am_app/**"
       - "am_common/**"
@@ -125,7 +125,7 @@ jobs:
             DEPLOY_IOS_TF=true
             DEPLOY_IOS_PRODUCTION=true
           elif [ "$EVENT" = "push" ]; then
-            # Every pushed code branch is distributed to testers; production stays main-only.
+            # Develop pushes are distributed to testers; production stays main-only.
             DEPLOY_ANDROID_INTERNAL=true
             DEPLOY_IOS_TF=true
           else
