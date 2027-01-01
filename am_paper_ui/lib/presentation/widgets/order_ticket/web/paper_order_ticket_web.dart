@@ -1,5 +1,6 @@
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../data/oms_models.dart';
@@ -166,12 +167,21 @@ class PaperOrderTicketWeb extends StatelessWidget {
                         OrderTicketFieldRow(
                           label: c.isDerivative ? 'Lots' : 'Shares',
                           compact: compact,
-                          child: OrderTicketPriceStepper(
-                            controller: c.qty,
-                            onMinus: () => c.bumpQty(-1),
-                            onPlus: () => c.bumpQty(1),
-                            keyboardType: TextInputType.number,
-                            compact: compact,
+                          child: IgnorePointer(
+                            ignoring: c.lockQuantity,
+                            child: Opacity(
+                              opacity: c.lockQuantity ? 0.55 : 1,
+                              child: OrderTicketPriceStepper(
+                                controller: c.qty,
+                                onMinus: () => c.bumpQty(-1),
+                                onPlus: () => c.bumpQty(1),
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                compact: compact,
+                              ),
+                            ),
                           ),
                         ),
                         if (c.isDerivative) ...[
@@ -510,7 +520,10 @@ class PaperOrderTicketWeb extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onPressed: submitting || c.localSubmitting || sym.isEmpty
+                  onPressed: submitting ||
+                          c.localSubmitting ||
+                          sym.isEmpty ||
+                          c.isEquitySellOverHeld
                       ? null
                       : () => c.submit(
                             context,

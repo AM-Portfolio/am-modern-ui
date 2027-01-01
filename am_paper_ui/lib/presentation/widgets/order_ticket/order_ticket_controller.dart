@@ -35,6 +35,7 @@ class OrderTicketController extends ChangeNotifier {
   bool useStop = true;
   bool showTrigger = false;
   bool bookProfitsOpen = true;
+  bool lockQuantity = false;
   bool quoteLoading = false;
   bool localSubmitting = false;
   QuoteDetail? quote;
@@ -49,6 +50,7 @@ class OrderTicketController extends ChangeNotifier {
   OmsOrder? editOrder;
   PaperOrderContract? contract;
   double? availableBalance;
+  double? heldEquityQty;
 
   static const _indexUnderlyings = {
     'NIFTY',
@@ -115,6 +117,12 @@ class OrderTicketController extends ChangeNotifier {
 
   double get estimatedPremium => (quote?.ltp ?? 0) * contractLotSize * lotCount;
   bool get isDerivativeSell => isDerivative && side == 'SELL';
+  bool get isEquitySellOverHeld {
+    if (isDerivative || side != 'SELL') return false;
+    final held = heldEquityQty;
+    if (held == null || held <= 0) return false;
+    return lotCount > held;
+  }
   double get requiredCash => effectiveOrderPrice * totalUnits;
   double get _marginRate {
     final underlying = contract?.underlying.trim().toUpperCase() ?? '';
@@ -173,11 +181,13 @@ class OrderTicketController extends ChangeNotifier {
     required String symbol,
     String? initialQuantity,
     PaperOrderContract? contract,
+    bool lockQuantity = false,
   }) {
     _lastSyncedSymbol = symbol.trim().toUpperCase();
     this.side = side.toUpperCase() == 'SELL' ? 'SELL' : 'BUY';
     displayName = symbol;
     this.contract = contract;
+    this.lockQuantity = lockQuantity;
     bookProfitsOpen = !compact;
     orderType = 'MARKET';
     if (compact) {
@@ -398,6 +408,7 @@ class OrderTicketController extends ChangeNotifier {
   }
 
   void bumpQty(int delta) {
+    if (lockQuantity) return;
     final cur = int.tryParse(qty.text.trim()) ?? 1;
     qty.text = '${(cur + delta).clamp(1, 1000000)}';
     notifyListeners();

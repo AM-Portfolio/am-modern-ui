@@ -1,5 +1,6 @@
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../data/oms_models.dart';
@@ -118,12 +119,21 @@ class PaperOrderTicketMobile extends StatelessWidget {
                       OrderTicketFieldRow(
                         label: c.isDerivative ? 'Lots' : 'Shares',
                         compact: compact,
-                        child: OrderTicketPriceStepper(
-                          controller: c.qty,
-                          onMinus: () => c.bumpQty(-1),
-                          onPlus: () => c.bumpQty(1),
-                          keyboardType: TextInputType.number,
-                          compact: compact,
+                        child: IgnorePointer(
+                          ignoring: c.lockQuantity,
+                          child: Opacity(
+                            opacity: c.lockQuantity ? 0.55 : 1,
+                            child: OrderTicketPriceStepper(
+                              controller: c.qty,
+                              onMinus: () => c.bumpQty(-1),
+                              onPlus: () => c.bumpQty(1),
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              compact: compact,
+                            ),
+                          ),
                         ),
                       ),
                       if (c.isDerivative) ...[
@@ -452,29 +462,68 @@ class PaperOrderTicketMobile extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                 ],
-                CustomSlideToAct(
-                  key: ValueKey('order_ticket_slide_${c.side}_${c.orderType}'),
-                  text: submitting || c.localSubmitting
-                      ? 'Submitting…'
-                      : c.ctaLabel,
-                  height: 48,
-                  borderRadius: 10,
-                  outerColor: ctaColor,
-                  innerColor: colors.actionPrimaryFg,
-                  textColor: colors.actionPrimaryFg,
-                  iconColor: ctaColor,
-                  enabled: !(submitting || c.localSubmitting || sym.isEmpty),
-                  resetAfterSubmit: true,
-                  onSubmit: submitting || c.localSubmitting || sym.isEmpty
-                      ? null
-                      : () => c.submit(
-                            context,
-                            symbol: symbol,
-                            availableBalance: wallet == null
-                                ? null
-                                : double.tryParse(wallet!.available),
-                          ),
-                ),
+                if (MediaQuery.sizeOf(context).width < AmBreakpoints.mobile)
+                  CustomSlideToAct(
+                    key: ValueKey('order_ticket_slide_${c.side}_${c.orderType}'),
+                    text: submitting || c.localSubmitting
+                        ? 'Submitting…'
+                        : c.ctaLabel,
+                    height: 48,
+                    borderRadius: 10,
+                    outerColor: ctaColor,
+                    innerColor: colors.actionPrimaryFg,
+                    textColor: colors.actionPrimaryFg,
+                    iconColor: ctaColor,
+                    enabled: !(submitting ||
+                        c.localSubmitting ||
+                        sym.isEmpty ||
+                        c.isEquitySellOverHeld),
+                    resetAfterSubmit: true,
+                    onSubmit: submitting ||
+                            c.localSubmitting ||
+                            sym.isEmpty ||
+                            c.isEquitySellOverHeld
+                        ? null
+                        : () => c.submit(
+                              context,
+                              symbol: symbol,
+                              availableBalance: wallet == null
+                                  ? null
+                                  : double.tryParse(wallet!.available),
+                            ),
+                  )
+                else
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: ctaColor,
+                      foregroundColor: colors.actionPrimaryFg,
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: submitting ||
+                            c.localSubmitting ||
+                            sym.isEmpty ||
+                            c.isEquitySellOverHeld
+                        ? null
+                        : () => c.submit(
+                              context,
+                              symbol: symbol,
+                              availableBalance: wallet == null
+                                  ? null
+                                  : double.tryParse(wallet!.available),
+                            ),
+                    child: Text(
+                      submitting || c.localSubmitting
+                          ? 'Submitting…'
+                          : c.ctaLabel,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

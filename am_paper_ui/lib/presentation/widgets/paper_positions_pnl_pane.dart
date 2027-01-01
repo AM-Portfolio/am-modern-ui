@@ -15,6 +15,7 @@ import '../paper_oms_state.dart';
 import 'order_ticket/paper_order_ticket_sheet.dart';
 import 'paper_position_mobile_card.dart';
 import 'paper_position_quote_merge.dart';
+import 'watchlist/common/watchlist_atoms.dart';
 
 class _PosRow {
   const _PosRow({
@@ -260,6 +261,38 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
     return colors.textPrimary;
   }
 
+  Widget _pnlPill(
+    BuildContext context, {
+    required String label,
+    required double value,
+    required NumberFormat fmt,
+  }) {
+    final color = _pnlColor(context, value);
+    final bg = value == 0
+        ? context.colors.divider.withValues(alpha: 0.35)
+        : color.withValues(alpha: 0.12);
+    final sign = value > 0 ? '+' : '';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: value == 0
+              ? context.colors.divider
+              : color.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Text(
+        '$label $sign₹${fmt.format(value)}',
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+    );
+  }
+
   void _handleTradeAction(BuildContext context, _PosRow p, String side) {
     showPaperOrderTicketSheet(
       context: context,
@@ -281,6 +314,7 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
       symbol: p.symbol,
       side: exitSide,
       initialQuantity: exitQty,
+      lockQuantity: true,
       onSymbolChanged: (_) {},
       onSideChanged: (_) {},
       onOrderPlaced: () {
@@ -307,6 +341,40 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
                 .textTheme
                 .bodyMedium
                 ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+        SortableColumn(
+          title: 'Actions',
+          flex: 2,
+          textAlign: TextAlign.start,
+          builder: (p) => Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              WatchlistSq(
+                label: 'B',
+                bg: ModuleColors.market,
+                onTap: () => _handleTradeAction(context, p, 'BUY'),
+              ),
+              const SizedBox(width: 4),
+              WatchlistSq(
+                label: 'S',
+                bg: colors.marketNegativeIndicator,
+                onTap: () => _handleTradeAction(context, p, 'SELL'),
+              ),
+              const SizedBox(width: 4),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  side: BorderSide(color: colors.divider),
+                  foregroundColor: colors.textPrimary,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: Size.zero,
+                ),
+                onPressed: () => _handleExit(context, p),
+                child: const Text('Exit'),
+              ),
+            ],
           ),
         ),
         SortableColumn(
@@ -359,46 +427,6 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: _pnlColor(context, p.unrealizedPct),
                 ),
-          ),
-        ),
-        SortableColumn(
-          title: 'Actions',
-          textAlign: TextAlign.end,
-          builder: (p) => Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: ModuleColors.market,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                onPressed: () => _handleTradeAction(context, p, 'BUY'),
-                child: const Text('Buy'),
-              ),
-              const SizedBox(width: 4),
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: colors.marketNegativeIndicator,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                onPressed: () => _handleTradeAction(context, p, 'SELL'),
-                child: const Text('Sell'),
-              ),
-              const SizedBox(width: 4),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  side: BorderSide(color: colors.divider),
-                  foregroundColor: colors.textPrimary,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                onPressed: () => _handleExit(context, p),
-                child: const Text('Exit'),
-              ),
-            ],
           ),
         ),
       ],
@@ -479,13 +507,18 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    'Realized ₹${fmt.format(computed.todayRealized)}',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  _pnlPill(
+                    context,
+                    label: 'Realized',
+                    value: computed.todayRealized,
+                    fmt: fmt,
                   ),
-                  Text(
-                    'Unrealized ₹${fmt.format(unrealizedTotal)}',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  const SizedBox(height: 6),
+                  _pnlPill(
+                    context,
+                    label: 'Unrealized',
+                    value: unrealizedTotal,
+                    fmt: fmt,
                   ),
                 ],
               ),
@@ -562,36 +595,7 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
-              child: Row(
-                children: [
-                  Text(
-                    'Positions',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                  const Spacer(),
-                  if (_loadingLtp)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
-                  else
-                    IconButton(
-                      tooltip: 'Refresh',
-                      onPressed: refresh,
-                      icon: const Icon(Icons.refresh),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: pnlCard,
             ),
             Expanded(

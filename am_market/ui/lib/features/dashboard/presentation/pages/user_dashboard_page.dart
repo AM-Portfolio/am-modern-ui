@@ -996,7 +996,6 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
     final chartHeight = isMobile ? 380.0 : 420.0;
     // Shared height so Indices Comparison + Top Movers bottoms align (web)
     // and mobile shows 5 tiles without inner scroll.
-    final moversRowHeight = isMobile ? 460.0 : 420.0;
     final marketColor = ModuleColors.market;
     final scaffoldBg = context.colors.scaffoldBackground;
 
@@ -1211,59 +1210,56 @@ class UserDashboardPageState extends ConsumerState<UserDashboardPage>
                         },
                       ),
                     ),
-                    right: SizedBox(
-                      height: moversRowHeight,
-                      child: TopMoversWidgetV2(
-                        gainers: topGainers,
-                        losers: topLosers,
-                        isLoading: isLoadingMovers,
-                        error: moversError,
-                        onSymbolTap: _onStockTap,
-                        headerTrailing: GestureDetector(
-                          onTap: () {
-                            if (MediaQuery.sizeOf(context).width < 768) {
-                              _showMobileAllIndicesBottomSheet(
-                                context,
-                                marketProvider,
-                              );
-                            } else {
-                              _openDrawer();
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
+                    right: TopMoversWidgetV2(
+                      gainers: topGainers,
+                      losers: topLosers,
+                      isLoading: isLoadingMovers,
+                      error: moversError,
+                      scrollEmbedded: true,
+                      onSymbolTap: _onStockTap,
+                      headerTrailing: GestureDetector(
+                        onTap: () {
+                          if (MediaQuery.sizeOf(context).width < 768) {
+                            _showMobileAllIndicesBottomSheet(
+                              context,
+                              marketProvider,
+                            );
+                          } else {
+                            _openDrawer();
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ModuleColors.market.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
                               color:
-                                  ModuleColors.market.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color:
-                                    ModuleColors.market.withValues(alpha: 0.35),
+                                  ModuleColors.market.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                selectedIndexForMovers,
+                                style: TextStyle(
+                                  color: ModuleColors.market,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  selectedIndexForMovers,
-                                  style: TextStyle(
-                                    color: ModuleColors.market,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 16,
-                                  color: ModuleColors.market
-                                      .withValues(alpha: 0.9),
-                                ),
-                              ],
-                            ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 16,
+                                color:
+                                    ModuleColors.market.withValues(alpha: 0.9),
+                              ),
+                            ],
                           ),
                         ),
                       ),

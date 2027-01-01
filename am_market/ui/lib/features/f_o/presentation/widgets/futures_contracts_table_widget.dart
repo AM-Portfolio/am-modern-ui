@@ -139,26 +139,6 @@ class _FuturesContractsTableWidgetState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AMFilterPillsBar<String>(
-                options: [activeSymbol, 'All underlyings'],
-                selectedOption:
-                    showAllUnderlyings ? 'All underlyings' : activeSymbol,
-                activeColor: ModuleColors.market,
-                onSelected: (value) {
-                  ref.read(futuresShowAllUnderlyingsProvider.notifier).state =
-                      value == 'All underlyings';
-                },
-              ),
-              SizedBox(height: isMobile ? 8 : 10),
-              AMFilterPillsBar<String>(
-                options: filters,
-                selectedOption: activeFilter,
-                activeColor: ModuleColors.market,
-                onSelected: (val) {
-                  ref.read(futuresExpiryFilterProvider.notifier).state = val;
-                },
-              ),
-              SizedBox(height: isMobile ? 10 : 14),
               if (filteredContracts.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(24),
@@ -427,9 +407,7 @@ class _FuturesContractsTableWidgetState
                                                   Expanded(
                                                     flex: 4,
                                                     child: Text(
-                                                      isCompact
-                                                          ? '${built.tradingSymbol}${built.expiryStr.isNotEmpty ? ' ${built.expiryStr}' : ''}'
-                                                          : built.tradingSymbol,
+                                                      built.tradingSymbol,
                                                       style: TextStyle(
                                                         color:
                                                             ModuleColors.market,
@@ -438,7 +416,7 @@ class _FuturesContractsTableWidgetState
                                                         fontSize:
                                                             isCompact ? 12 : 13,
                                                       ),
-                                                      maxLines: 2,
+                                                      maxLines: 1,
                                                       overflow:
                                                           TextOverflow.ellipsis,
                                                     ),
@@ -576,9 +554,10 @@ class _FuturesContractsTableWidgetState
                                                       MainAxisAlignment.end,
                                                   children: [
                                                     if (onFutureBuy != null)
-                                                      _FuturesActionPill(
+                                                      AmTradeActionButton(
                                                         label: 'B',
-                                                        bg: ModuleColors.market,
+                                                        color:
+                                                            ModuleColors.market,
                                                         onTap: () =>
                                                             onFutureBuy(
                                                           built.enriched,
@@ -588,9 +567,9 @@ class _FuturesContractsTableWidgetState
                                                         onFutureSell != null)
                                                       const SizedBox(width: 4),
                                                     if (onFutureSell != null)
-                                                      _FuturesActionPill(
+                                                      AmTradeActionButton(
                                                         label: 'S',
-                                                        bg: colors
+                                                        color: colors
                                                             .marketNegativeIndicator,
                                                         onTap: () =>
                                                             onFutureSell(
@@ -793,43 +772,6 @@ class _FuturesRowData {
   final int volume;
   final bool isSelected;
   final Map<String, dynamic> enriched;
-}
-
-class _FuturesActionPill extends StatelessWidget {
-  const _FuturesActionPill({
-    required this.label,
-    required this.bg,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color bg;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(4),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: SizedBox(
-          width: 28,
-          height: 28,
-          child: Center(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: context.colors.actionPrimaryFg,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 extension _StringExt on String {

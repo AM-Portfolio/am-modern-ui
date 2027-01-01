@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/color_extensions.dart';
 
@@ -11,6 +12,7 @@ class AmNumericStepper extends StatelessWidget {
     required this.onMinus,
     required this.onPlus,
     this.keyboardType = const TextInputType.numberWithOptions(decimal: true),
+    this.inputFormatters,
     this.compact = false,
     this.buttonWidth = 36,
   });
@@ -19,6 +21,7 @@ class AmNumericStepper extends StatelessWidget {
   final VoidCallback onMinus;
   final VoidCallback onPlus;
   final TextInputType keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
   final bool compact;
   final double buttonWidth;
 
@@ -45,6 +48,7 @@ class AmNumericStepper extends StatelessWidget {
               controller: controller,
               textAlign: TextAlign.center,
               keyboardType: keyboardType,
+              inputFormatters: inputFormatters,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     fontSize: compact ? 13 : null,
