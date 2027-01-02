@@ -1,9 +1,13 @@
 import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_provider.dart';
 import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_renderer.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_paper_wallet_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_scope.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_timeframe_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/has_demo_portfolio_provider.dart';
+import 'package:am_dashboard_ui/presentation/widgets/dashboard_paper_summary_view.dart';
+import 'package:am_dashboard_ui/presentation/widgets/dashboard_portfolio_selector.dart';
 import 'package:am_dashboard_ui/presentation/widgets/dashboard_toolbar.dart';
 import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
@@ -82,20 +86,36 @@ class _DashboardWebScreenState extends ConsumerState<DashboardWebScreen> {
     final tfCode = timeFrame.code;
     final layout = ref.watch(dashboardLayoutProvider);
 
-    ref.watch(dashboardParallelKickoffProvider(userId, timeFrame: tfCode));
-    _listenDashboardFirstData(ref, tfCode);
+    final selectedPortfolioId = context.selectedPortfolioId ??
+        ref.watch(dashboardPortfolioScopeProvider);
+    final paperWallet = ref.watch(dashboardPaperWalletProvider).asData?.value;
+    final paperPortfolioIds = (ref
+                .watch(dashboardPortfolioChoicesProvider)
+                .asData
+                ?.value ??
+            const <DashboardPortfolioChoice>[])
+        .where((c) => c.isPaper)
+        .map((c) => c.id);
+    final isPaperSelected = isPaperDashboardSelection(
+      selectedPortfolioId: selectedPortfolioId,
+      paperWallet: paperWallet,
+      paperPortfolioIds: paperPortfolioIds,
+    );
+
+    if (!isPaperSelected) {
+      ref.watch(dashboardParallelKickoffProvider(userId, timeFrame: tfCode));
+      _listenDashboardFirstData(ref, tfCode);
+    }
 
     final isDark = context.isDark;
     final onSurface = context.colors.textPrimary;
-    // Retry demo detection once session is ready (avoids pre-auth false cache).
+    // Retry portfolio list detection once session is ready (avoids pre-auth false cache).
     ref.listen(dashboardSessionUserIdProvider(userId), (prev, next) {
       if (next.hasValue && prev?.hasValue != true) {
         ref.invalidate(dashboardPortfolioListRawProvider);
         ref.invalidate(hasDemoPortfolioProvider);
       }
     });
-    final showDemoBanner =
-        ref.watch(hasDemoPortfolioProvider).asData?.value ?? false;
 
     return Scaffold(
       backgroundColor: context.colors.scaffoldBackground,
@@ -154,32 +174,12 @@ class _DashboardWebScreenState extends ConsumerState<DashboardWebScreen> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Dashboard',
-                                style: context.text.sectionTitle().copyWith(
-                                  color: onSurface,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Portfolio overview, performance and key metrics',
-                                style: TextStyle(
-                                  color: context.textSecondary,
-                                  fontSize: AppTypeScale.sm,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.2,
-                                ),
-                              ),
-                              if (showDemoBanner) ...[
-                                const SizedBox(height: AppSpacing.sm),
-                                const DemoAccountInlineBanner(),
-                              ],
-                            ],
+                          child: Text(
+                            'Dashboard',
+                            style: context.text.sectionTitle().copyWith(
+                              color: onSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
@@ -199,14 +199,19 @@ class _DashboardWebScreenState extends ConsumerState<DashboardWebScreen> {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    DashboardLayoutRenderer(
-                      userId: userId,
-                      layout: layout,
-                      timeFrameCode: tfCode,
-                      onOpenDocIntel: widget.onOpenDocIntel,
-                      onOpenPaper: widget.onOpenPaper,
-                      onOpenUsers: widget.onOpenUsers,
-                    ),
+                    if (isPaperSelected)
+                      DashboardPaperSummaryView(
+                        onOpenPaper: widget.onOpenPaper,
+                      )
+                    else
+                      DashboardLayoutRenderer(
+                        userId: userId,
+                        layout: layout,
+                        timeFrameCode: tfCode,
+                        onOpenDocIntel: widget.onOpenDocIntel,
+                        onOpenPaper: widget.onOpenPaper,
+                        onOpenUsers: widget.onOpenUsers,
+                      ),
                   ],
                 ),
               ),

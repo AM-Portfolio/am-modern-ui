@@ -13,6 +13,20 @@ import '../../../data/oms_models.dart';
 
 class OrderTicketController extends ChangeNotifier {
   static const _favoritePrefKey = 'paper_order_type_favorite';
+  static const _istOffset = Duration(hours: 5, minutes: 30);
+
+  /// Indian equity market hours (including pre-open): Mon–Fri, 09:00–15:30 IST.
+  @visibleForTesting
+  static bool isWithinIndianMarketHours([DateTime? now]) {
+    final ist = (now ?? DateTime.now()).toUtc().add(_istOffset);
+    if (ist.weekday == DateTime.saturday || ist.weekday == DateTime.sunday) {
+      return false;
+    }
+    final minutes = ist.hour * 60 + ist.minute;
+    const openMinutes = 9 * 60; // 09:00 IST
+    const closeMinutes = 15 * 60 + 30; // 15:30 IST
+    return minutes >= openMinutes && minutes < closeMinutes;
+  }
 
   OrderTicketController() {
     qty.addListener(_onQuantityChanged);
@@ -469,6 +483,17 @@ class OrderTicketController extends ChangeNotifier {
         message: isDerivative
             ? 'Enter a whole number of lots'
             : 'Select a symbol and enter quantity',
+      );
+      return;
+    }
+    if ((orderType == 'MARKET' || orderType == 'LIMIT') &&
+        !isWithinIndianMarketHours()) {
+      final typeLabel = orderType == 'LIMIT' ? 'Limit' : 'Market';
+      AmTopNotificationBanner.show(
+        context,
+        type: AmNotificationType.warning,
+        message:
+            'Market is closed. $typeLabel orders are allowed Mon–Fri, 9:00 AM – 3:30 PM IST.',
       );
       return;
     }

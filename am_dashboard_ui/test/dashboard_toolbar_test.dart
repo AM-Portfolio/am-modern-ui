@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:am_common/am_common.dart';
 import 'package:am_dashboard_ui/domain/models/accounts_hub.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_paper_wallet_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/shared/widgets/dashboard_chart_widget.dart';
 import 'package:am_dashboard_ui/presentation/widgets/dashboard_portfolio_selector.dart';
@@ -21,6 +22,7 @@ ThemeData _theme() {
 
 List<Override> _toolbarOverrides({String userId = 'test-user'}) => [
       dashboardPortfolioChoicesProvider.overrideWith((ref) async => const []),
+      dashboardPaperWalletProvider.overrideWith((ref) async => null),
       accountsHubProvider(userId).overrideWith(
         (ref) async => const AccountsHub(
           identity: AccountsIdentity(
@@ -204,10 +206,13 @@ void main() {
   testWidgets('paper chip tap fires once', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: _theme(),
-        home: Scaffold(
-          body: PaperTradingNavChip(onTap: () => taps++),
+      ProviderScope(
+        overrides: _toolbarOverrides(),
+        child: MaterialApp(
+          theme: _theme(),
+          home: Scaffold(
+            body: PaperTradingNavChip(onTap: () => taps++),
+          ),
         ),
       ),
     );
@@ -285,7 +290,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Paper Trading'), findsOneWidget);
+    expect(find.text('Paper cash'), findsOneWidget);
     expect(find.text('Advanced'), findsOneWidget);
     await tester.tap(find.byKey(const Key('dashboard-advanced-chip')));
     expect(advancedTaps, 1);

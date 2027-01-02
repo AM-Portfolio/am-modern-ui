@@ -1,13 +1,15 @@
+import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../data/oms_models.dart';
 import '../common/order_ticket_atoms.dart';
 import '../order_ticket_controller.dart';
 
-class PaperOrderTicketWeb extends StatelessWidget {
+class PaperOrderTicketWeb extends ConsumerWidget {
   const PaperOrderTicketWeb({
     super.key,
     required this.controller,
@@ -32,7 +34,8 @@ class PaperOrderTicketWeb extends StatelessWidget {
   final GestureDragEndCallback? onHeaderDragEnd;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mtfEnabled = ref.watch(paperMtfEnabledProvider);
     final colors = context.colors;
     final c = controller;
     final isBuy = c.side == 'BUY';
@@ -102,15 +105,17 @@ class PaperOrderTicketWeb extends StatelessWidget {
                           onTap: () => c.setProductMode('Trading'),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OrderTicketProductTile(
-                          title: 'Pay Later',
-                          subtitle: 'via MTF',
-                          selected: c.productMode == 'MTF',
-                          onTap: () => c.setProductMode('MTF'),
+                      if (mtfEnabled) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OrderTicketProductTile(
+                            title: 'Pay Later',
+                            subtitle: 'via MTF',
+                            selected: c.productMode == 'MTF',
+                            onTap: () => c.setProductMode('MTF'),
+                          ),
                         ),
-                      ),
+                      ],
                       const SizedBox(width: 8),
                       Expanded(
                         child: OrderTicketProductTile(
@@ -122,15 +127,6 @@ class PaperOrderTicketWeb extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (c.productMode == 'MTF') ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'MTF is cosmetic for paper — order still goes to OMS as equity.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                    ),
-                  ],
                   const SizedBox(height: 14),
                   OrderTicketOrderCard(
                     compact: compact,

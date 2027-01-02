@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_common/am_common.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:am_market_ui/features/market/widgets/market_colors.dart';
@@ -78,9 +79,10 @@ class _AllIndicesChipState extends State<AllIndicesChip> {
           borderRadius: BorderRadius.circular(10),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
+            height: widget.compact ? null : 38,
             padding: EdgeInsets.symmetric(
-              horizontal: widget.compact ? 8 : 10,
-              vertical: widget.compact ? 6 : 7,
+              horizontal: widget.compact ? 8 : 12,
+              vertical: widget.compact ? 6 : 0,
             ),
             decoration: BoxDecoration(
               color: _isHovered
@@ -93,6 +95,7 @@ class _AllIndicesChipState extends State<AllIndicesChip> {
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Icon(
                   Icons.grid_view_rounded,
@@ -139,10 +142,69 @@ class MarketHeader extends StatelessWidget {
       children: [
         AllIndicesChip(onPressed: onAllIndicesPressed),
         const SizedBox(width: 12),
-        const MarketClosedChip(),
+        const _MarketStatusPill(),
         const Spacer(),
         GlobalTimeFrameBar(primaryColor: ModuleColors.market),
       ],
+    );
+  }
+}
+
+/// Web header market-status pill matched in height/radius to sibling controls.
+class _MarketStatusPill extends ConsumerWidget {
+  const _MarketStatusPill();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final openAsync = ref.watch(marketIsOpenProvider);
+    final isOpen = openAsync.maybeWhen(data: (v) => v, orElse: () => true);
+    final reason = ref.watch(marketStatusProvider)?.reason;
+    final colors = context.colors;
+    final tint =
+        isOpen ? colors.marketPositiveIndicator : colors.marketNegativeIndicator;
+
+    final label = isOpen
+        ? 'Market open'
+        : (reason == null || reason.isEmpty || reason == 'UNKNOWN'
+            ? 'Market closed'
+            : 'Market closed · $reason');
+
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: tint.withValues(alpha: 0.42),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: tint,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: tint,
+              height: 1,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -15,6 +15,7 @@ class AmNumericStepper extends StatelessWidget {
     this.inputFormatters,
     this.compact = false,
     this.buttonWidth = 36,
+    this.showButtons = true,
   });
 
   final TextEditingController controller;
@@ -24,6 +25,7 @@ class AmNumericStepper extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final bool compact;
   final double buttonWidth;
+  final bool showButtons;
 
   @override
   Widget build(BuildContext context) {
@@ -38,11 +40,12 @@ class AmNumericStepper extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _StepButton(
-              icon: Icons.remove,
-              onTap: onMinus,
-              height: h,
-              width: buttonWidth),
+          if (showButtons)
+            _StepButton(
+                icon: Icons.remove,
+                onTap: onMinus,
+                height: h,
+                width: buttonWidth),
           Expanded(
             child: TextField(
               controller: controller,
@@ -53,15 +56,18 @@ class AmNumericStepper extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     fontSize: compact ? 13 : null,
                   ),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 border: InputBorder.none,
                 isDense: true,
-                contentPadding: EdgeInsets.zero,
+                contentPadding: showButtons
+                    ? EdgeInsets.zero
+                    : EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
               ),
             ),
           ),
-          _StepButton(
-              icon: Icons.add, onTap: onPlus, height: h, width: buttonWidth),
+          if (showButtons)
+            _StepButton(
+                icon: Icons.add, onTap: onPlus, height: h, width: buttonWidth),
         ],
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:am_common/am_common.dart';
 import 'package:am_dashboard_ui/domain/models/accounts_hub.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_overlay_provider.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_paper_wallet_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_scope.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
@@ -122,8 +123,6 @@ List<DashboardPortfolioChoice> parseDashboardPortfolioChoices(dynamic data) {
       isDummy: map['isDummy'] == true || map['dummy'] == true,
     );
     final isPaper =
-        map['isDummy'] == true ||
-        map['dummy'] == true ||
         kind == 'PAPER' ||
         name.toLowerCase() == 'paper';
     hasRealPortfolio |= isRealPortfolioEntry(
@@ -352,6 +351,7 @@ class DashboardPortfolioSelector extends ConsumerWidget {
     }
 
     final choices = ref.watch(dashboardPortfolioChoicesProvider);
+    final paperWallet = ref.watch(dashboardPaperWalletProvider).asData?.value;
     final hubAsync = ref.watch(accountsHubProvider(userId));
     final hub = hubAsync.asData?.value;
     final enriched = enrichChoicesWithHubIds(
@@ -380,9 +380,18 @@ class DashboardPortfolioSelector extends ConsumerWidget {
       filterKey: filterKey,
       showFamilyUi: showFamily,
     );
+    final hasPaperChoice = filteredBooks.any((choice) => choice.isPaper);
     final portfolios = <DashboardPortfolioChoice>[
       const DashboardPortfolioChoice(id: 'all', name: 'All Portfolios'),
       ...filteredBooks,
+      if (!hasPaperChoice && paperWallet != null)
+        DashboardPortfolioChoice(
+          id: paperWallet.selectorPortfolioId,
+          name: 'Paper',
+          hasHoldings: true,
+          isPaper: true,
+          brokerType: 'PAPER',
+        ),
     ];
 
     final initialDemo = choices.hasValue
@@ -463,6 +472,9 @@ class DashboardPortfolioSelector extends ConsumerWidget {
       idExtractor: (choice) => choice.id,
       nameExtractor: (choice) => choice.name,
       subtitleExtractor: (choice) {
+        if (choice.isPaper && paperWallet != null) {
+          return 'Cash · ${formatPaperWalletCash(paperWallet.availableValue)}';
+        }
         final id = choice.externalId?.trim();
         if (id == null || id.isEmpty) return null;
         final broker = (choice.brokerType ?? choice.name).toUpperCase();

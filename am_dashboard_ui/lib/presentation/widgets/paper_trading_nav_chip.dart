@@ -1,10 +1,13 @@
+import 'package:am_dashboard_ui/presentation/providers/dashboard_paper_wallet_provider.dart';
 import 'package:am_design_system/am_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Segmented Paper Trading | Advanced control for the dashboard header.
+/// Segmented Paper Wallet Balance | Advanced control for the dashboard header.
 ///
-/// Matches the toolbar mock: gold filled "Paper Trading" + outline "Advanced".
-class PaperTradingNavChip extends StatelessWidget {
+/// Shows the live paper wallet cash from OMS when available and navigates to
+/// `/app/market/paper` on tap. Matches the sibling toolbar pill height & shape.
+class PaperTradingNavChip extends ConsumerWidget {
   const PaperTradingNavChip({
     required this.onTap,
     this.onAdvanced,
@@ -22,13 +25,20 @@ class PaperTradingNavChip extends StatelessWidget {
   /// Narrow layout: shorter labels.
   final bool compact;
 
-  /// Visual selection — Paper Trading is the default highlighted segment.
+  /// Visual selection — Paper segment is the default highlighted segment.
   final bool paperSelected;
 
   static const double _height = 36;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final paperWallet = ref.watch(dashboardPaperWalletProvider).asData?.value;
+    final paperLabel = paperWallet != null
+        ? (compact
+            ? 'Paper · ${formatPaperWalletCash(paperWallet.availableValue, compact: true)}'
+            : 'Paper cash · ${formatPaperWalletCash(paperWallet.availableValue)}')
+        : (compact ? 'Paper' : 'Paper cash');
+
     final accent = ModuleColors.dashboard;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onAccent = context.colors.actionPrimaryFg;
@@ -99,19 +109,11 @@ class PaperTradingNavChip extends StatelessWidget {
         children: [
           segment(
             key: const Key('dashboard-paper-chip'),
-            selected: paperSelected,
-            icon: Icons.science_rounded,
-            label: compact ? 'Paper' : 'Paper Trading',
+            selected: true,
+            icon: Icons.account_balance_wallet_rounded,
+            label: paperLabel,
             onPressed: onTap,
           ),
-          if (onAdvanced != null)
-            segment(
-              key: const Key('dashboard-advanced-chip'),
-              selected: !paperSelected,
-              icon: Icons.bolt_rounded,
-              label: 'Advanced',
-              onPressed: onAdvanced!,
-            ),
         ],
       ),
     );

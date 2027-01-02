@@ -6,6 +6,9 @@ class FeatureFlagKeys {
 
   /// Journal hub Weekly Review tab (web + mobile). Default OFF until ready.
   static const journalWeeklyReviewEnabled = 'journal-weekly-review-enabled';
+
+  /// Paper trading Pay Later (via MTF) product option. Default OFF until ready.
+  static const paperMtfEnabled = 'paper-mtf-enabled';
   static const offlineReadsV1 = 'offline_reads_v1';
   static const offlineWritesV1 = 'offline_writes_v1';
   static const securityAlertBannerEnabled = 'security-alert-banner-enabled';

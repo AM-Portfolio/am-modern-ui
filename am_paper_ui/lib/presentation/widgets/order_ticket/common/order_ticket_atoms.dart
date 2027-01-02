@@ -686,6 +686,7 @@ class OrderTicketPriceStepper extends AmNumericStepper {
         const TextInputType.numberWithOptions(decimal: true),
     List<TextInputFormatter>? inputFormatters,
     bool compact = false,
+    bool showButtons = false,
   }) : super(
           controller: controller,
           onMinus: onMinus,
@@ -693,6 +694,7 @@ class OrderTicketPriceStepper extends AmNumericStepper {
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
           compact: compact,
+          showButtons: showButtons,
         );
 }
 

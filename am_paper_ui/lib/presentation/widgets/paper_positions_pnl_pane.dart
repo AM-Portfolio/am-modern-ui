@@ -261,34 +261,89 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
     return colors.textPrimary;
   }
 
-  Widget _pnlPill(
+  Widget _summaryMetric(
     BuildContext context, {
     required String label,
-    required double value,
-    required NumberFormat fmt,
+    required String value,
+    Color? valueColor,
+    CrossAxisAlignment alignment = CrossAxisAlignment.start,
   }) {
-    final color = _pnlColor(context, value);
-    final bg = value == 0
-        ? context.colors.divider.withValues(alpha: 0.35)
-        : color.withValues(alpha: 0.12);
-    final sign = value > 0 ? '+' : '';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: value == 0
-              ? context.colors.divider
-              : color.withValues(alpha: 0.35),
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: alignment,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: colors.textSecondary,
+              ),
         ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: valueColor ?? colors.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+      ],
+    );
+  }
+
+  String _formatSignedCurrency(double value, NumberFormat fmt) {
+    if (value > 0) return '+₹${fmt.format(value)}';
+    if (value < 0) return '-₹${fmt.format(value.abs())}';
+    return '₹${fmt.format(0)}';
+  }
+
+  String _formatSignedPct(double pct) {
+    if (pct > 0) return '+${pct.toStringAsFixed(2)}%';
+    return '${pct.toStringAsFixed(2)}%';
+  }
+
+  Widget _walletBadge(BuildContext context, double balance, NumberFormat fmt) {
+    final colors = context.colors;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.market;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: accent.withValues(alpha: 0.32)),
       ),
-      child: Text(
-        '$label $sign₹${fmt.format(value)}',
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-            ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.account_balance_wallet_outlined,
+            size: 14,
+            color: accent,
+          ),
+          const SizedBox(width: 6),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Paper Wallet Balance',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: colors.textSecondary,
+                      fontSize: 10,
+                    ),
+              ),
+              Text(
+                '₹${fmt.format(balance)}',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -464,7 +519,17 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
         final rows = _rows(state);
         final unrealizedTotal =
             rows.fold<double>(0, (s, r) => s + r.unrealized);
+        final investedAmount =
+            rows.fold<double>(0, (s, r) => s + (r.avg > 0 ? r.avg * r.qty.abs() : 0));
+        final currentValue = rows.fold<double>(
+          0,
+          (s, r) => s + ((r.ltp > 0 ? r.ltp : r.avg) * r.qty.abs()),
+        );
+        final overallPnl = unrealizedTotal;
+        final overallPnlPct =
+            investedAmount > 0 ? (overallPnl / investedAmount) * 100 : 0.0;
         final todayPnl = computed.todayRealized + unrealizedTotal;
+        final walletBalance = double.tryParse(state.wallet?.available ?? '') ?? 0;
 
         Future<void> refresh() async {
           await context.read<PaperOmsCubit>().refreshBooks();
@@ -479,46 +544,80 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: colors.divider),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Today's P&L",
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelMedium
-                          ?.copyWith(color: colors.textSecondary),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '₹${fmt.format(todayPnl)}',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                color: _pnlColor(context, todayPnl),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'CURRENT VALUE',
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: colors.textSecondary,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.4,
+                                  ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '₹${fmt.format(currentValue)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(
+                                color: colors.textPrimary,
                                 fontWeight: FontWeight.w700,
                               ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _pnlPill(
-                    context,
-                    label: 'Realized',
-                    value: computed.todayRealized,
-                    fmt: fmt,
                   ),
-                  const SizedBox(height: 6),
-                  _pnlPill(
-                    context,
-                    label: 'Unrealized',
-                    value: unrealizedTotal,
-                    fmt: fmt,
+                  const SizedBox(width: 12),
+                  _walletBadge(context, walletBalance, fmt),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Divider(height: 1, color: colors.divider),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _summaryMetric(
+                      context,
+                      label: 'Invested Amount',
+                      value: '₹${fmt.format(investedAmount)}',
+                      alignment: CrossAxisAlignment.start,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _summaryMetric(
+                      context,
+                      label: "Today's P&L",
+                      value: _formatSignedCurrency(todayPnl, fmt),
+                      valueColor: _pnlColor(context, todayPnl),
+                      alignment: CrossAxisAlignment.center,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _summaryMetric(
+                      context,
+                      label: 'Overall P&L',
+                      value:
+                          '${_formatSignedCurrency(overallPnl, fmt)} (${_formatSignedPct(overallPnlPct)})',
+                      valueColor: _pnlColor(context, overallPnl),
+                      alignment: CrossAxisAlignment.end,
+                    ),
                   ),
                 ],
               ),
@@ -570,16 +669,9 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
                     ),
                   )
                 else if (rows.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(
-                      child: Text(
-                        'No open positions.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                      ),
-                    ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: PaperTradingEmptyState(),
                   )
                 else
                   for (var i = 0; i < rows.length; i++) ...[
@@ -618,15 +710,7 @@ class _PaperPositionsPnlPaneState extends ConsumerState<PaperPositionsPnlPane> {
                                 textAlign: TextAlign.center,
                                 style: TextStyle(color: colors.statusError),
                               )
-                            : Text(
-                                'No open positions.',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                              ),
+                            : const PaperTradingEmptyState(),
                   ),
                   tableBuilder: _buildTable,
                   cardBuilder: _buildCard,

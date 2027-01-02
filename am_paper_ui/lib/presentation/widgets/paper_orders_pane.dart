@@ -219,7 +219,7 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
 
   List<_OrderRow> _todayRows(PaperOmsState state) {
     final timeFmt = DateFormat('HH:mm:ss');
-    final shortFmt = DateFormat('h:mm a');
+    final shortFmt = DateFormat('h:mm:ss a');
     final today = state.orders.where((o) {
       if (!o.isCreatedToday) return false;
       return o.isFilled || o.isWorking || o.isRejected || o.isCancelled;
@@ -331,10 +331,12 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
 
   Widget _symbolCell(BuildContext context, String symbol) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Flexible(
           child: Text(
             symbol,
+            textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context)
                 .textTheme
@@ -578,49 +580,78 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
             columns: [
               SortableColumn(
                 title: 'Time',
+                textAlign: TextAlign.center,
                 sortBy: (r) => r.time.millisecondsSinceEpoch,
-                builder: (r) => Text(r.timeLabel),
+                builder: (r) => Center(
+                  child: Text(
+                    r.timeLabel,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ),
               SortableColumn(
                 title: 'Side',
+                textAlign: TextAlign.center,
                 sortBy: (r) => r.side,
-                builder: (r) => _sideChip(context, r.side),
+                builder: (r) => Center(
+                  child: _sideChip(context, r.side),
+                ),
               ),
               SortableColumn(
                 title: 'Symbol',
                 flex: 2,
+                textAlign: TextAlign.center,
                 sortBy: (r) => r.symbol,
                 builder: (r) => _symbolCell(context, r.symbol),
               ),
               SortableColumn(
                 title: 'Type',
+                textAlign: TextAlign.center,
                 sortBy: (r) => r.orderType,
-                builder: (r) => Text(r.orderType),
+                builder: (r) => Center(
+                  child: Text(
+                    r.orderType,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ),
               SortableColumn(
                 title: 'Qty',
                 sortBy: (r) => r.order.quantityAsDouble,
-                textAlign: TextAlign.end,
-                builder: (r) => Text(r.qtyLabel, textAlign: TextAlign.end),
+                textAlign: TextAlign.center,
+                builder: (r) => Center(
+                  child: Text(
+                    r.qtyLabel,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ),
               SortableColumn(
                 title: 'Price',
                 sortBy: (r) => r.price,
-                textAlign: TextAlign.end,
-                builder: (r) => Text(
-                  r.price > 0 ? '₹${fmt.format(r.price)}' : '—',
-                  textAlign: TextAlign.end,
+                textAlign: TextAlign.center,
+                builder: (r) => Center(
+                  child: Text(
+                    r.price > 0 ? '₹${fmt.format(r.price)}' : '—',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
               SortableColumn(
                 title: 'Status',
+                textAlign: TextAlign.center,
                 sortBy: (r) => r.displayStatus,
-                builder: (r) => _statusPill(context, r.displayStatus),
+                builder: (r) => Center(
+                  child: _statusPill(context, r.displayStatus),
+                ),
               ),
               SortableColumn(
                 title: 'Actions',
+                textAlign: TextAlign.center,
                 sortBy: (r) => r.displayStatus,
-                builder: (r) => _actions(context, state, r),
+                builder: (r) => Center(
+                  child: _actions(context, state, r),
+                ),
               ),
             ],
           ),
@@ -847,7 +878,12 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
 
         Future<void> refresh() => context.read<PaperOmsCubit>().refreshBooks();
 
-        // No title / refresh — one scrollable row: All…Failed + design-system Type.
+        final fmt = NumberFormat('#,##0.00');
+        final accent =
+            ModuleColorProvider.maybeOf(context) ?? ModuleColors.market;
+        final walletBalance = double.tryParse(state.wallet?.available ?? '') ?? 0;
+
+        // No title / refresh — one scrollable row: All…Failed + Type + Wallet pill.
         final header = Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 12, 0),
           child: SingleChildScrollView(
@@ -861,6 +897,8 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                         : () =>
                             context.read<PaperOmsCubit>().cancelAllPending(),
                     style: TextButton.styleFrom(
+                      foregroundColor: colors.statusError,
+                      disabledForegroundColor: colors.textMuted,
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
@@ -879,6 +917,34 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                   const SizedBox(width: 8),
                 ],
                 _typeDropdown(context),
+                const SizedBox(width: 8),
+                Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: accent.withValues(alpha: 0.32)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 14,
+                        color: accent,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Paper Wallet ₹${fmt.format(walletBalance)}',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
                 if (_symbolQuery.isNotEmpty) ...[
                   const SizedBox(width: 8),
                   InputChip(
@@ -911,14 +977,15 @@ class _PaperOrdersPaneState extends State<PaperOrdersPane> {
                             color: colors.statusError,
                           ),
                     )
-                  : Text(
-                      filtered.isEmpty && all.isNotEmpty
-                          ? 'No orders match filters.'
-                          : 'No orders today.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                    ),
+                  : filtered.isEmpty && all.isNotEmpty
+                      ? Text(
+                          'No orders match filters.',
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                        )
+                      : const PaperTradingEmptyState(),
         );
 
         if (isMobile) {

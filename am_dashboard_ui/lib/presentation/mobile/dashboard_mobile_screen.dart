@@ -1,9 +1,12 @@
 import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_provider.dart';
 import 'package:am_dashboard_ui/presentation/layout/dashboard_layout_renderer.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_paper_wallet_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_list_provider.dart';
+import 'package:am_dashboard_ui/presentation/providers/dashboard_portfolio_scope.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/dashboard_timeframe_provider.dart';
 import 'package:am_dashboard_ui/presentation/providers/has_demo_portfolio_provider.dart';
+import 'package:am_dashboard_ui/presentation/widgets/dashboard_paper_summary_view.dart';
 import 'package:am_dashboard_ui/presentation/widgets/dashboard_portfolio_selector.dart';
 import 'package:am_dashboard_ui/presentation/widgets/dashboard_toolbar.dart';
 import 'package:am_common/am_common.dart';
@@ -128,8 +131,26 @@ class _DashboardMobileScreenState extends ConsumerState<DashboardMobileScreen> {
 
     final layout = ref.watch(dashboardLayoutProvider);
 
-    ref.watch(dashboardParallelKickoffProvider(userId, timeFrame: tfCode));
-    _listenDashboardFirstData(ref, tfCode);
+    final selectedPortfolioId = context.selectedPortfolioId ??
+        ref.watch(dashboardPortfolioScopeProvider);
+    final paperWallet = ref.watch(dashboardPaperWalletProvider).asData?.value;
+    final paperPortfolioIds = (ref
+                .watch(dashboardPortfolioChoicesProvider)
+                .asData
+                ?.value ??
+            const <DashboardPortfolioChoice>[])
+        .where((c) => c.isPaper)
+        .map((c) => c.id);
+    final isPaperSelected = isPaperDashboardSelection(
+      selectedPortfolioId: selectedPortfolioId,
+      paperWallet: paperWallet,
+      paperPortfolioIds: paperPortfolioIds,
+    );
+
+    if (!isPaperSelected) {
+      ref.watch(dashboardParallelKickoffProvider(userId, timeFrame: tfCode));
+      _listenDashboardFirstData(ref, tfCode);
+    }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -137,6 +158,13 @@ class _DashboardMobileScreenState extends ConsumerState<DashboardMobileScreen> {
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     Future<void> refresh() async {
+      if (isPaperSelected) {
+        ref.invalidate(dashboardPaperWalletProvider);
+        if (paperWallet != null && paperWallet.walletId.isNotEmpty) {
+          ref.invalidate(dashboardPaperPositionsProvider(paperWallet.walletId));
+        }
+        return;
+      }
       retryDashboardSummary(ref, userId);
       ref.invalidate(accountsHubProvider(userId));
       ref.invalidate(portfolioOverviewsProvider(userId));
@@ -144,9 +172,6 @@ class _DashboardMobileScreenState extends ConsumerState<DashboardMobileScreen> {
       ref.invalidate(hasDemoPortfolioProvider);
       ref.invalidate(dashboardPortfolioChoicesProvider);
     }
-
-    final showDemoBanner =
-        ref.watch(hasDemoPortfolioProvider).asData?.value ?? false;
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -211,21 +236,23 @@ class _DashboardMobileScreenState extends ConsumerState<DashboardMobileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (showDemoBanner) ...[
-                            const DemoAccountInlineBanner(),
-                            const SizedBox(height: AppSpacing.md),
-                          ],
-                          DashboardLayoutRenderer(
-                            userId: userId,
-                            layout: layout,
-                            timeFrameCode: tfCode,
-                            onOpenDocIntel: widget.onOpenDocIntel,
-                            onOpenPaper: widget.onOpenPaper,
-                            onOpenUsers: widget.onOpenUsers,
-                            compactBreakpoint: 99999,
-                            chartHeight: 350,
-                            mobileChartHeight: 350,
-                          ),
+                          if (isPaperSelected)
+                            DashboardPaperSummaryView(
+                              onOpenPaper: widget.onOpenPaper,
+                              compact: true,
+                            )
+                          else
+                            DashboardLayoutRenderer(
+                              userId: userId,
+                              layout: layout,
+                              timeFrameCode: tfCode,
+                              onOpenDocIntel: widget.onOpenDocIntel,
+                              onOpenPaper: widget.onOpenPaper,
+                              onOpenUsers: widget.onOpenUsers,
+                              compactBreakpoint: 99999,
+                              chartHeight: 350,
+                              mobileChartHeight: 350,
+                            ),
                         ],
                       ),
                     ),

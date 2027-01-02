@@ -113,7 +113,7 @@ class PaperOrderMobileCard extends StatelessWidget {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                '$orderType • Qty $qtyLabel • $metaStatus',
+                                '$orderType • Qty $qtyLabel',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: textTheme.bodySmall?.copyWith(

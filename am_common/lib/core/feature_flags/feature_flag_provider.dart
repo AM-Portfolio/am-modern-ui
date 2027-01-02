@@ -85,6 +85,20 @@ final journalWeeklyReviewEnabledProvider = Provider<bool>((ref) {
   }
 });
 
+/// Paper trading Pay Later (via MTF) product option.
+/// Defaults OFF — enable via GrowthBook `paper-mtf-enabled`.
+final paperMtfEnabledProvider = Provider<bool>((ref) {
+  try {
+    ref.watch(featureFlagsReadyProvider);
+    return ref.watch(featureFlagServiceProvider).isOn(
+          FeatureFlagKeys.paperMtfEnabled,
+          defaultValue: false,
+        );
+  } catch (_) {
+    return false;
+  }
+});
+
 final securityAlertBannerEnabledProvider = Provider<bool>((ref) {
   return ref.watch(
     featureFlagProvider(FeatureFlagKeys.securityAlertBannerEnabled),

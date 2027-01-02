@@ -16,7 +16,6 @@ import '../widgets/paper_order_ticket.dart';
 import '../widgets/paper_order_ticket_sheet.dart';
 import '../widgets/paper_orders_pane.dart';
 import '../widgets/paper_positions_pnl_pane.dart';
-import '../widgets/paper_wallet_pane.dart';
 import '../widgets/paper_watchlist_pane.dart';
 
 enum _TicketPlacement {
@@ -25,7 +24,7 @@ enum _TicketPlacement {
   free,
 }
 
-enum _MidTab { wallet, overview, orders, positions }
+enum _MidTab { overview, orders, positions }
 
 class PaperDeskScreen extends StatefulWidget {
   const PaperDeskScreen({super.key});
@@ -52,7 +51,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   double? _fnoFallbackChangePercent;
   PaperOrderContract? _ticketContract;
   String _side = 'BUY';
-  _MidTab _midTab = _MidTab.wallet;
+  _MidTab _midTab = _MidTab.orders;
   bool _orderOpen = false;
   String? _ticketInitialQty;
   _TicketPlacement _placement = _TicketPlacement.floatTopRight;
@@ -124,6 +123,18 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
   }
 
   bool get _hasSymbol => _symbol.trim().isNotEmpty;
+
+  bool get _hasOverviewTarget => _fnoUnderlying != null || _hasSymbol;
+
+  void _closeOverview() {
+    setState(() {
+      _symbol = '';
+      _fnoUnderlying = null;
+      _fnoOrderSide = null;
+      _fnoInitialFutureContract = null;
+      _midTab = _MidTab.orders;
+    });
+  }
 
   bool _isWide(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= _wideBreakpoint;
@@ -493,9 +504,8 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      for (final t in const [
-                        (_MidTab.wallet, 'Wallet'),
-                        (_MidTab.overview, 'Overview'),
+                      for (final t in <(_MidTab, String)>[
+                        if (_hasOverviewTarget) (_MidTab.overview, 'Overview'),
                         (_MidTab.orders, 'Orders'),
                         (_MidTab.positions, 'Positions'),
                       ])
@@ -503,6 +513,8 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
                           label: t.$2,
                           selected: _midTab == t.$1,
                           onTap: () => setState(() => _midTab = t.$1),
+                          onClose:
+                              t.$1 == _MidTab.overview ? _closeOverview : null,
                         ),
                     ],
                   ),
@@ -519,8 +531,6 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
 
   Widget _midBody(BuildContext context) {
     switch (_midTab) {
-      case _MidTab.wallet:
-        return const PaperWalletPane();
       case _MidTab.overview:
         if (_fnoUnderlying != null) {
           return FoPage(
@@ -543,7 +553,7 @@ class _PaperDeskScreenState extends State<PaperDeskScreen> {
           );
         }
         if (!_hasSymbol) {
-          return const PaperTradingEmptyState();
+          return PaperOrdersPane(onReorder: _reorderOrder);
         }
         return PaperAnalyserPane(symbol: _symbol);
       case _MidTab.orders:
@@ -918,17 +928,19 @@ class _MidTabChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.onClose,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     // Paper lives under Market — match sidebar / Equity Insider cyan.
-    final accent = ModuleColors.market;
+    final accent = ModuleColorProvider.maybeOf(context) ?? ModuleColors.market;
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -936,17 +948,37 @@ class _MidTabChip extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: selected ? accent : Colors.transparent,
+              color: selected ? accent : colors.surface.withValues(alpha: 0),
               width: 2.5,
             ),
           ),
         ),
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: selected ? accent : colors.textSecondary,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: selected ? accent : colors.textSecondary,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+            ),
+            if (onClose != null) ...[
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: onClose,
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(
+                    Icons.close,
+                    size: 14,
+                    color: selected ? accent : colors.textSecondary,
+                  ),
+                ),
               ),
+            ],
+          ],
         ),
       ),
     );
