@@ -235,11 +235,14 @@ class _PaginatedSortableTableState<T> extends State<PaginatedSortableTable<T>> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                        mainAxisSize: MainAxisSize.max,
                         mainAxisAlignment:
                             widget.columns[i].textAlign == TextAlign.end
                                 ? MainAxisAlignment.end
-                                : MainAxisAlignment.start,
+                                : (widget.columns[i].textAlign ==
+                                        TextAlign.center
+                                    ? MainAxisAlignment.center
+                                    : MainAxisAlignment.start),
                         children: [
                           Flexible(
                             child: Text(

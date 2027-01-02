@@ -228,7 +228,7 @@ class _SortableTableState<T> extends State<SortableTable<T>> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8.0),
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                            mainAxisSize: MainAxisSize.max,
                             mainAxisAlignment:
                                 widget.columns[i].textAlign == TextAlign.end
                                 ? MainAxisAlignment.end
