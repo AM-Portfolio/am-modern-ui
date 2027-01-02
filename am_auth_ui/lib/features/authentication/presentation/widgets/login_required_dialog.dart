@@ -15,6 +15,7 @@ Future<void> showLoginRequiredDialog(
   String title = 'Sign in required',
   String? message,
 }) async {
+  final router = GoRouter.of(context);
   final goLogin = await showDialog<bool>(
     context: context,
     barrierDismissible: true,
@@ -39,11 +40,11 @@ Future<void> showLoginRequiredDialog(
     },
   );
 
-  if (goLogin == true && context.mounted) {
+  if (goLogin == true) {
     final uri = Uri.tryParse(redirectPath);
     final path = uri?.path ?? redirectPath;
     final companions = uri?.queryParameters ?? const <String, String>{};
-    context.go(
+    router.go(
       AuthRedirect.loginLocation(appPath: path, companionQuery: companions),
     );
   }

@@ -124,8 +124,13 @@ class WatchlistListBody extends StatelessWidget {
                               !compact && controller.hoveredSymbol == rowKey;
                           final expanded = !isFnoOptions &&
                               controller.expandedDepthSymbol == rowKey;
+                          final isFnoFuture =
+                              stock.kind == PaperWatchlistRowKind.fnoFuture;
                           final showActions = controller.isFno
-                              ? (!compact && hovered)
+                              ? (compact
+                                  ? (isFnoFuture &&
+                                      controller.actionSymbol == rowKey)
+                                  : hovered)
                               : (compact
                                   ? controller.actionSymbol == rowKey
                                   : hovered);
@@ -155,7 +160,13 @@ class WatchlistListBody extends StatelessWidget {
                                   h ? rowKey : null,
                                 ),
                                 onTap: () {
-                                  unawaited(controller.onCardTap(stock));
+                                  unawaited(
+                                    controller.onCardTap(
+                                      stock,
+                                      notifyFnoSelected:
+                                          !(compact && isFnoFuture),
+                                    ),
+                                  );
                                 },
                                 onBuy: () {
                                   if (stock.kind ==

@@ -635,7 +635,10 @@ class WatchlistController extends ChangeNotifier {
     }
   }
 
-  Future<void> onCardTap(WatchlistStock stock) async {
+  Future<void> onCardTap(
+    WatchlistStock stock, {
+    bool notifyFnoSelected = true,
+  }) async {
     actionSymbol = stock.rowKey;
     _notify();
     if (stock.kind == PaperWatchlistRowKind.fnoOptions) {
@@ -646,7 +649,7 @@ class WatchlistController extends ChangeNotifier {
     }
     if (stock.kind == PaperWatchlistRowKind.fnoFuture) {
       final underlying = (stock.underlyingSymbol ?? stock.symbol).trim();
-      if (underlying.isNotEmpty) {
+      if (notifyFnoSelected && underlying.isNotEmpty) {
         onFnoSelected?.call(underlying);
       }
       if (expandedDepthSymbol == stock.rowKey) {
